@@ -1,0 +1,104 @@
+name: Upstream sync
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout dev
+        uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Configure git identity
+        run: |
+          git config user.name "upbox-org"
+          git config user.email "32235655+upbox-org@users.noreply.github.com"
+
+      - name: Update upstream lock
+        id: update
+        run: |
+          set +e
+          ./scripts/update.sh 2>&1 | tee "$RUNNER_TEMP/update.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          sha=$(tr -d '[:space:]' < upstream.lock)
+          target=$(sed -n 's/^==> checking upstream .* at \([0-9a-f]\{40\}\).*/\1/p' "$RUNNER_TEMP/update.log" | head -n1)
+          if git diff --quiet -- upstream.lock; then
+            changed=false
+          else
+            changed=true
+          fi
+          {
+            echo "status=$status"
+            echo "sha=$sha"
+            echo "short=${sha:0:7}"
+            echo "target=$target"
+            echo "changed=$changed"
+          } >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Open sync pull request
+        if: steps.update.outputs.status == '0' && steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_SHA: ${{ steps.update.outputs.sha }}
+          SHORT_SHA: ${{ steps.update.outputs.short }}
+        run: |
+          set -euo pipefail
+          branch="upstream/$SHORT_SHA"
+          old_sha=$(git show HEAD:upstream.lock | tr -d '[:space:]')
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "Branch $branch already exists; its pull request is assumed to be open."
+            exit 0
+          fi
+          git add upstream.lock
+          git commit -m "chore: bump Lawnchair to $SHORT_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base dev --head "$branch" \
+            --title "Upstream sync: Lawnchair $SHORT_SHA" \
+            --body "Automated upstream sync.
+
+          - Previous lock: \`$old_sha\`
+          - New lock: \`$NEW_SHA\`
+          - \`scripts/update.sh\`: all patches applied
+
+          Review the patch result before merging."
+
+      - name: Report patch conflict
+        if: steps.update.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTEMPTED: ${{ steps.update.outputs.target }}
+          LOCKED: ${{ steps.update.outputs.sha }}
+        run: |
+          set -euo pipefail
+          failures=$(grep -E '^(FAIL|WARN):' "$RUNNER_TEMP/update.log" || true)
+          body=$(printf 'Automatic upstream sync failed.\n\n- Locked upstream: %s\n- Attempted upstream: %s\n- Workflow run: %s/%s/actions/runs/%s\n\nFailing items:\n\n%s\n' \
+            "$LOCKED" "$ATTEMPTED" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$failures")
+          number=$(gh issue list --state open --search 'Upstream patch conflict in:title' \
+            --json number --jq '.[0].number // empty')
+          if [[ -n $number ]]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "Upstream patch conflict" --body "$body"
+          fi
+
+      - name: Fail on conflict
+        if: steps.update.outputs.status != '0'
+        run: exit 1
