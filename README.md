@@ -13,8 +13,8 @@ Dieses Repo enthält keinen Launcher-Code. `upstream.lock` pinnt einen Commit au
 | Pfad | Inhalt |
 | --- | --- |
 | `overlay/` | Ausschließlich neue Dateien. Aktuell der leere Marker `upbox/src/app/upbox/UpboxInfo.kt` und eine Marker-Ressource. |
-| `patches/` | Minimale Hunks an `build.gradle`: Overlay-Source-Set, `applicationIdSuffix ".upbox"`, App-Name „Lawnchair upbox“. Jede geänderte Zeile trägt `upbox:`. |
-| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `build.sh`, `emu.sh` und gemeinsame Helfer. |
+| `patches/` | Geordneter Patch-Stack `NNNN-thema.patch`, angewendet in Namensreihenfolge. Jede geänderte Zeile trägt `upbox:` oder liegt in einem markierten Block. `patches/BUDGETS` begrenzt Nummernkreise und Zeilenbudgets. |
+| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `emu.sh` und gemeinsame Helfer. |
 | `.github/workflows/` | Seltener Release-Build und wöchentlicher Upstream-Check. |
 | `work/` | Wegwerf-Checkout des Lock-Commits (gitignored). Wird nie committet. |
 
@@ -39,22 +39,94 @@ gepinnt. Es gibt noch keine eigenen Launcher-Features.
 ./scripts/update.sh                 # default: 16-dev HEAD
 ./scripts/update.sh <sha|branch|tag>
 
-./scripts/apply.sh                  # work/ frisch aus upstream.lock + overlay + patches
+./scripts/apply.sh                  # work/ frisch aus upstream.lock + overlay + Patch-Stack
+./scripts/apply.sh --upto 0001      # nur bis einschließlich Patch 0001
 ./scripts/build.sh                  # signierte Release-APK -> out/upbox-<shortsha>.apk
 adb install -r out/upbox-<shortsha>.apk
 ```
 
 `apply.sh` setzt `work/` hart auf den Lock-Commit zurück, initialisiert die
 Upstream-Submodule, kopiert `overlay/` (verweigert das Überschreiben von
-Upstream-Dateien), verlinkt `keystore.properties` und wendet jedes Patch mit
-`git apply --3way` an. Ausgabe ist `PASS`/`FAIL` pro Patch; bei einem Fehler
-bleibt `work/` zur Analyse liegen und das Skript endet mit Exit 1. Ignorierte
-Build-Caches in `work/` bleiben erhalten.
+Upstream-Dateien), verlinkt `keystore.properties` und wendet die Patches in
+Namensreihenfolge mit `git apply --3way` an. Nach jedem Patch entsteht in
+`work/` ein lokaler Commit `upbox-patch: <datei>`; Overlay-Dateien bleiben
+unversioniert. Ausgabe ist `PASS`/`FAIL` pro Patch. Bei einem Fehler stoppt der
+Lauf, `work/` bleibt mit Konfliktmarkern liegen, `work/.upbox-state` nennt den
+fehlgeschlagenen Patch, und das Skript endet mit Exit 1. Ignorierte Build-Caches
+in `work/` bleiben erhalten.
 
 `build.sh` baut `assembleLawnWithQuickstepGithubRelease` (der offizielle
 GitHub-Release-Task, ermittelt über `./gradlew tasks --all`) mit
 `--max-workers=2`, kopiert das APK nach `out/upbox-<shortsha>.apk` und prüft die
 Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
+
+## Patch-Stack
+
+Die Patches bilden einen geordneten Stapel. Maßgeblich ist der Dateiname
+`patches/NNNN-thema.patch`; angewendet wird lexikografisch. Ein Thema darf
+mehrere Patches haben (`0010-badge-drawable`, `0011-badge-...`). Jeder Patch
+darf jede Upstream-Datei ändern, auch wenn andere Patches dieselbe Datei
+bereits angefasst haben.
+
+| Nummern | Thema | Budget (geänderte Zeilen) |
+| --- | --- | --- |
+| `0001`–`0009` | build | 15 |
+| `0010`–`0099` | badge | 100 |
+| `0100`–`0199` | gestures | 450 |
+| `0200`–`0299` | drawer | 250 |
+
+`patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
+der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.
+
+**Markerregel:** Jede hinzugefügte Zeile enthält `upbox:`. Zusammenhängende
+Blöcke dürfen stattdessen zwischen Blockmarkern stehen:
+
+```java
+// upbox: begin
+... beliebiger Code ohne Einzelmarker ...
+// upbox: end
+```
+
+In XML entsprechend `<!-- upbox: begin -->` und `<!-- upbox: end -->`. Entfernte
+Zeilen brauchen keinen Marker. `mkpatch.sh` prüft jeden erzeugten Patch und
+bricht bei einer unmarkierten Zeile ab.
+
+### Neues Thema anlegen
+
+```bash
+./scripts/apply.sh
+# Dateien in work/ bearbeiten, Marker setzen
+./scripts/mkpatch.sh 0010-badge-drawable
+./scripts/apply.sh                  # kompletten Stack erneut prüfen
+```
+
+Soll ein Patch zwischen vorhandene Patches einsortiert werden, vorher nur bis
+zum Vorgänger anwenden, zum Beispiel `./scripts/apply.sh --upto 0009`, dann
+`mkpatch.sh 0010-...`, danach wieder der vollständige `apply.sh`.
+
+### Älteren Patch ändern
+
+```bash
+./scripts/apply.sh --upto 0001
+# work/ bearbeiten
+./scripts/mkpatch.sh 0001           # oder eindeutig: mkpatch.sh 0001-...
+./scripts/apply.sh                  # alle späteren Patches erneut prüfen
+```
+
+`mkpatch.sh` verlangt, dass der Patch der oberste Commit in `work/` ist, und
+schreibt ihn als Diff gegen den Commit darunter neu; den `work/`-Commit amendet
+es. Ändert sich dadurch Kontext eines späteren Patches, muss dieser wie oben
+neu erzeugt werden.
+
+### Budgets prüfen
+
+```bash
+./scripts/patch-stats.sh
+```
+
+Das Skript nennt geänderte Zeilen pro Patch und Datei, summiert pro
+`BUDGETS`-Bereich und gibt `PASS`/`FAIL` aus. Der Exit-Code ist 1, sobald ein
+Patch oder eine Summe das Budget überschreitet.
 
 ## Emulator
 
@@ -189,17 +261,23 @@ committet.
 Wenn `update.sh` mit `FAIL` endet:
 
 1. `upstream.lock` bleibt unverändert; `work/` bleibt auf dem neuen Commit
-   liegen und enthält ggf. Konfliktmarker.
-2. Konflikt in `work/build.gradle` beheben. Andere Upstream-Dateien sind als
-   Hook nicht erlaubt.
-3. Jede neue bzw. geänderte Zeile mit `// upbox: ...` kommentieren.
-4. `./scripts/mkpatch.sh` erzeugt `patches/0001-upbox-hooks.patch` neu. Das
-   Skript verweigert Änderungen an anderen Upstream-Dateien und fehlende
-   `upbox:`-Marker.
-5. `./scripts/apply.sh` erneut prüfen, Ergebnis committen.
+   liegen. `work/.upbox-state` nennt den fehlgeschlagenen Patch, zum Beispiel
+   `0099-selftest.patch`.
+2. Konfliktmarker in den betroffenen Dateien in `work/` beheben. Die
+   Markerregel gilt auch für die Auflösung: neue Zeilen brauchen `upbox:` oder
+   müssen zwischen `upbox: begin`/`upbox: end` liegen.
+3. `./scripts/update.sh --continue` prüft, dass keine Konfliktmarker mehr
+   vorhanden sind, erzeugt den fehlgeschlagenen Patch neu (gleiche
+   Markerprüfung wie `mkpatch.sh`), wendet den kompletten Stack erneut an und
+   schreibt `upstream.lock` nur bei vollständigem PASS.
+4. Bricht der erneute Lauf wieder ab, bleibt der neue Stand in `work/` und
+   `--continue` kann erneut ausgeführt werden.
+5. Zum Verwerfen genügt `./scripts/apply.sh`: Es setzt `work/` auf den alten
+   Lock-Commit zurück; die Patchdateien bleiben unverändert.
 
-`mkpatch.sh` verwendet den vollständigen Diff gegen `HEAD`, damit auch die von
-`git apply --3way` gestagten Änderungen enthalten sind.
+`mkpatch.sh` erzeugt den Patch als Diff vom Commit unter dem Zielpatch auf den
+Arbeitsbaum, damit auch von `git apply --3way` gestagte Änderungen enthalten
+sind.
 
 ## CI
 

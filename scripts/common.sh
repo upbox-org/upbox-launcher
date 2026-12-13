@@ -10,8 +10,14 @@ UPSTREAM_BRANCH=${UPSTREAM_BRANCH:-16-dev}
 WORK_DIR=${UPBOX_WORK_DIR:-"$ROOT_DIR/work"}
 OVERLAY_DIR="$ROOT_DIR/overlay"
 PATCH_DIR="$ROOT_DIR/patches"
+BUDGETS_FILE="$PATCH_DIR/BUDGETS"
 LOCK_FILE="$ROOT_DIR/upstream.lock"
+STATE_FILE="$WORK_DIR/.upbox-state"
 KEYSTORE_PROPERTIES=${UPBOX_KEYSTORE_PROPERTIES:-"$HOME/.config/upbox-launcher/keystore.properties"}
+
+PATCH_AUTHOR_NAME=upbox-org
+PATCH_AUTHOR_EMAIL=32235655+upbox-org@users.noreply.github.com
+PATCH_COMMIT_PREFIX="upbox-patch: "
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'WARN: %s\n' "$*" >&2; }
@@ -107,25 +113,130 @@ link_local_files() {
     fi
 }
 
-# Apply every patch in lexical order, reporting PASS/FAIL per patch.
+# Print "<topic> <budget>" for a four-digit patch number, or fail.
+budget_for_number() {
+    local number=$1 first last topic budget
+    [[ -f $BUDGETS_FILE ]] || fail "missing $BUDGETS_FILE"
+    while read -r first last topic budget _; do
+        [[ -z ${first:-} || $first == \#* ]] && continue
+        if ((10#$number >= 10#$first && 10#$number <= 10#$last)); then
+            printf '%s %s\n' "$topic" "$budget"
+            return 0
+        fi
+    done <"$BUDGETS_FILE"
+    return 1
+}
+
+# Validate the NNNN-topic form and require a number range from patches/BUDGETS.
+validate_patch_name() {
+    local name=$1 number
+    [[ $name =~ ^[0-9]{4}-[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
+        fail "patch name must look like NNNN-topic (lowercase): $name"
+    number=${name%%-*}
+    budget_for_number "$number" >/dev/null ||
+        fail "patch number $number is outside the ranges in patches/BUDGETS"
+}
+
+# True when $2 of $1 sits after an 'upbox: begin' marker and before its end.
+line_in_upbox_block() {
+    local file=$1 line=$2
+    [[ -f $file ]] || return 1
+    awk -v stop="$line" '
+        NR >= stop { exit }
+        /upbox:[[:space:]]*begin/ { in_block = 1; next }
+        /upbox:[[:space:]]*end/ { in_block = 0; next }
+        END { exit(in_block ? 0 : 1) }
+    ' "$file"
+}
+
+# Every added line needs an "upbox:" marker or must sit inside a marked block.
+check_patch_markers() {
+    local diff_file=$1 file line text bad=0
+    while IFS=$'\t' read -r file line text; do
+        [[ -n $file ]] || continue
+        line_in_upbox_block "$WORK_DIR/$file" "$line" && continue
+        printf '      unmarked added line: %s:%s: %s\n' "$file" "$line" "$text" >&2
+        bad=1
+    done < <(awk '
+        /^\+\+\+ / {
+            file = substr($0, 7)
+            sub(/\t.*/, "", file)
+            if (file == "/dev/null") file = ""
+            next
+        }
+        /^@@ / {
+            split($3, plus, ",")
+            newline = substr(plus[1], 2) + 0
+            next
+        }
+        /^\+/ {
+            if (file != "" && substr($0, 2) !~ /upbox:/) {
+                print file "\t" newline "\t" substr($0, 2)
+            }
+            newline++
+            next
+        }
+        /^ / { newline++ }
+    ' "$diff_file")
+    ((bad == 0)) || fail "added lines need 'upbox:' or must lie between 'upbox: begin' and 'upbox: end'"
+}
+
+# Commit the currently staged patch changes in work/ as upbox-org.
+commit_work_patch() {
+    local name=$1
+    git -C "$WORK_DIR" add -u
+    if git -C "$WORK_DIR" diff --cached --quiet; then
+        fail "patch $name produced no tracked changes"
+    fi
+    git -C "$WORK_DIR" -c user.name="$PATCH_AUTHOR_NAME" \
+        -c user.email="$PATCH_AUTHOR_EMAIL" -c commit.gpgsign=false \
+        commit --quiet -m "${PATCH_COMMIT_PREFIX}${name}"
+}
+
+# Apply the stack in lexical order, committing each patch in work/.
+# $1: optional four-digit limit (stop after that patch)
+# $2: upstream SHA recorded in work/.upbox-state on failure
 apply_patches() {
-    local failed=0 patch name
+    local upto=${1:-} sha=${2:-} patch name
     shopt -s nullglob
     local patches=("$PATCH_DIR"/*.patch)
     shopt -u nullglob
 
-    if (( ${#patches[@]} == 0 )); then
-        fail "no patches found in $PATCH_DIR"
+    (( ${#patches[@]} > 0 )) || fail "no patches found in $PATCH_DIR"
+    if [[ -n $upto ]]; then
+        [[ $upto =~ ^[0-9]{4}$ ]] || fail "--upto wants a four-digit patch number: $upto"
+        local match=0 candidate
+        for candidate in "${patches[@]}"; do
+            [[ $(basename -- "$candidate") == "$upto"-*.patch ]] && match=1
+        done
+        (( match == 1 )) || fail "no patch with number $upto"
     fi
 
     for patch in "${patches[@]}"; do
         name=$(basename -- "$patch")
-        if git -C "$WORK_DIR" apply --3way --whitespace=nowarn "$patch"; then
-            say "PASS: $name"
-        else
+        if ! git -C "$WORK_DIR" apply --3way --whitespace=nowarn "$patch"; then
+            printf 'patch=%s\nupstream=%s\n' "$name" "$sha" >"$STATE_FILE"
             say "FAIL: $name"
-            failed=1
+            return 1
+        fi
+        commit_work_patch "$name"
+        say "PASS: $name"
+        if [[ -n $upto && ${name%%-*} == "$upto" ]]; then
+            break
         fi
     done
-    return "$failed"
+
+    return 0
+}
+
+# Refuse to treat unresolved conflict markers as a patch.
+check_conflict_markers() {
+    local path markers
+    while IFS= read -r path; do
+        [[ -n $path && -f $WORK_DIR/$path ]] || continue
+        if markers=$(grep -nE '^(<<<<<<< |>>>>>>> )' "$WORK_DIR/$path"); then
+            printf '%s\n' "$markers" >&2
+            fail "conflict markers remain in $path"
+        fi
+    done < <(git -C "$WORK_DIR" diff --name-only HEAD --)
 }

@@ -1,41 +1,103 @@
 #!/usr/bin/env bash
-# Regenerate patches/0001-upbox-hooks.patch from the edited work/ checkout.
+# Write one patch from the edited work/ checkout and commit it there.
 set -euo pipefail
 
 # shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
-sha=$(read_lock)
+usage() {
+    cat <<'EOF'
+Usage: scripts/mkpatch.sh NNNN-topic
+
+New patch: commits the current work/ changes on top of the applied stack.
+Existing patch: must be the top commit; regenerates it from the commit below
+and amends that work/ commit. Use scripts/apply.sh --upto NNNN first.
+Every added line needs "upbox:" or must lie inside an "upbox: begin"/"upbox: end"
+block.
+EOF
+}
+
+case ${1:-} in
+    -h | --help)
+        usage
+        exit 0
+        ;;
+esac
+(( $# == 1 )) || {
+    usage >&2
+    fail "usage: scripts/mkpatch.sh NNNN-topic"
+}
+
+name=${1%.patch}
+if [[ $name =~ ^[0-9]{4}$ ]]; then
+    shopt -s nullglob
+    matches=("$PATCH_DIR/$name"-*.patch)
+    shopt -u nullglob
+    (( ${#matches[@]} == 1 )) ||
+        fail "patch number $name matches ${#matches[@]} patches; pass the full NNNN-topic name"
+    name=$(basename -- "${matches[0]}" .patch)
+fi
+validate_patch_name "$name"
+patch_file="$PATCH_DIR/$name.patch"
+
 [[ -d $WORK_DIR/.git ]] || fail "work/ is missing; run scripts/apply.sh first"
+[[ ! -f $STATE_FILE ]] || fail "work/ has an unresolved patch conflict; finish it with scripts/update.sh --continue"
 
-head=$(git -C "$WORK_DIR" rev-parse HEAD)
-if [[ $head != "$sha" ]]; then
-    fail "work/ HEAD ${head:0:7} is not the locked upstream ${sha:0:7}; run scripts/apply.sh first"
+locked=$(read_lock)
+git -C "$WORK_DIR" cat-file -e "$locked^{commit}" 2>/dev/null || fail "work/ does not know upstream.lock"
+git -C "$WORK_DIR" merge-base --is-ancestor "$locked" HEAD ||
+    fail "work/ is not based on upstream.lock; run scripts/apply.sh first"
+
+top_subject=$(git -C "$WORK_DIR" log -1 --format=%s)
+top_patch=
+if [[ $top_subject == "$PATCH_COMMIT_PREFIX"* ]]; then
+    top_patch=${top_subject#"$PATCH_COMMIT_PREFIX"}
 fi
 
-# git apply --3way stages its result, so compare against HEAD, not the index.
-mapfile -t changed < <(git -C "$WORK_DIR" diff HEAD --name-only)
-if (( ${#changed[@]} == 0 )); then
-    fail "work/ has no changes to upstream files"
-fi
-for file in "${changed[@]}"; do
-    if [[ $file != "build.gradle" ]]; then
-        fail "only build.gradle may be patched; unexpected change: $file"
+if [[ -f $patch_file ]]; then
+    number=${name%%-*}
+    [[ $top_patch == "$name.patch" ]] ||
+        fail "$name.patch is not the top patch in work/; run scripts/apply.sh --upto $number first"
+    base=HEAD~1
+    mode=amend
+else
+    number=${name%%-*}
+    shopt -s nullglob
+    existing=("$PATCH_DIR/$number"-*.patch)
+    shopt -u nullglob
+    if (( ${#existing[@]} > 0 )); then
+        fail "patch number $number is already used by $(basename -- "${existing[0]}")"
     fi
-done
+    if [[ -n $top_patch && $name.patch < $top_patch ]]; then
+        fail "$name.patch would sort before the applied top patch $top_patch; use scripts/apply.sh --upto <NNNN> first"
+    fi
+    base=HEAD
+    mode=new
+fi
 
 diff_file=$(mktemp)
 trap 'rm -f "$diff_file"' EXIT
-git -C "$WORK_DIR" diff HEAD --no-color -- build.gradle >"$diff_file"
+git -C "$WORK_DIR" diff --no-color --no-ext-diff "$base" -- >"$diff_file"
+[[ -s $diff_file ]] || fail "diff is empty; edit files in work/ first"
+check_patch_markers "$diff_file"
 
-# Every added line must carry the upbox marker so hooks stay obvious on updates.
-if awk '/^\+/ && !/^\+\+\+/ && !/upbox:/ { found = 1 } END { exit(found ? 0 : 1) }' "$diff_file"; then
-    fail "every added line in build.gradle needs an 'upbox:' comment"
+git -C "$WORK_DIR" add -u
+if [[ $mode == amend ]]; then
+    git -C "$WORK_DIR" -c user.name="$PATCH_AUTHOR_NAME" \
+        -c user.email="$PATCH_AUTHOR_EMAIL" -c commit.gpgsign=false \
+        commit --quiet --amend -m "${PATCH_COMMIT_PREFIX}${name}.patch"
+else
+    if git -C "$WORK_DIR" diff --cached --quiet; then
+        fail "no tracked changes to commit"
+    fi
+    git -C "$WORK_DIR" -c user.name="$PATCH_AUTHOR_NAME" \
+        -c user.email="$PATCH_AUTHOR_EMAIL" -c commit.gpgsign=false \
+        commit --quiet -m "${PATCH_COMMIT_PREFIX}${name}.patch"
 fi
 
 mkdir -p "$PATCH_DIR"
-cp -- "$diff_file" "$PATCH_DIR/0001-upbox-hooks.patch"
+cp -- "$diff_file" "$patch_file"
 
-say "PASS: wrote patches/0001-upbox-hooks.patch"
-git -C "$WORK_DIR" diff HEAD --numstat -- build.gradle |
+say "PASS: wrote patches/$name.patch"
+git -C "$WORK_DIR" diff --numstat HEAD~1 HEAD |
     awk '{ printf "      %s: %s changed lines (+%s/-%s)\n", $3, $1 + $2, $1, $2 }'
