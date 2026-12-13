@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: strings for the customizable work-profile badge. -->
+<resources>
+    <string name="upbox_badge_title">Work profile badge</string>
+    <string name="upbox_badge_preview">Preview</string>
+    <string name="upbox_badge_preview_light">Badge preview on a light background</string>
+    <string name="upbox_badge_preview_dark">Badge preview on a dark background</string>
+    <string name="upbox_badge_style">Style</string>
+    <string name="upbox_badge_style_stock">Stock</string>
+    <string name="upbox_badge_style_case_pixel">Pixel briefcase</string>
+    <string name="upbox_badge_style_dot">Dot</string>
+    <string name="upbox_badge_style_ring">Ring</string>
+    <string name="upbox_badge_style_letter_w">Pixel W</string>
+    <string name="upbox_badge_style_custom">Own image</string>
+    <string name="upbox_badge_own_image">Own image</string>
+    <string name="upbox_badge_choose_image">Choose image</string>
+    <string name="upbox_badge_image_selected">PNG or WebP, scaled to 128 px</string>
+    <string name="upbox_badge_image_missing">No image selected</string>
+    <string name="upbox_badge_image_error">The selected file could not be read as a PNG or WebP image.</string>
+    <string name="upbox_badge_tint_custom">Tint own image</string>
+    <string name="upbox_badge_tint_custom_description">Use the foreground color for the image.</string>
+    <string name="upbox_badge_colors">Colors</string>
+    <string name="upbox_badge_foreground_color">Foreground color</string>
+    <string name="upbox_badge_background_color">Background color</string>
+    <string name="upbox_badge_draw_background">Draw background circle</string>
+    <string name="upbox_badge_draw_background_description">Draw a circle behind the badge glyph.</string>
+    <string name="upbox_badge_reset">Reset to stock</string>
+    <string name="upbox_badge_reset_confirmation">Restore the stock badge and delete the custom image?</string>
+    <string name="upbox_badge_reset_done">Badge reset to stock.</string>
+    <string name="upbox_badge_hex">Hex color</string>
+    <string name="upbox_badge_alpha">Alpha: %1$d%%</string>
+    <string name="upbox_badge_color_presets">Presets</string>
+    <string name="upbox_badge_color_transparent">Transparent</string>
+</resources>

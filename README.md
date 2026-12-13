@@ -12,14 +12,14 @@ Dieses Repo enthält keinen Launcher-Code. `upstream.lock` pinnt einen Commit au
 
 | Pfad | Inhalt |
 | --- | --- |
-| `overlay/` | Ausschließlich neue Dateien. Aktuell der leere Marker `upbox/src/app/upbox/UpboxInfo.kt` und eine Marker-Ressource. |
-| `patches/` | Geordneter Patch-Stack `NNNN-thema.patch`, angewendet in Namensreihenfolge. Jede geänderte Zeile trägt `upbox:` oder liegt in einem markierten Block. `patches/BUDGETS` begrenzt Nummernkreise und Zeilenbudgets. |
-| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `emu.sh` und gemeinsame Helfer. |
+| `overlay/` | Ausschließlich neue Dateien: `upbox/src` (Launcher-Code), `upbox/res` (Ressourcen), `upbox/tests` (JVM-Tests) und die Brücke `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` im iconloaderlib-Submodul. |
+| `patches/` | Geordneter Patch-Stack `NNNN-thema.patch`, angewendet in Namensreihenfolge. Jede geänderte Zeile trägt `upbox:` oder liegt in einem markierten Block. `patches/BUDGETS` begrenzt Nummernkreise und Zeilenbudgets. Ein Patch darf Dateien im Submodul `platform_frameworks_libs_systemui` ändern; er wird dort mit `git apply -pN --3way` angewendet und als eigener Commit abgelegt. |
+| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `emu.sh` und gemeinsame Helfer. |
 | `.github/workflows/` | Seltener Release-Build und wöchentlicher Upstream-Check. |
 | `work/` | Wegwerf-Checkout des Lock-Commits (gitignored). Wird nie committet. |
 
 Neue Upstream-Commits werden per `update.sh` getestet und erst nach vollem PASS
-gepinnt. Es gibt noch keine eigenen Launcher-Features.
+gepinnt. Das erste eigene Feature ist das konfigurierbare Arbeitsprofil-Badge.
 
 ## Voraussetzungen
 
@@ -60,6 +60,45 @@ GitHub-Release-Task, ermittelt über `./gradlew tasks --all`) mit
 `--max-workers=2`, kopiert das APK nach `out/upbox-<shortsha>.apk` und prüft die
 Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
 
+`test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Standardwerte bei
+leeren Preferences, Roundtrip, Reset, Bild-Verkleinerung, ARGB-Parsing). Der
+Test-Build kompiliert nur die Android-freien Modelldateien aus
+`upbox/src/app/upbox/badge/model`; ein vorheriger `apply.sh` ist nötig.
+
+## Arbeitsprofil-Badge
+
+Der Work-Badge ist konfigurierbar unter **Einstellungen > Allgemein > Symbole >
+Erweiterte Icon-Einstellungen > Arbeitsprofil-Badge**. Die Oberfläche zeigt
+eine Live-Vorschau auf hellem und dunklem Hintergrund und bietet:
+
+- **Stil:** Original, Pixel-Aktentasche, Punkt, Ring, Pixel-W oder eigenes Bild.
+- **Eigenes Bild:** Auswahl per Storage Access Framework (PNG/WebP). Das Bild
+  wird in `filesDir/upbox_badge_custom.png` kopiert und auf maximal 128 px auf
+  der längeren Seite verkleinert; das Seitenverhältnis bleibt erhalten.
+  Unlesbare Dateien erzeugen eine Fehlermeldung statt eines kaputten Badges.
+- **Einfärben:** Das eigene Bild kann mit der Vordergrundfarbe eingefärbt
+  werden; ohne Tint bleiben die Originalfarben erhalten.
+- **Farben:** Vordergrund und Hintergrund mit Alpha (Hex-Feld, Deckkraft-
+  Regler und Vorlagen inklusive Transparent).
+- **Hintergrundkreis:** Ein- und ausschaltbar.
+- **Auf Original zurücksetzen:** Stellt alle Felder zurück und löscht das
+  eigene Bild.
+
+Die Einstellungen liegen in den normalen Launcher-SharedPreferences
+(`com.android.launcher3.prefs`) unter den Schlüsseln `upbox_badge_style`,
+`upbox_badge_fg_color`, `upbox_badge_bg_color`, `upbox_badge_bg_enabled`,
+`upbox_badge_tint_custom` und `upbox_badge_custom_path`. Damit sind sie in
+Lawnchairs App-Backup enthalten. Die Bilddatei in `filesDir` ist **nicht** Teil
+des Backups; nach einer Wiederherstellung muss sie neu ausgewählt werden.
+
+Jede Änderung leert den Icon-Speichercache und lädt das aktive Modell neu
+(gleicher Pfad wie `ReloadHelper.reloadIcons()`), ein Neustart ist nicht nötig.
+Das Override gilt nur für das Arbeitsprofil. Klon- und Private-Space-Badges
+behalten ihr Original-Symbol. Der Work-Tab des App-Drawers blendet
+Profil-Badges bewusst aus (upstream `BaseAllAppsAdapter`); sichtbar sind sie auf
+dem Home-Bildschirm, in der Zeile zuletzt verwendeter Apps und in
+Suchergebnissen.
+
 ## Patch-Stack
 
 Die Patches bilden einen geordneten Stapel. Maßgeblich ist der Dateiname
@@ -90,6 +129,16 @@ Blöcke dürfen stattdessen zwischen Blockmarkern stehen:
 In XML entsprechend `<!-- upbox: begin -->` und `<!-- upbox: end -->`. Entfernte
 Zeilen brauchen keinen Marker. `mkpatch.sh` prüft jeden erzeugten Patch und
 bricht bei einer unmarkierten Zeile ab.
+
+Patches im Submodul `platform_frameworks_libs_systemui` tragen im Diff die
+vollständigen Pfade (zum Beispiel
+`platform_frameworks_libs_systemui/iconloaderlib/src/...`). `apply.sh` erkennt
+das Submodul, wendet den Patch dort mit `-pN --3way` an und legt im Submodul
+einen Commit `upbox-patch: <datei>` ab; im Superprojekt entsteht zusätzlich ein
+leerer Marker-Commit, damit die Patch-Reihenfolge in `work/` sichtbar bleibt.
+Der Gitlink im Superprojekt wird dabei nicht verändert. Neue Dateien im
+Submodul liegen unter dem gespiegelten `overlay/`-Pfad und bleiben wie alle
+Overlay-Dateien unversioniert.
 
 ### Neues Thema anlegen
 

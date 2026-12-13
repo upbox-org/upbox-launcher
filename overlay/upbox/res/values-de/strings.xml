@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: deutsche Texte für das Arbeitsprofil-Badge. -->
+<resources>
+    <string name="upbox_badge_title">Arbeitsprofil-Badge</string>
+    <string name="upbox_badge_preview">Vorschau</string>
+    <string name="upbox_badge_preview_light">Badge-Vorschau auf hellem Hintergrund</string>
+    <string name="upbox_badge_preview_dark">Badge-Vorschau auf dunklem Hintergrund</string>
+    <string name="upbox_badge_style">Stil</string>
+    <string name="upbox_badge_style_stock">Original</string>
+    <string name="upbox_badge_style_case_pixel">Pixel-Aktentasche</string>
+    <string name="upbox_badge_style_dot">Punkt</string>
+    <string name="upbox_badge_style_ring">Ring</string>
+    <string name="upbox_badge_style_letter_w">Pixel-W</string>
+    <string name="upbox_badge_style_custom">Eigenes Bild</string>
+    <string name="upbox_badge_own_image">Eigenes Bild</string>
+    <string name="upbox_badge_choose_image">Bild auswählen</string>
+    <string name="upbox_badge_image_selected">PNG oder WebP, auf 128 px verkleinert</string>
+    <string name="upbox_badge_image_missing">Kein Bild ausgewählt</string>
+    <string name="upbox_badge_image_error">Die ausgewählte Datei konnte nicht als PNG- oder WebP-Bild gelesen werden.</string>
+    <string name="upbox_badge_tint_custom">Eigenes Bild einfärben</string>
+    <string name="upbox_badge_tint_custom_description">Die Vordergrundfarbe für das Bild verwenden.</string>
+    <string name="upbox_badge_colors">Farben</string>
+    <string name="upbox_badge_foreground_color">Vordergrundfarbe</string>
+    <string name="upbox_badge_background_color">Hintergrundfarbe</string>
+    <string name="upbox_badge_draw_background">Hintergrundkreis zeichnen</string>
+    <string name="upbox_badge_draw_background_description">Einen Kreis hinter dem Badge-Symbol zeichnen.</string>
+    <string name="upbox_badge_reset">Auf Original zurücksetzen</string>
+    <string name="upbox_badge_reset_confirmation">Original-Badge wiederherstellen und das eigene Bild löschen?</string>
+    <string name="upbox_badge_reset_done">Badge auf Original zurückgesetzt.</string>
+    <string name="upbox_badge_hex">Hex-Farbe</string>
+    <string name="upbox_badge_alpha">Deckkraft: %1$d%%</string>
+    <string name="upbox_badge_color_presets">Vorlagen</string>
+    <string name="upbox_badge_color_transparent">Transparent</string>
+</resources>

@@ -52,6 +52,101 @@ resolve_upstream_ref() {
     return 1
 }
 
+# Submodule paths recorded in work/.gitmodules, one per line.
+submodule_paths() {
+    git -C "$WORK_DIR" config --file .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null |
+        awk '{ print $2 }' || true
+}
+
+# Print the longest submodule path that contains $1, if any.
+submodule_for_path() {
+    local path=$1 prefix best=
+    while IFS= read -r prefix; do
+        [[ -n $prefix ]] || continue
+        if [[ $path == "$prefix" || $path == "$prefix"/* ]]; then
+            if [[ -z $best || ${#prefix} -gt ${#best} ]]; then
+                best=$prefix
+            fi
+        fi
+    done < <(submodule_paths)
+    printf '%s\n' "$best"
+}
+
+# Files changed by a patch, without the b/ prefix.
+patch_paths() {
+    awk '/^diff --git / { p = $4; sub(/^b\//, "", p); print p }' "$1"
+}
+
+# Print the submodule a patch belongs to. A patch must not mix a submodule
+# with superproject files or touch two submodules.
+patch_submodule() {
+    local patch_file=$1 path module='' has_super=0
+    while IFS= read -r path; do
+        [[ -n $path ]] || continue
+        path=$(submodule_for_path "$path")
+        if [[ -z $path ]]; then
+            has_super=1
+            continue
+        fi
+        if [[ -n $module && $module != "$path" ]]; then
+            fail "patch $(basename -- "$patch_file") spans submodules $module and $path"
+        fi
+        module=$path
+    done < <(patch_paths "$patch_file")
+    if [[ -n $module && $has_super -eq 1 ]]; then
+        fail "patch $(basename -- "$patch_file") mixes submodule $module with superproject files"
+    fi
+    [[ -z $module ]] || printf '%s\n' "$module"
+}
+
+# git apply -p<N> strips a/ plus every component of the submodule path.
+patch_strip_level() {
+    local module=$1
+    printf '%s\n' $(( $(awk -F/ '{print NF}' <<<"$module") + 1 ))
+}
+
+# Submodules with uncommitted tracked changes (untracked overlay files and
+# commit-only differences against the gitlink do not count).
+dirty_submodules() {
+    local sub
+    while IFS= read -r sub; do
+        [[ -n $sub ]] || continue
+        if [[ -n $(git -C "$WORK_DIR/$sub" status --porcelain --untracked-files=no 2>/dev/null) ]]; then
+            printf '%s\n' "$sub"
+        fi
+    done < <(submodule_paths)
+}
+
+# Diff of the superproject only; gitlink updates from applied submodule
+# patches must not leak into a patch file.
+diff_superproject() {
+    local base=$1 sub
+    local args=()
+    while IFS= read -r sub; do
+        [[ -n $sub ]] || continue
+        args+=(":(exclude)$sub")
+    done < <(submodule_paths)
+    git -C "$WORK_DIR" diff --no-color --no-ext-diff "$base" -- "${args[@]}"
+}
+
+# Diff of one submodule with paths prefixed as if they were superproject paths.
+diff_submodule() {
+    local module=$1 base=$2
+    git -C "$WORK_DIR/$module" diff --no-color --no-ext-diff \
+        --src-prefix="a/$module/" --dst-prefix="b/$module/" "$base" --
+}
+
+# Stage tracked superproject files without recording applied submodule patches
+# as gitlink updates.
+stage_tracked_changes() {
+    local sub
+    git -C "$WORK_DIR" add -u
+    while IFS= read -r sub; do
+        [[ -n $sub ]] || continue
+        git -C "$WORK_DIR" reset -q -- "$sub" 2>/dev/null || true
+    done < <(submodule_paths)
+}
+
 # Put work/ into a clean checkout of exactly $1, keeping ignored build caches.
 ensure_work_tree() {
     local sha=$1
@@ -77,6 +172,10 @@ ensure_work_tree() {
     git -C "$WORK_DIR" reset --quiet --hard "$sha"
     git -C "$WORK_DIR" clean -fdq
     if [[ -f $WORK_DIR/.gitmodules ]]; then
+        # Drop local patch commits and conflict markers before checking out the
+        # gitlinks again. Ignored build caches stay.
+        git -C "$WORK_DIR" submodule foreach --recursive --quiet \
+            'git reset --hard -q && git clean -fdq' >/dev/null 2>&1 || true
         git -C "$WORK_DIR" submodule update --init --recursive --depth=1 --quiet ||
             fail "could not check out upstream submodules"
         say "PASS: submodules checked out"
@@ -87,10 +186,16 @@ ensure_work_tree() {
 # Copy overlay/ on top of work/. Never allow an overlay path to shadow upstream.
 copy_overlay() {
     [[ -d $OVERLAY_DIR ]] || fail "overlay/ is missing"
-    local src rel
+    local src rel sub rel_in_sub
     while IFS= read -r -d '' src; do
         rel=${src#"$OVERLAY_DIR"/}
-        if git -C "$WORK_DIR" cat-file -e "HEAD:$rel" 2>/dev/null; then
+        sub=$(submodule_for_path "$rel")
+        if [[ -n $sub ]]; then
+            rel_in_sub=${rel#"$sub"/}
+            if git -C "$WORK_DIR/$sub" cat-file -e "HEAD:$rel_in_sub" 2>/dev/null; then
+                fail "overlay would overwrite upstream file: $rel"
+            fi
+        elif git -C "$WORK_DIR" cat-file -e "HEAD:$rel" 2>/dev/null; then
             fail "overlay would overwrite upstream file: $rel"
         fi
         mkdir -p "$WORK_DIR/$(dirname -- "$rel")"
@@ -184,7 +289,7 @@ check_patch_markers() {
 # Commit the currently staged patch changes in work/ as upbox-org.
 commit_work_patch() {
     local name=$1
-    git -C "$WORK_DIR" add -u
+    stage_tracked_changes
     if git -C "$WORK_DIR" diff --cached --quiet; then
         fail "patch $name produced no tracked changes"
     fi
@@ -193,11 +298,27 @@ commit_work_patch() {
         commit --quiet -m "${PATCH_COMMIT_PREFIX}${name}"
 }
 
+# Submodule patches are committed inside the submodule and marked with an
+# empty superproject commit so the patch order stays visible in work/.
+commit_submodule_patch() {
+    local name=$1 module=$2
+    git -C "$WORK_DIR/$module" add -u
+    if git -C "$WORK_DIR/$module" diff --cached --quiet; then
+        fail "patch $name produced no tracked changes in $module"
+    fi
+    git -C "$WORK_DIR/$module" -c user.name="$PATCH_AUTHOR_NAME" \
+        -c user.email="$PATCH_AUTHOR_EMAIL" -c commit.gpgsign=false \
+        commit --quiet -m "${PATCH_COMMIT_PREFIX}${name}"
+    git -C "$WORK_DIR" -c user.name="$PATCH_AUTHOR_NAME" \
+        -c user.email="$PATCH_AUTHOR_EMAIL" -c commit.gpgsign=false \
+        commit --quiet --allow-empty -m "${PATCH_COMMIT_PREFIX}${name}"
+}
+
 # Apply the stack in lexical order, committing each patch in work/.
 # $1: optional four-digit limit (stop after that patch)
 # $2: upstream SHA recorded in work/.upbox-state on failure
 apply_patches() {
-    local upto=${1:-} sha=${2:-} patch name
+    local upto=${1:-} sha=${2:-} patch name module
     shopt -s nullglob
     local patches=("$PATCH_DIR"/*.patch)
     shopt -u nullglob
@@ -214,12 +335,23 @@ apply_patches() {
 
     for patch in "${patches[@]}"; do
         name=$(basename -- "$patch")
-        if ! git -C "$WORK_DIR" apply --3way --whitespace=nowarn "$patch"; then
-            printf 'patch=%s\nupstream=%s\n' "$name" "$sha" >"$STATE_FILE"
-            say "FAIL: $name"
-            return 1
+        module=$(patch_submodule "$patch")
+        if [[ -n $module ]]; then
+            if ! git -C "$WORK_DIR/$module" apply --3way --whitespace=nowarn \
+                -p"$(patch_strip_level "$module")" "$patch"; then
+                printf 'patch=%s\nupstream=%s\n' "$name" "$sha" >"$STATE_FILE"
+                say "FAIL: $name ($module)"
+                return 1
+            fi
+            commit_submodule_patch "$name" "$module"
+        else
+            if ! git -C "$WORK_DIR" apply --3way --whitespace=nowarn "$patch"; then
+                printf 'patch=%s\nupstream=%s\n' "$name" "$sha" >"$STATE_FILE"
+                say "FAIL: $name"
+                return 1
+            fi
+            commit_work_patch "$name"
         fi
-        commit_work_patch "$name"
         say "PASS: $name"
         if [[ -n $upto && ${name%%-*} == "$upto" ]]; then
             break
@@ -231,7 +363,7 @@ apply_patches() {
 
 # Refuse to treat unresolved conflict markers as a patch.
 check_conflict_markers() {
-    local path markers
+    local path markers sub
     while IFS= read -r path; do
         [[ -n $path && -f $WORK_DIR/$path ]] || continue
         if markers=$(grep -nE '^(<<<<<<< |>>>>>>> )' "$WORK_DIR/$path"); then
@@ -239,4 +371,14 @@ check_conflict_markers() {
             fail "conflict markers remain in $path"
         fi
     done < <(git -C "$WORK_DIR" diff --name-only HEAD --)
+    while IFS= read -r sub; do
+        [[ -n $sub ]] || continue
+        while IFS= read -r path; do
+            [[ -n $path && -f $WORK_DIR/$sub/$path ]] || continue
+            if markers=$(grep -nE '^(<<<<<<< |>>>>>>> )' "$WORK_DIR/$sub/$path"); then
+                printf '%s\n' "$markers" >&2
+                fail "conflict markers remain in $sub/$path"
+            fi
+        done < <(git -C "$WORK_DIR/$sub" diff --name-only HEAD --)
+    done < <(submodule_paths)
 }

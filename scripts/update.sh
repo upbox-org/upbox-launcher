@@ -79,12 +79,19 @@ if [[ $mode == continue ]]; then
         fail "work/ is not based on $target_sha; run scripts/update.sh with the ref again"
 
     check_conflict_markers
-    git -C "$WORK_DIR" add -u
+    module=$(patch_submodule "$PATCH_DIR/$patch_name")
+    if [[ -z $module ]]; then
+        stage_tracked_changes
+    fi
 
     diff_file=$(mktemp)
     log_file=$(mktemp)
     trap 'rm -f "$diff_file" "$log_file"' EXIT
-    git -C "$WORK_DIR" diff --no-color --no-ext-diff HEAD -- >"$diff_file"
+    if [[ -n $module ]]; then
+        diff_submodule "$module" HEAD >"$diff_file"
+    else
+        diff_superproject HEAD >"$diff_file"
+    fi
     [[ -s $diff_file ]] || fail "resolved patch is empty; delete or restore $patch_name instead"
     check_patch_markers "$diff_file"
     cp -- "$diff_file" "$PATCH_DIR/$patch_name"
