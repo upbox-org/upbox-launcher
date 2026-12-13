@@ -14,7 +14,7 @@ Dieses Repo enthält keinen Launcher-Code. `upstream.lock` pinnt einen Commit au
 | --- | --- |
 | `overlay/` | Ausschließlich neue Dateien. Aktuell der leere Marker `upbox/src/app/upbox/UpboxInfo.kt` und eine Marker-Ressource. |
 | `patches/` | Minimale Hunks an `build.gradle`: Overlay-Source-Set, `applicationIdSuffix ".upbox"`, App-Name „Lawnchair upbox“. Jede geänderte Zeile trägt `upbox:`. |
-| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `build.sh` und gemeinsame Helfer. |
+| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `build.sh`, `emu.sh` und gemeinsame Helfer. |
 | `.github/workflows/` | Seltener Release-Build und wöchentlicher Upstream-Check. |
 | `work/` | Wegwerf-Checkout des Lock-Commits (gitignored). Wird nie committet. |
 
@@ -55,6 +55,134 @@ Build-Caches in `work/` bleiben erhalten.
 GitHub-Release-Task, ermittelt über `./gradlew tasks --all`) mit
 `--max-workers=2`, kopiert das APK nach `out/upbox-<shortsha>.apk` und prüft die
 Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
+
+## Emulator
+
+Headless-Emulator (Android 16, API 36) für visuelle Prüfungen: Screenshots vom
+Startbildschirm, vom App-Drawer mit Personal/Work-Tabs und von den
+Launcher-Einstellungen. Alles läuft im Benutzerkontext (`~/.android`,
+`~/.android/avd`, SDK unter `$ANDROID_SDK_ROOT`); kein `sudo`, keine
+systemweiten Installationen.
+
+### Voraussetzungen
+
+- `/dev/kvm` muss für den Benutzer les- und schreibbar sein (Gruppe `kvm`).
+  Einmalig durch den Eigentümer der VM: `sudo usermod -aG kvm "$USER"`, danach
+  neu anmelden. Prüfen:
+  `test -r /dev/kvm && test -w /dev/kvm && echo ok` sowie
+  `emulator -accel-check` („KVM … is installed and usable“). Ohne KVM startet
+  das x86_64-Image nicht.
+- Mindestens 6 GB verfügbares RAM (`MemAvailable` in `/proc/meminfo`, nicht die
+  `free`-Spalte) und 15 GB freier Plattenplatz.
+- JDK 21 und Android SDK wie unter „Voraussetzungen“ beschrieben, zusätzlich:
+
+  ```bash
+  export ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-$HOME/opt/android-sdk}
+  "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
+      emulator platform-tools "system-images;android-36;google_apis;x86_64"
+  ```
+
+### Image und AVD
+
+Verwendet wird `system-images;android-36;google_apis;x86_64` (Android 16,
+x86_64, ohne Google Play). Play-Images sind gesperrt (kein `adb root`, keine
+freie Profilverwaltung) und brauchen mehr Ressourcen; das AOSP-`default`-Image
+würde genügen, das `google_apis`-Image kommt dem echten Gerät näher (GMS,
+Kamera, Kalender) und erlaubt verwaltete Profile über `pm`.
+
+AVD `upbox-test`, angelehnt an das Pixel-7-Profil:
+
+| Eigenschaft | Wert |
+| --- | --- |
+| Auflösung / Dichte | 1080 × 2400, 420 dpi |
+| RAM | 4 GB (`hw.ramSize=4096M`) |
+| Kerne | 2 (`hw.cpu.ncore=2`) |
+| GPU | `swiftshader_indirect` (Software-Rendering, headless) |
+| Userdata | 6 GB (`disk.dataPartition.size=6G`) |
+| Start | Kaltstart, keine Snapshots |
+
+```bash
+"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd -n upbox-test \
+    -k "system-images;android-36;google_apis;x86_64" -d pixel_7
+```
+
+Danach in `~/.android/avd/upbox-test.avd/config.ini` setzen:
+`hw.ramSize=4096M`, `hw.cpu.ncore=2`, `hw.gpu.enabled=yes`,
+`hw.gpu.mode=swiftshader_indirect`, `hw.keyboard=yes`,
+`disk.dataPartition.size=6G`, `fastboot.forceColdBoot=yes`,
+`fastboot.forceFastBoot=no`, `showDeviceFrame=no`, `hw.camera.back=none`.
+
+Die drei-Tasten-Navigation ist bewusst eingestellt (`settings put secure
+navigation_mode 0` bzw. `cmd overlay enable-exclusive --category
+com.android.internal.systemui.navbar.threebutton`): Bei Gestennavigation
+übernimmt SystemUI den Wisch von der Unterkante und leitet ihn als
+Home-Geste um; per `adb input` ist der Drawer dann nicht reproduzierbar zu
+öffnen.
+
+### Befehle
+
+`scripts/emu.sh` gibt für jeden Unterbefehl `PASS` oder `FAIL` aus.
+
+| Befehl | Wirkung |
+| --- | --- |
+| `start` | Startet `-no-window -no-audio -no-boot-anim -no-snapshot-save -no-metrics`, wartet auf `sys.boot_completed` (Timeout 300 s, `UPBOX_BOOT_TIMEOUT`), meldet Bootzeit und wartet, bis der Startbildschirm den Fokus hat. |
+| `stop` | `adb emu kill`, wartet auf das Prozessende, beendet Reste dieses AVD per TERM/KILL und entfernt AVD-Locks. |
+| `install <apk>` | `adb install -r`, deaktiviert den Pixel Launcher des Images, setzt `cmd package set-home-activity` und prüft die HOME-Rolle, drückt HOME. |
+| `workprofile [apk]` | Legt bei Bedarf ein verwaltetes Profil an (`pm create-user --profileOf 0 --managed work`), startet es, installiert ein Test-APK (`adb install --user <id>`, Standard: neuestes `out/*.apk`) und prüft die Tabs im Drawer. |
+| `shot <name>` | `adb exec-out screencap -p` nach `out/screens/<name>.png`, prüft PNG-Signatur. |
+| `drawer` | Öffnet den App-Drawer (mehrstufige Geste, siehe Grenzen) und prüft die Tabs per `uiautomator`. |
+| `home` | Drückt HOME. |
+| `settings` | Öffnet `app.lawnchair.ui.preferences.PreferenceActivity`. |
+| `status` | Emulator läuft ja/nein, gebootet ja/nein, Launcher-Paket und -Version, HOME-Komponente, Nutzerprofile. |
+
+Variablen: `UPBOX_AVD` (Default `upbox-test`), `UPBOX_AVD_PORT` (Default
+`5554`), `UPBOX_BOOT_TIMEOUT` (Default `300`).
+
+Typischer Ablauf:
+
+```bash
+./scripts/emu.sh start
+./scripts/build.sh
+./scripts/emu.sh install out/upbox-<shortsha>.apk
+./scripts/emu.sh workprofile
+./scripts/emu.sh drawer && ./scripts/emu.sh shot setup-drawer-tabs
+./scripts/emu.sh home && ./scripts/emu.sh shot setup-home
+./scripts/emu.sh settings && ./scripts/emu.sh shot setup-settings
+./scripts/emu.sh stop
+```
+
+Zustand (installierte APK, Arbeitsprofil, HOME-Rolle) bleibt in der Userdata
+über `stop`/`start` erhalten. `out/` ist gitignored; Screenshots werden nicht
+committet.
+
+### RAM- und Plattenverbrauch
+
+- Gast: 4 GB (AVD-Einstellung).
+- Host: rund 5,3 GB RSS für `qemu-system-x86_64-headless`, gemessen mit
+  `ps -o rss= -p $(pgrep -f 'qemu-system.*upbox-test')`. `MemAvailable` fiel
+  mit laufendem Emulator von 35,8 GB auf 28,8 GB.
+- Platte: System-Image 4,3 GB, Emulator 0,9 GB, Userdata des AVD rund 2 GB.
+- Gemessene Bootzeiten (Kaltstart, KVM): erster Start 74 s, weitere Starts
+  43–50 s; das Erscheinen des Startbildschirms nach `boot_completed` dauerte
+  zwischen 0 und rund 20 s.
+
+### Bekannte Grenzen
+
+- Keine echten Gerätesensoren: Beschleunigung, Gyroskop, Licht und GPS werden
+  emuliert bzw. liefern feste Werte; die Kamera ist deaktiviert. Sensor- und
+  Kamera-UI lässt sich damit nur eingeschränkt prüfen.
+- Gesten per `adb shell input` sind keine echten Multi-Touch-Ereignisse:
+  Geschwindigkeit, Dauer und Anzahl der Move-Events weichen ab, Flings
+  entscheidet der Launcher anders als bei einem echten Finger. `drawer`
+  zieht deshalb in mehreren Schritten (`input motionevent`) mit kurzer
+  Haltephase und prüft das Ergebnis per `uiautomator`, statt blind zu warten.
+- Pinch, Zwei-Finger-Gesten und Drag mit mehreren Zeigern sind über `adb`
+  nicht zuverlässig nachbildbar; solche Gesten am Ende manuell prüfen.
+- Kein Audio, kein Fenster, kein Snapshot: jeder `start` ist ein Kaltstart.
+  Über dem Tab-Balken zeigt der Drawer eine Zeile zuletzt verwendeter Apps,
+  deren Inhalt je nach Nutzung wechselt.
+- In `google_apis`-Images beansprucht der Pixel Launcher die HOME-Rolle nach
+  einem Kaltstart neu; `install` deaktiviert ihn deshalb im Test-AVD.
 
 ## Patch-Konflikt lösen
 
