@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- upbox: marker resource so the overlay res directory is part of the build. -->
+    <string name="upbox_brand" translatable="false">upbox</string>
+</resources>

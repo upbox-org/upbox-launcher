@@ -1,0 +1,45 @@
+diff --git a/build.gradle b/build.gradle
+index 7682c2d..c0a2f89 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -156,6 +156,7 @@ android {
+          */
+         versionCode 16_00_02_01_00
+         versionName "${versionDisplayName}"
++        applicationIdSuffix ".upbox" // upbox: install alongside official Lawnchair
+         buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${versionDisplayName}\""
+         buildConfigField "String", "MAJOR_VERSION", "\"${majorVersion}\""
+         buildConfigField "String", "COMMIT_HASH", "\"${buildCommit}\""
+@@ -227,7 +228,7 @@ android {
+ 
+         debug {
+             applicationIdSuffix ".debug"
+-            resValue("string", "derived_app_name", "Lawnchair (Debug)")
++            resValue("string", "derived_app_name", "Lawnchair upbox (Debug)") // upbox: branded name
+ 
+             manifestPlaceholders.quickstepMinSdk = "0"
+             manifestPlaceholders.quickstepMaxSdk = "100000"
+@@ -236,7 +237,7 @@ android {
+         }
+ 
+         release {
+-            resValue("string", "derived_app_name", "Lawnchair")
++            resValue("string", "derived_app_name", "Lawnchair upbox") // upbox: branded name
+             minifyEnabled true
+             shrinkResources true
+             pseudoLocalesEnabled false
+@@ -289,11 +290,11 @@ android {
+ 
+     sourceSets {
+         main {
+-            res.srcDirs = ['res']
++            res.srcDirs = ['res', 'upbox/res'] // upbox: overlay resources
+ 
+             // Lawnchair-TODO: Don't include Compose Disabled, but there's has to be another way of making this NOT long
+-            java.srcDirs = ['src', 'src_plugins', 'compose/facade/core', 'compose/facade/enabled', 'compose/features']
+-            kotlin.directories.addAll('src', 'src_plugins', 'compose/facade/core', 'compose/facade/enabled', 'compose/features')
++            java.srcDirs = ['src', 'src_plugins', 'compose/facade/core', 'compose/facade/enabled', 'compose/features', 'upbox/src'] // upbox: overlay sources
++            kotlin.directories.addAll('src', 'src_plugins', 'compose/facade/core', 'compose/facade/enabled', 'compose/features', 'upbox/src') // upbox: overlay sources
+ 
+             manifest.srcFile 'AndroidManifest-common.xml'
+             proto {
