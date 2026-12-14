@@ -68,10 +68,12 @@ Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
 Gruppen- und Sprachtest; Drawer: dreizehn Layout-/Tab-Tests, sieben Tests für die
 Präferenz-Migration und ein Port-Wächter; Schriften: ID-Abbildung,
 URL-Auswahl aus einer Fontsource-API-Antwort, Cache-Treffer/-Fehltreffer und
-Ablehnung kaputter TTF-Dateien). Der Test-Build kompiliert nur die
-Android-freien Dateien aus `upbox/src/app/upbox/badge/model`,
-`upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/drawer/model`,
-`upbox/src/app/upbox/fonts/model` und
+Ablehnung kaputter TTF-Dateien; Popup: elf Platzierungs- und
+Scroll-Entscheidungstests für Bildschirmhöhen, Insets und Eintragszahlen). Der
+Test-Build kompiliert nur die Android-freien Dateien aus
+`upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/gestures/engine`,
+`upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`,
+`upbox/src/app/upbox/popup/model` und
 `upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
 ist nötig.
 
@@ -194,6 +196,34 @@ des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
 Zusammen 171 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
 Arbeitsprofil: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png`
 und `out/screens/sheet-rename-{top,bottom}-keyboard.png`.
+
+## Popup-Menüs
+
+Die Longpress-Menüs auf leerer Startseite und an App-Symbolen bleiben immer
+vollständig nutzbar. Die Platzierung hält den Popup innerhalb des Drag Layers
+abzüglich Status- und Navigationsleisten-Insets: bevorzugt oberhalb, sonst
+unterhalb des Ziels, sonst zentriert im nutzbaren Bereich (ohne Pfeil). Ist das
+Menü trotzdem höher als die verfügbare Höhe, kommen die Einträge in einen
+Scrollbereich mit dauerhaft sichtbarem Scrollbar, Fade-Kanten an den
+abgeschnittenen Seiten und einem nur teilweise sichtbaren letzten Eintrag.
+Menüs, die hineinpassen, bleiben unverändert und scrollen nicht. Die
+Stock-Öffnungs-/Schließanimationen bleiben erhalten, die
+Barrierefreiheits-Reihenfolge beginnt beim ersten Eintrag und TalkBack erhält
+die Scroll-Aktionen des Scrollbereichs.
+
+Die Entscheidungslogik liegt in `upbox/src/app/upbox/popup/model/PopupFit.java`
+(elf JVM-Tests), der Scrollbereich in `PopupScrollView.java` und die
+Android-Anbindung in `UpboxPopupHooks.java`. Upstream-Änderungen sind nur die
+Aufruf-Hooks in `ArrowPopup.java` und `PopupContainerWithArrow.java`.
+
+### Upstream-Hooks
+
+| Datei | Zeilen | Inhalt |
+| --- | --- | --- |
+| `ArrowPopup.java` | 330, 559 | Einpassen/Scrollen vor dem Pfeil, erster TalkBack-Fokus |
+| `PopupContainerWithArrow.java` | 144 | Scrollgeste an den Scrollbereich durchlassen |
+
+Zusammen 6 geänderte Zeilen (Budget 60).
 
 ## Arbeitsprofil-Badge
 
@@ -324,6 +354,7 @@ bereits angefasst haben.
 | `0100`–`0199` | gestures | 450 |
 | `0200`–`0299` | drawer | 250 |
 | `0300`–`0399` | fonts | 120 |
+| `0400`–`0499` | popup | 60 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.

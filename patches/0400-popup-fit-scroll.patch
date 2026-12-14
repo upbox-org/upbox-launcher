@@ -1,0 +1,35 @@
+diff --git a/src/com/android/launcher3/popup/ArrowPopup.java b/src/com/android/launcher3/popup/ArrowPopup.java
+index 69ce867..a5ec737 100644
+--- a/src/com/android/launcher3/popup/ArrowPopup.java
++++ b/src/com/android/launcher3/popup/ArrowPopup.java
+@@ -327,6 +327,7 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
+     public void show() {
+         setupForDisplay();
+         assignMarginsAndBackgrounds(this);
++        UpboxPopupHooks.prepare(this); // upbox: fit inside system-bar insets and scroll if taller
+         if (shouldAddArrow()) {
+             addArrow();
+         }
+@@ -555,7 +556,7 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
+ 
+     @Override
+     protected View getAccessibilityInitialFocusView() {
+-        return getChildCount() > 0 ? getChildAt(0) : this;
++        return UpboxPopupHooks.initialFocusView(this); // upbox: first item, not the scroll wrapper
+     }
+ 
+     protected void animateOpen() {
+diff --git a/src/com/android/launcher3/popup/PopupContainerWithArrow.java b/src/com/android/launcher3/popup/PopupContainerWithArrow.java
+index f938c11..5476502 100644
+--- a/src/com/android/launcher3/popup/PopupContainerWithArrow.java
++++ b/src/com/android/launcher3/popup/PopupContainerWithArrow.java
+@@ -141,8 +141,7 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
+             mInterceptTouchDown.set(ev.getX(), ev.getY());
+         }
+         // Stop sending touch events to deep shortcut views if user moved beyond touch slop.
+-        return squaredHypot(mInterceptTouchDown.x - ev.getX(), mInterceptTouchDown.y - ev.getY())
+-                > squaredTouchSlop(getContext());
++        return !UpboxPopupHooks.hasScrollingContainer(this) && squaredHypot(mInterceptTouchDown.x - ev.getX(), mInterceptTouchDown.y - ev.getY()) > squaredTouchSlop(getContext()); // upbox: let a scrollable menu scroll
+     }
+ 
+     @Override

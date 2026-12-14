@@ -32,9 +32,11 @@ sourceSets {
         // The motion adapter is the only engine file that touches android.view.MotionEvent.
         // It is covered by the emulator test pad instead of this plain JVM project.
         kotlin.exclude("**/MotionEventAdapter.kt")
-        // upbox: the drawer layout math is plain Java; the Android hooks next to it are not.
+        // upbox: the drawer layout and popup fit math is plain Java; Android hooks are not.
         java.srcDir("../src/app/upbox/drawer")
+        java.srcDir("../src/app/upbox/popup/model")
         java.include("**/DrawerGeometry.java")
+        java.include("**/PopupFit.java")
     }
 }
 
