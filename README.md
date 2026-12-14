@@ -62,7 +62,8 @@ Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
 
 `test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Badge: Standardwerte
 bei leeren Preferences, Roundtrip, Reset, Bild-Verkleinerung, ARGB-Parsing;
-Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten). Der Test-Build
+Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
+Gruppen- und Sprachtest für die englischen und deutschen Texte). Der Test-Build
 kompiliert nur die Android-freien Dateien aus `upbox/src/app/upbox/badge/model`
 und `upbox/src/app/upbox/gestures/engine` (ohne `MotionEventAdapter.kt`); ein
 vorheriger `apply.sh` ist nötig.
