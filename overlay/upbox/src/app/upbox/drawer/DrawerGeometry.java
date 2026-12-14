@@ -1,0 +1,68 @@
+// upbox: layout math for the app drawer search bar, ported from Fugueti Launcher
+// (fugueti/launcher) c08f34d1e1c0f4b29f6aa41b438b6c5f230b6005, GPL-3.0-or-later.
+// This file has no Android dependencies so the JVM tests can exercise it.
+package app.upbox.drawer;
+
+public final class DrawerGeometry {
+    private DrawerGeometry() {
+    }
+
+    /**
+     * Y of the header top in drawer content coordinates.
+     *
+     * <p>With the bar at the bottom, the header starts at the content top, which the drawer
+     * already padding-inset below the status bar. With the bar on top, stock positions the header
+     * below the search field.
+     */
+    public static int headerTop(
+            boolean searchBarAtBottom,
+            boolean hasWorkProfile,
+            boolean keyboardOpen,
+            int contentTopInset,
+            int searchBarTop,
+            int searchBarHeight,
+            int headerGap) {
+        return searchBarAtBottom
+                ? contentTopInset
+                : searchBarTop + searchBarHeight + headerGap;
+    }
+
+    /** Bottom padding of the app lists, so the last row can scroll above the search bar. */
+    public static int listBottomPadding(
+            boolean searchBarAtBottom,
+            boolean hasWorkProfile,
+            boolean keyboardOpen,
+            int navBarInset,
+            int navBarScrimHeight,
+            int searchBarHeight,
+            int searchBarGap) {
+        int base = Math.max(navBarInset, navBarScrimHeight);
+        return searchBarAtBottom ? base + searchBarHeight + searchBarGap : base;
+    }
+
+    /**
+     * Bottom margin of the "Pause work apps" button. The button keeps its normal gap above the
+     * search bar. The keyboard does not change the margin: the button and the search bar both
+     * translate with the IME.
+     */
+    public static int workButtonBottomMargin(
+            boolean hasWorkProfile,
+            boolean searchBarAtBottom,
+            boolean keyboardOpen,
+            int baseMargin,
+            int searchBarHeight,
+            int searchBarGap) {
+        if (!hasWorkProfile) {
+            return 0;
+        }
+        return searchBarAtBottom ? baseMargin + searchBarHeight + searchBarGap : baseMargin;
+    }
+
+    /** Translation that lifts a bottom search bar above the keyboard. */
+    public static int searchBarTranslationY(
+            boolean searchBarAtBottom,
+            int imeInset,
+            int navBarInset) {
+        return searchBarAtBottom ? -Math.max(0, imeInset - navBarInset) : 0;
+    }
+}

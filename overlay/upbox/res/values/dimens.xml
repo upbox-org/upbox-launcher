@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: dimens for the app drawer search bar position. -->
+<resources>
+    <!-- Gap between a bottom search bar and the navigation bar, like Fugueti. -->
+    <dimen name="upbox_drawer_search_bar_gap">6dp</dimen>
+</resources>

@@ -63,9 +63,12 @@ Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
 `test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Badge: Standardwerte
 bei leeren Preferences, Roundtrip, Reset, Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
-Gruppen- und Sprachtest für die englischen und deutschen Texte). Der Test-Build
-kompiliert nur die Android-freien Dateien aus `upbox/src/app/upbox/badge/model`
-und `upbox/src/app/upbox/gestures/engine`; ein vorheriger `apply.sh` ist nötig.
+Gruppen- und Sprachtest; Drawer: sieben Layout-Tests für die Suchleisten-
+Position und ein Port-Wächter). Der Test-Build kompiliert nur die
+Android-freien Dateien aus `upbox/src/app/upbox/badge/model`,
+`upbox/src/app/upbox/gestures/engine` und
+`upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
+ist nötig.
 
 Der Robolectric-Test des `MotionEventAdapter` (vier Tests mit echten
 `MotionEvent`-Objekten) läuft im App-Modul, weil er Android-Klassen braucht:
@@ -81,9 +84,10 @@ Alle Home-Screen-Gesten wurden aus [Fugueti
 Launcher](https://github.com/fugueti/launcher) portiert (`upstream-fugueti.lock`
 pinnt `c08f34d` „Fugueti 16.0.8“, GPL-3.0-or-later). Der Code liegt als Overlay
 unter `upbox/src/app/upbox/gestures`; nur die unvermeidbaren Aufrufstellen sind
-Patches. Aus Fugueti wurden ausschließlich die Gesten übernommen – keine
-Drawer-/Suchanordnung, kein Pull-to-Search, keine Feed-Brücke, kein
-Nova-Import und keine Backup-Änderungen.
+Patches. Die Gesten selbst enthalten keine Drawer-/Suchanordnung, kein
+Pull-to-Search, keine Feed-Brücke, kein Nova-Import und keine
+Backup-Änderungen. Die optionale Suchleisten-Position ist ein eigenes Thema,
+siehe [App-Drawer-Suchleiste](#app-drawer-suchleiste).
 
 **13 Gesten:** Wischen nach oben/unten/links/rechts, Doppeltipp, Doppeltipp +
 Wischen nach oben/unten, Zwei-Finger-Wischen nach oben/unten, Zusammenziehen,
@@ -128,6 +132,47 @@ Zusammen 169 geänderte Zeilen (Budget 450). Die Gesten-Unit-Tests laufen mit
 `./scripts/test.sh` (Engine) und dem Gradle-Befehl oben (MotionEvent-Adapter).
 Was nur ein Gerät prüfen kann, steht im Abschnitt [Emulator](#emulator).
 
+## App-Drawer-Suchleiste
+
+Die Suchleiste des App-Drawers lässt sich wie bei Fugueti unten anzeigen:
+**App-Drawer-Einstellungen > Suchleiste**. Der Schalter liegt neben
+„Suchleiste anzeigen“. Gespeichert wird er **nicht** in `PreferenceManager2`,
+sondern in `upbox_drawer` (`search_bar_at_bottom`, Standard `false`); jede
+Änderung startet den Launcher neu.
+
+Bei „Suchleiste unten“ sitzt die Leiste über der Navigationsleiste und weicht
+der Tastatur aus. Die Personal/Work-Tabs bleiben oben unter dem Statusleisten-
+Inset, scrollen wie im Original zusammen und überlappen keine App-Reihen; der
+Fast-Scroller endet oberhalb der Suchleiste. Der „Pause work apps“-Knopf behält
+seinen normalen Abstand über der Leiste, auch bei offener Tastatur. Bei
+„Suchleiste oben“ bleibt alles beim Upstream-Verhalten.
+
+Die Rechenlogik für Kopfzeile, Listen-Padding und Knopfabstand liegt in
+`upbox/src/app/upbox/drawer/DrawerGeometry.java` (reines Java, sieben
+JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
+`DrawerSearchBarPreferences.kt`. Pull-to-Search, das Entfernen des
+Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden **nicht**
+portiert. Der Test `DrawerPortGuardTest` (Teil von `./scripts/test.sh`) lässt
+nur `isSearchBarAtBottom` und `drawerSearchBarAtBottom` aus Fuguetis Drawer zu
+und schlägt bei `PullToSearch` oder `NovaSettingsImporter` fehl. Manuell:
+
+```bash
+! grep -RInE 'PullToSearch|NovaSettingsImporter' \
+    work/upbox/src work/lawnchair/src/app/lawnchair/allapps \
+    work/src/com/android/launcher3/allapps
+```
+
+### Upstream-Hooks
+
+| Datei | Zeilen | Inhalt |
+| --- | --- | --- |
+| `AppDrawerPreferences.kt` | 55, 93 | Schalter ruft das Overlay auf |
+| `ActivityAllAppsContainerView.java` | 833–834, 855, 880, 914, 1080–1098, 1414, 1486, 1496–1499 | Position, Kopfzeile oben, Listen-Padding, Sichtbarkeit |
+| `AllAppsSearchInput.kt` | 18, 34–35, 130–134, 440, 540–610 | unterer Rand, Tastatur-Offset |
+| `WorkUtilityView.java` | 193–198 | Knopfabstand über der unteren Leiste |
+
+Zusammen 108 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
+Arbeitsprofil: `out/screens/drawer-{top,bottom}-{personal,work,scrolled,keyboard}.png`.
 
 ## Arbeitsprofil-Badge
 

@@ -1,0 +1,250 @@
+diff --git a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
+index a6f26b5..a3c6c4d 100644
+--- a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
++++ b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
+@@ -15,6 +15,7 @@ import android.util.AttributeSet
+ import android.view.KeyEvent
+ import android.view.MotionEvent
+ import android.view.View
++import android.view.WindowInsets // upbox: bottom search bar
+ import android.view.ViewTreeObserver
+ import android.view.ViewTreeObserver.OnGlobalFocusChangeListener
+ import android.view.animation.DecelerateInterpolator
+@@ -30,6 +31,8 @@ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.platform.ComposeView
+ import androidx.compose.ui.platform.ViewCompositionStrategy
+ import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsAnimationCompat // upbox: bottom search bar
++import androidx.core.view.WindowInsetsCompat // upbox: bottom search bar
+ import androidx.core.view.isGone
+ import androidx.core.view.isInvisible
+ import androidx.core.view.isVisible
+@@ -124,6 +127,11 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
+     private var paddingAnimator: ValueAnimator? = null
+     private var hideSearchBar = false
+ 
++    // upbox: begin - bottom search bar keyboard offset, ported from Fugueti Launcher
++    private var imeInset = 0
++    private var navBarInset = 0
++    private val barGap = resources.getDimensionPixelSize(R.dimen.upbox_drawer_search_bar_gap)
++    // upbox: end
+     override fun onFinishInflate() {
+         super.onFinishInflate()
+ 
+@@ -429,6 +437,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
+ 
+     override fun onAttachedToWindow() {
+         super.onAttachedToWindow()
++        ViewCompat.setWindowInsetsAnimationCallback(this, keyboardAnimationCallback) // upbox: bottom bar
+         launcher.deviceProfile.inv.addOnChangeListener(this)
+         launcher.addOnDeviceProfileChangeListener(this)
+         if (::appsView.isInitialized) {
+@@ -528,10 +537,16 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
+     }
+ 
+     override fun setInsets(insets: Rect) {
++        // upbox: begin - bottom search bar margins
++        navBarInset = insets.bottom // upbox: bottom search bar
++        val atBottom = ::appsView.isInitialized && appsView.isSearchBarAtBottom // upbox
+         (layoutParams as MarginLayoutParams).apply {
++            bottomMargin = if (atBottom) insets.bottom + barGap else 0 // upbox: above the nav bar
+             topMargin = when {
+                 hideSearchBar -> 0
+ 
++                atBottom -> 0 // upbox: the bottom bar takes no top margin
++
+                 // Sheet mode already pads the container with status-bar insets; only clear the
+                 // drag handle. Re-applying insets.top here created the large empty band under it.
+                 launcher.deviceProfile.shouldShowAllAppsOnSheet() ->
+@@ -540,9 +555,59 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
+                 else -> max(-allAppsSearchVerticalOffset, insets.top - qsbMarginTopAdjusting)
+             }
+         }
++        // upbox: end
++        updateKeyboardOffset() // upbox: bottom search bar
+         requestLayout()
+     }
+ 
++    // upbox: begin - bottom search bar rides above the keyboard, ported from Fugueti Launcher
++    private fun updateKeyboardOffset() {
++        val atBottom = ::appsView.isInitialized && appsView.isSearchBarAtBottom
++        translationY = if (atBottom) {
++            app.upbox.drawer.DrawerGeometry.searchBarTranslationY(
++                true, imeInset, navBarInset,
++            ).toFloat()
++        } else {
++            0f
++        }
++    }
++
++    private fun imeInsetOf(insets: WindowInsetsCompat): Int = if (
++        insets.isVisible(WindowInsetsCompat.Type.ime())
++    ) {
++        insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
++    } else {
++        0
++    }
++
++    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
++        imeInset = imeInsetOf(WindowInsetsCompat.toWindowInsetsCompat(insets, this))
++        updateKeyboardOffset()
++        return super.onApplyWindowInsets(insets)
++    }
++
++    private val keyboardAnimationCallback = object :
++        WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
++        override fun onProgress(
++            insets: WindowInsetsCompat,
++            runningAnimations: MutableList<WindowInsetsAnimationCompat>,
++        ): WindowInsetsCompat {
++            if (runningAnimations.any { (it.typeMask and WindowInsetsCompat.Type.ime()) != 0 }) {
++                imeInset = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
++                updateKeyboardOffset()
++            }
++            return insets
++        }
++
++        override fun onEnd(animation: WindowInsetsAnimationCompat) {
++            val root = rootWindowInsets ?: return
++            imeInset = imeInsetOf(
++                WindowInsetsCompat.toWindowInsetsCompat(root, this@AllAppsSearchInput),
++            )
++            updateKeyboardOffset()
++        }
++    }
++    // upbox: end
+     override fun getEditText() = input
+ 
+     override fun setBackgroundVisibility(visible: Boolean, maxAlpha: Float) {
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
+index 3338332..bb2e4be 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
+@@ -52,6 +52,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+ import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
+ import app.lawnchair.ui.preferences.navigation.Predictions
++import app.upbox.drawer.DrawerSearchBarBottomPreference // upbox: bottom search bar toggle
+ import com.android.launcher3.InvariantDeviceProfile
+ import com.android.launcher3.R
+ 
+@@ -89,6 +90,7 @@ fun AppDrawerPreferences(
+                 subtitle = resources.getQuantityString(R.plurals.apps_count, hiddenApps.size, hiddenApps.size),
+             )
+             SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
++            DrawerSearchBarBottomPreference() // upbox: search bar position, ported from Fugueti
+             NavigationActionPreference(
+                 label = stringResource(R.string.suggestion_pref_screen_title),
+                 destination = Predictions,
+diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
+index 22b8008..cfd5198 100644
+--- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
++++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
+@@ -830,7 +830,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+ 
+         removeCustomRules(rvContainer);
+         removeCustomRules(getSearchRecyclerView());
+-        if (isAppDrawerSearchBarHidden()) {
++        applySearchBarAtBottom(); // upbox: bottom search bar
++        if (isSearchBarOffTop()) { // upbox: hidden or at the bottom
+             layoutWithoutSearchContainer(rvContainer, showTabs);
+             layoutWithoutSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
+         } else if (isSearchBarFloating()) {
+@@ -851,7 +852,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     void setupHeader() {
+         mAdditionalHeaderRows.forEach(row -> mHeader.onPluginDisconnected(row));
+ 
+-        boolean hideSearchBar = isAppDrawerSearchBarHidden();
++        boolean hideSearchBar = isSearchBarOffTop(); // upbox: hidden or at the bottom
+         boolean tabsHidden = !mUsingTabs;
+         mHeader.setup(
+                 mAH.get(AdapterHolder.MAIN).mRecyclerView,
+@@ -876,6 +877,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+ 
+         removeCustomRules(mHeader);
+         if (hideSearchBar) {
++            app.upbox.drawer.DrawerLayoutHooks.positionHeaderAtTop(mHeader); // upbox: tabs at the top
+             layoutWithoutSearchContainer(mHeader, false /* includeTabsMargin */);
+         } else if (isSearchBarFloating()) {
+             alignParentTop(mHeader, false /* includeTabsMargin */);
+@@ -909,7 +911,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     }
+ 
+     protected void updateHeaderScroll(int scrolledOffset) {
+-        if (isAppDrawerSearchBarHidden() && !mUsingTabs)
++        if (isSearchBarOffTop() && !mUsingTabs) // upbox: hidden or at the bottom
+             return;
+         
+         // Check if tab container background should be shown
+@@ -1075,6 +1077,25 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+         return PreferenceCacheExtensionsKt.firstCached(pref2.getHideAppDrawerSearchBar());
+     }
+ 
++    // upbox: begin - bottom search bar, ported from Fugueti Launcher
++    /** Whether the drawer search bar sits at the bottom (upbox_drawer/search_bar_at_bottom). */
++    public boolean isSearchBarAtBottom() {
++        return !isAppDrawerSearchBarHidden()
++                && !isSearchBarFloating()
++                && app.upbox.drawer.DrawerSearchBarPreferences.drawerSearchBarAtBottom(getContext());
++    }
++
++    /** Nothing sits above the apps: the search bar is hidden or at the bottom. */
++    private boolean isSearchBarOffTop() {
++        return isAppDrawerSearchBarHidden() || isSearchBarAtBottom();
++    }
++
++    /** Pins the search bar at the bottom and moves the fast scroller above it. */
++    private void applySearchBarAtBottom() {
++        app.upbox.drawer.DrawerLayoutHooks.applySearchBarAtBottom(
++                mSearchContainer, mFastScroller, isSearchBarAtBottom(), mInsets.bottom);
++    }
++    // upbox: end
+     private void layoutBelowSearchContainer(View v, boolean includeTabsMargin) {
+         if (!(v.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
+             return;
+@@ -1390,6 +1411,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     @Override
+     public void setInsets(Rect insets) {
+         mInsets.set(insets);
++        applySearchBarAtBottom(); // upbox: keep the fast scroller above the bottom bar
+         DeviceProfile grid = mActivityContext.getDeviceProfile();
+ 
+         applyAdapterSideAndBottomPaddings(grid);
+@@ -1462,7 +1484,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+             getAppsRecyclerViewContainer().setVisibility(VISIBLE);
+             // Keep personal/work tabs or visible rows active; hide the empty header shell.
+             boolean hasHeaderContent = mUsingTabs
+-                    || (!isAppDrawerSearchBarHidden() && mHeader.hasVisibleContent());
++                    || (!isSearchBarOffTop() && mHeader.hasVisibleContent()); // upbox: hidden or at bottom
+             mHeader.setVisibility(hasHeaderContent ? View.VISIBLE : View.GONE);
+         }
+         if (mHeader.isSetUp()) {
+@@ -1471,7 +1493,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     }
+ 
+     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
+-        int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
++        // upbox: begin - bottom search bar takes room above the navigation bar
++        int bottomPadding = app.upbox.drawer.DrawerLayoutHooks.listBottomPadding(
++                this, mInsets.bottom, mNavBarScrimHeight, isSearchBarAtBottom());
++        // upbox: end
+         mAH.forEach(adapterHolder -> {
+             adapterHolder.mPadding.bottom = bottomPadding;
+             adapterHolder.mPadding.left = grid.allAppsPadding.left;
+diff --git a/src/com/android/launcher3/allapps/WorkUtilityView.java b/src/com/android/launcher3/allapps/WorkUtilityView.java
+index 6aef8de..35b7e1c 100644
+--- a/src/com/android/launcher3/allapps/WorkUtilityView.java
++++ b/src/com/android/launcher3/allapps/WorkUtilityView.java
+@@ -190,6 +190,12 @@ public class WorkUtilityView extends LinearLayout implements Insettable,
+                 bottomMargin += dp.getTaskbarProfile().getHeight();
+             }
+ 
++            // upbox: begin - keep the button above a bottom search bar
++            // The button keeps its normal gap above the search bar.
++            bottomMargin = app.upbox.drawer.DrawerLayoutHooks.workButtonBottomMargin(
++                    getContext(), bottomMargin,
++                    mActivityContext.getAppsView().isSearchBarAtBottom());
++            // upbox: end
+             lp.bottomMargin = bottomMargin;
+         }
+     }

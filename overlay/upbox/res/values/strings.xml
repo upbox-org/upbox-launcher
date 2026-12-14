@@ -91,4 +91,8 @@
     <string name="fg_error_not_allowed">This action is not allowed</string>
     <string name="fg_error_bad_intent">Invalid intent</string>
     <string name="fg_error_generic">The gesture action failed</string>
+
+    <!-- upbox: app drawer search bar position, ported from Fugueti Launcher. -->
+    <string name="upbox_drawer_search_bar_bottom">Search bar at the bottom</string>
+    <string name="upbox_drawer_search_bar_bottom_description">Show the app drawer search bar at the bottom, above the navigation bar, instead of at the top.</string>
 </resources>
