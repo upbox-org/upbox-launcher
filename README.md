@@ -286,6 +286,36 @@ Profil-Badges bewusst aus (upstream `BaseAllAppsAdapter`); sichtbar sind sie auf
 dem Home-Bildschirm, in der Zeile zuletzt verwendeter Apps und in
 Suchergebnissen.
 
+## Backup und Wiederherstellung
+
+Die Backup- und Restore-Logik ist aus [Fugueti
+Launcher](https://github.com/fugueti/launcher) (`upstream-fugueti.lock`, GPL-3.0-or-later)
+übernommen und liegt als Overlay unter `upbox/src/app/upbox/backup/`. Gelesen werden
+Lawnchair-Backups im Format 1 und Fugueti-Backups im Format 2 (`files/` mit eigenen
+Schriften, gespeicherten Hintergrundbildern und eigenen App-Symbolen). Neue Backups
+werden als Format 2 geschrieben.
+
+Die Robustheit kommt aus drei Teilen:
+
+- **Sichern:** Vor dem Kopieren werden die Preferences per `commit()` geschrieben und
+  die `-wal`-Dateien von Launcher- und Room-Datenbank per `PRAGMA wal_checkpoint(FULL)`
+  in die Hauptdatei gefaltet; danach werden die Datenbankdateien kopiert.
+- **Wiederherstellen:** Die ZIP-Einträge werden zuerst in einen Cache-Staging-Ordner
+  entpackt. Preferences, DataStore und die Room-Datenbank werden über die laufenden
+  APIs der App ersetzt/importiert, `launcher.db` wird als `restored.db` mit
+  Besitzer-PID abgelegt. Der nächste Prozess (`LawnchairApp`/`ModelDbController`)
+  übernimmt `restored.db` vor dem Laden des Modells, löscht Journal-/WAL-Reste der
+  alten Datei und führt `RestoreDbTask` aus. Ein Fehler räumt `restored.db*` wieder auf.
+- **Profile:** Bei manuellen Restores ordnet `RestoreDbTask` jeden Work-Profil-Eintrag
+  einem vorhandenen Profil zu: gleiche Serial, sonst das einzige verwaltete Profil,
+  sonst löschen mit Logeintrag. Dieselbe Zuordnung wird auf Symbol-Overrides
+  (`IconOverride.target` mit `#serial`) und die Schlüssel von `pref_appNameMap`
+  angewendet; nicht zuordenbare Einträge werden entfernt und gezählt.
+
+Die JVM-Tests unter `upbox/tests` prüfen mit synthetischen Fixtures die Profilzuordnung
+(gleiche Serial, einziges verwaltetes Profil, keins), das Umschreiben von
+IconOverride-/appNameMap-Schlüsseln, `-wal`-Falten sowie das Parsen von Format 1 und 2.
+
 ## Schriften
 
 Google-Schriften werden nicht über den Font-Provider der Google Play-Dienste
@@ -355,6 +385,7 @@ bereits angefasst haben.
 | `0200`–`0299` | drawer | 250 |
 | `0300`–`0399` | fonts | 120 |
 | `0400`–`0499` | popup | 60 |
+| `0500`–`0599` | backup | 200 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.

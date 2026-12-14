@@ -1,0 +1,230 @@
+diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
+index 416b603..02609ac 100644
+--- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
++++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
+@@ -42,7 +42,6 @@ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.unit.dp
+ import androidx.core.content.FileProvider
+ import androidx.profileinstaller.ProfileInstaller
+-import app.lawnchair.backup.LawnchairBackup
+ import app.lawnchair.flowerpot.Flowerpot
+ import app.lawnchair.preferences.PreferenceManager
+ import app.lawnchair.ui.ModalBottomSheetContent
+@@ -156,12 +155,13 @@ class LawnchairApp : LauncherApplication() {
+         }
+     }
+ 
+-    fun renameRestoredDb(dbName: String) {
+-        val restoredDbFile = getDatabasePath(LawnchairBackup.RESTORED_DB_FILE_NAME)
+-        if (!restoredDbFile.exists()) return
+-        val dbFile = getDatabasePath(dbName)
+-        restoredDbFile.renameTo(dbFile)
+-    }
++    // upbox: begin
++    fun hasRestoredDbToTake(): Boolean =
++        app.upbox.backup.UpboxBackupHooks.hasRestoredDbToTake(this)
++
++    fun renameRestoredDb(dbName: String): Boolean =
++        app.upbox.backup.UpboxBackupHooks.renameRestoredDb(this, dbName)
++    // upbox: end
+ 
+     fun migrateDbName(dbName: String) {
+         val dbFile = getDatabasePath(dbName)
+@@ -180,17 +180,24 @@ class LawnchairApp : LauncherApplication() {
+         }
+     }
+ 
+-    fun cleanUpDatabases() {
++    // upbox: begin
++    fun cleanUpDatabases() = cleanUpDatabases(null)
++
++    /** Deletes other grids' databases, keeping the grid's one and [openDbName]. */
++    fun cleanUpDatabases(openDbName: String?) {
+         val idp = InvariantDeviceProfile.INSTANCE.get(this)
+         val dbName = idp.dbFile
+         val dbFile = getDatabasePath(dbName)
+         dbFile?.parentFile?.listFiles()?.forEach { file ->
+             val name = file.name
+-            if (name.startsWith("launcher") && !name.startsWith(dbName)) {
++            if (name.startsWith("launcher") && !name.startsWith(dbName) &&
++                (openDbName == null || !name.startsWith(openDbName))
++            ) {
+                 file.delete()
+             }
+         }
+     }
++    // upbox: end
+ 
+     private fun getJournalFile(file: File): File = File(file.parentFile, "${file.name}-journal")
+ 
+diff --git a/lawnchair/src/app/lawnchair/backup/LawnchairBackup.kt b/lawnchair/src/app/lawnchair/backup/LawnchairBackup.kt
+index 2862a87..236abad 100644
+--- a/lawnchair/src/app/lawnchair/backup/LawnchairBackup.kt
++++ b/lawnchair/src/app/lawnchair/backup/LawnchairBackup.kt
+@@ -58,33 +58,10 @@ class LawnchairBackup(
+     }
+ 
+     suspend fun restore(selectedContents: Int) {
+-        val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
+-        val contents = selectedContents and info.contents
+-        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+-            handlers.putAll(
+-                getFiles(context, forRestore = true).mapValues { entry ->
+-                    {
+-                        val file = entry.value
+-                        file.parentFile?.mkdirs()
+-                        file.outputStream().use { out -> it.copyTo(out) }
+-                    }
+-                },
+-            )
+-        }
+-        if (contents.hasFlag(INCLUDE_WALLPAPER)) {
+-            handlers[WALLPAPER_FILE_NAME] = {
+-                val wallpaperManager = WallpaperManager.getInstance(context)
+-                wallpaperManager.setBitmap(BitmapFactory.decodeStream(it))
+-            }
+-        }
+-        context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile?.deleteRecursively()
+-        readZip(handlers)
+-        // Written after the zip has been extracted: the backed up preferences file is one of
+-        // the restored entries, so writing the grid state first would let it be overwritten.
+-        DeviceGridState(info.gridState).writeToPrefs(context, true)
+-
+-        val dbController = ModelDbController(context)
+-        RestoreDbTask.performRestore(context, dbController)
++        // upbox: begin
++        // Extract first, then apply each part through the running app and stage launcher.db.
++        app.upbox.backup.UpboxBackupHooks.restore(context, uri, info, selectedContents)
++        // upbox: end
+     }
+ 
+     private suspend fun readZip(handlers: Map<String, suspend (InputStream) -> Unit>) {
+@@ -106,7 +83,7 @@ class LawnchairBackup(
+     }
+ 
+     companion object {
+-        private const val BACKUP_VERSION = 1
++        private const val BACKUP_VERSION = 2 // upbox: format 2 adds files/ (fonts, wallpapers, custom icons)
+         private const val PREFS_FILE_NAME = "${LauncherFiles.SHARED_PREFERENCES_KEY}.xml"
+         private const val PREFS_DB_FILE_NAME = "preferences"
+         private const val PREFS_DATASTORE_FILE_NAME = "preferences.preferences_pb"
+@@ -160,6 +137,13 @@ class LawnchairBackup(
+                 .setPreviewDarkText(wallpaperSupportsDarkText)
+                 .build()
+ 
++            // upbox: begin
++            // Flush preferences and fold database -wal files into the copied files.
++            app.upbox.backup.BackupStore.prepareForBackup(
++                context,
++                launcherDbFile(context, forRestore = false),
++            )
++            // upbox: end
+             val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
+             withContext(Dispatchers.IO) {
+                 pfd.use {
+@@ -185,6 +169,15 @@ class LawnchairBackup(
+                             out.putNextEntry(ZipEntry(it.key))
+                             it.value.inputStream().use { input -> input.copyTo(out) }
+                         }
++                        // upbox: begin
++                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
++                            // Custom fonts, saved wallpapers and custom app icons.
++                            app.upbox.backup.BackupStore.extraFiles(context).forEach { (name, file) ->
++                                out.putNextEntry(ZipEntry(name))
++                                file.inputStream().use { input -> input.copyTo(out) }
++                            }
++                        }
++                        // upbox: end
+                     }
+                 }
+             }
+diff --git a/src/com/android/launcher3/model/ModelDbController.java b/src/com/android/launcher3/model/ModelDbController.java
+index dc6ff59..4f39873 100644
+--- a/src/com/android/launcher3/model/ModelDbController.java
++++ b/src/com/android/launcher3/model/ModelDbController.java
+@@ -126,11 +126,30 @@ public class ModelDbController {
+             if (dbFile.isEmpty()) {
+                 dbFile = mIdp.dbFile;
+             }
++            // upbox: begin
++            // A backup restore staged restored.db for this fresh process: open the backup's grid
++            // database and make the grid state and DB_FILE agree before the loader runs.
++            if (app.upbox.backup.UpboxBackupHooks.hasRestoredDbToTake(mContext)) {
++                dbFile = mIdp.dbFile;
++                new DeviceGridState(mIdp).writeToPrefs(mContext, true);
++                mPrefs.putSync(DB_FILE.to(dbFile));
++            }
++            // upbox: end
+             mOpenHelper = createDatabaseHelper(false /* forMigration */, dbFile);
+             restoreTask.accept(this);
++            // upbox: begin
++            if (mRestoredDbPending) {
++                mRestoredDbPending = false;
++                RestoreDbTask.performRestore(mContext, this);
++            }
++            // upbox: end
+         }
+     }
+ 
++    // upbox: begin
++    /** True while a staged backup database was just moved into place (see UpboxBackupHooks). */
++    private boolean mRestoredDbPending;
++    // upbox: end
+     protected DatabaseHelper createDatabaseHelper(boolean forMigration, String dbFile) {
+         boolean isSandbox = mContext instanceof SandboxContext;
+         String dbName = isSandbox ? null : InvariantDeviceProfile.INSTANCE.get(mContext).dbFile;
+@@ -142,7 +161,13 @@ public class ModelDbController {
+                 // LC-Note: Restore into the file opened below. A restore changes grid prefs, which
+                 // can move the IDP to another grid's dbFile before this runs. Rename after
+                 // migrateDbName, which would otherwise move a restored launcher.db to dbName.
+-                app.renameRestoredDb(dbFile);
++                // upbox: begin
++                if (app.renameRestoredDb(dbFile)) {
++                    // The restored database is not an empty one; clear the flag.
++                    mPrefs.removeSync(getEmptyDbCreatedKey(dbFile));
++                    mRestoredDbPending = true;
++                }
++                // upbox: end
+             }
+         } catch (Throwable t) {
+             // LC-Ignored
+@@ -625,7 +650,10 @@ public class ModelDbController {
+         createDbIfNotExists();
+ 
+         if (!(mContext instanceof PreviewContext)) {
+-            LawnchairAppKt.getLawnchairApp(mContext).cleanUpDatabases();
++            // upbox: begin
++            // Never delete the database that is open (DB_FILE may differ from the grid's).
++            LawnchairAppKt.getLawnchairApp(mContext).cleanUpDatabases(mOpenHelper.getDatabaseName());
++            // upbox: end
+         }
+ 
+         if (mPrefs.get(getEmptyDbCreatedKey())) {
+diff --git a/src/com/android/launcher3/provider/RestoreDbTask.java b/src/com/android/launcher3/provider/RestoreDbTask.java
+index 536faf6..6e53738 100644
+--- a/src/com/android/launcher3/provider/RestoreDbTask.java
++++ b/src/com/android/launcher3/provider/RestoreDbTask.java
+@@ -257,15 +257,21 @@ public class RestoreDbTask {
+         for (int i = oldManagedProfileIds.size() - 1; i >= 0; --i) {
+             long oldManagedProfileId = oldManagedProfileIds.keyAt(i);
+             UserHandle user = getUserForAncestralSerialNumber(backupManager, oldManagedProfileId);
+-            if (user != null) {
+-                long newManagedProfileId = controller.getSerialNumberForUser(user);
++            // upbox: begin
++            long ancestralProfileId = user == null ? -1L : controller.getSerialNumberForUser(user);
++            long newManagedProfileId = app.upbox.backup.UpboxBackupHooks.mapManagedProfile(
++                    context, controller, oldProfileId, oldManagedProfileId, ancestralProfileId);
++            if (newManagedProfileId >= 0) {
+                 profileMapping.put(oldManagedProfileId, newManagedProfileId);
+                 FileLog.d(TAG, "sanitizeDB: managed profile id=" + oldManagedProfileId
+                         + " should be mapped to new id=" + newManagedProfileId);
+             } else {
+                 FileLog.e(TAG, "sanitizeDB: No User found for old profileId, Ancestral Serial "
+                         + "Number: " + oldManagedProfileId);
++                FileLog.w(TAG, "sanitizeDB: dropping items of unmatched profileId="
++                        + oldManagedProfileId);
+             }
++            // upbox: end
+         }
+ 
+         // Delete all entries which do not belong to any restored profile(s).
