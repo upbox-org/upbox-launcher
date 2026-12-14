@@ -112,4 +112,81 @@ class BadgeStoreTest {
 
         assertNull(store.read().customImageName)
     }
+
+    @Test
+    fun `old case_pixel style migrates to the briefcase icon and is persisted`() {
+        val backing = FakeKeyValue()
+        backing.putString(BadgeStore.KEY_STYLE, "case_pixel")
+
+        val config = BadgeStore(backing).read()
+
+        assertEquals(BadgeStyle.ICON, config.style)
+        assertEquals(BadgeConfig.DEFAULT_ICON_NAME, config.iconName)
+        assertEquals("icon", backing.getString(BadgeStore.KEY_STYLE))
+        assertEquals("briefcase", backing.getString(BadgeStore.KEY_ICON))
+    }
+
+    @Test
+    fun `old letter_w style migrates to the closest letter-W icon`() {
+        val backing = FakeKeyValue()
+        backing.putString(BadgeStore.KEY_STYLE, "letter_w")
+
+        val config = BadgeStore(backing).read()
+
+        assertEquals(BadgeStyle.ICON, config.style)
+        assertEquals("letter-w", config.iconName)
+        assertEquals("icon", backing.getString(BadgeStore.KEY_STYLE))
+        assertEquals("letter-w", backing.getString(BadgeStore.KEY_ICON))
+    }
+
+    @Test
+    fun `a stored icon survives a round trip`() {
+        val backing = FakeKeyValue()
+        val store = BadgeStore(backing)
+        val config = BadgeConfig(style = BadgeStyle.ICON, iconName = "camera")
+
+        store.write(config)
+
+        assertEquals(config, store.read())
+        assertEquals("camera", backing.getString(BadgeStore.KEY_ICON))
+    }
+
+    @Test
+    fun `recent icons are unique, newest first and limited`() {
+        val backing = FakeKeyValue()
+        val store = BadgeStore(backing)
+
+        repeat(BadgeStore.MAX_RECENT_ICONS + 4) { index ->
+            store.recordRecentIcon(PIXELART_ICON_NAMES[index])
+        }
+        store.recordRecentIcon(PIXELART_ICON_NAMES[3])
+
+        val recent = store.readRecentIcons()
+        assertEquals(BadgeStore.MAX_RECENT_ICONS, recent.size)
+        assertEquals(PIXELART_ICON_NAMES[3], recent.first())
+        assertEquals(recent.distinct(), recent)
+    }
+
+    @Test
+    fun `recent icons drop names that no longer exist`() {
+        val backing = FakeKeyValue()
+        backing.putString(BadgeStore.KEY_ICON_RECENT, "gone-icon\nbriefcase")
+
+        assertEquals(listOf("briefcase"), BadgeStore(backing).readRecentIcons())
+    }
+
+    @Test
+    fun `reset clears the selected and recent icons`() {
+        val backing = FakeKeyValue()
+        val store = BadgeStore(backing)
+        store.write(BadgeConfig(style = BadgeStyle.ICON, iconName = "briefcase"))
+        store.recordRecentIcon("briefcase")
+
+        store.reset()
+
+        assertNull(backing.getString(BadgeStore.KEY_ICON))
+        assertNull(backing.getString(BadgeStore.KEY_ICON_RECENT))
+        assertTrue(store.readRecentIcons().isEmpty())
+        assertEquals(BadgeConfig.DEFAULT, store.read())
+    }
 }

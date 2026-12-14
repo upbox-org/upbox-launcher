@@ -4,22 +4,30 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,16 +44,21 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
@@ -57,6 +70,8 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.upbox.badge.model.BadgeColors
 import app.upbox.badge.model.BadgeConfig
 import app.upbox.badge.model.BadgeStyle
+import app.upbox.badge.model.PIXELART_ICON_NAMES
+import app.upbox.badge.model.PixelIconSearch
 import com.android.launcher3.R
 import com.android.launcher3.icons.BaseIconFactory
 import com.android.launcher3.icons.UserBadgeDrawable
@@ -75,6 +90,9 @@ fun WorkBadgePreferences(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember(context) { badgeStore(context) }
     var config by remember { mutableStateOf(store.read()) }
+    var showIconPicker by remember { mutableStateOf(false) }
+    var recentIcons by remember { mutableStateOf(store.readRecentIcons()) }
+    val currentIcon = config.iconName ?: BadgeConfig.DEFAULT_ICON_NAME
 
     // The preview builds a real UserBadgeDrawable, so the bridge has to exist
     // even when this screen is opened without the launcher process running.
@@ -132,9 +150,37 @@ fun WorkBadgePreferences(modifier: Modifier = Modifier) {
             ListPreference(
                 entries = badgeStyleEntries(),
                 value = config.style,
-                onValueChange = { update(config.copy(style = it)) },
+                onValueChange = { style ->
+                    update(
+                        config.copy(
+                            style = style,
+                            iconName = if (style == BadgeStyle.ICON) {
+                                config.iconName ?: BadgeConfig.DEFAULT_ICON_NAME
+                            } else {
+                                config.iconName
+                            },
+                        ),
+                    )
+                    if (style == BadgeStyle.ICON) {
+                        recentIcons = store.readRecentIcons()
+                        showIconPicker = true
+                    }
+                },
                 label = stringResource(R.string.upbox_badge_style),
             )
+        }
+
+        ExpandAndShrink(visible = config.style == BadgeStyle.ICON) {
+            PreferenceGroup(heading = stringResource(R.string.upbox_badge_icon)) {
+                ClickablePreference(
+                    label = stringResource(R.string.upbox_badge_choose_icon),
+                    subtitle = PixelIconSearch.displayName(currentIcon),
+                    onClick = {
+                        recentIcons = store.readRecentIcons()
+                        showIconPicker = true
+                    },
+                )
+            }
         }
 
         ExpandAndShrink(visible = config.style == BadgeStyle.CUSTOM) {
@@ -159,25 +205,23 @@ fun WorkBadgePreferences(modifier: Modifier = Modifier) {
             }
         }
 
-        ExpandAndShrink(visible = config.style != BadgeStyle.STOCK) {
-            PreferenceGroup(heading = stringResource(R.string.upbox_badge_colors)) {
-                ColorPreference(
-                    label = stringResource(R.string.upbox_badge_foreground_color),
-                    color = config.foregroundColor,
-                    onColorChange = { update(config.copy(foregroundColor = it)) },
-                )
-                ColorPreference(
-                    label = stringResource(R.string.upbox_badge_background_color),
-                    color = config.backgroundColor,
-                    onColorChange = { update(config.copy(backgroundColor = it)) },
-                )
-                SwitchPreference(
-                    checked = config.drawBackground,
-                    onCheckedChange = { update(config.copy(drawBackground = it)) },
-                    label = stringResource(R.string.upbox_badge_draw_background),
-                    description = stringResource(R.string.upbox_badge_draw_background_description),
-                )
-            }
+        PreferenceGroup(heading = stringResource(R.string.upbox_badge_colors)) {
+            ColorPreference(
+                label = stringResource(R.string.upbox_badge_foreground_color),
+                color = config.foregroundColor,
+                onColorChange = { update(config.copy(foregroundColor = it)) },
+            )
+            ColorPreference(
+                label = stringResource(R.string.upbox_badge_background_color),
+                color = config.backgroundColor,
+                onColorChange = { update(config.copy(backgroundColor = it)) },
+            )
+            SwitchPreference(
+                checked = config.drawBackground,
+                onCheckedChange = { update(config.copy(drawBackground = it)) },
+                label = stringResource(R.string.upbox_badge_draw_background),
+                description = stringResource(R.string.upbox_badge_draw_background_description),
+            )
         }
 
         PreferenceGroup {
@@ -188,6 +232,7 @@ fun WorkBadgePreferences(modifier: Modifier = Modifier) {
                     BadgeArt.deleteCustomImage(context)
                     store.reset()
                     config = store.read()
+                    recentIcons = emptyList()
                     Toast.makeText(
                         context,
                         R.string.upbox_badge_reset_done,
@@ -196,6 +241,19 @@ fun WorkBadgePreferences(modifier: Modifier = Modifier) {
                 },
             )
         }
+    }
+
+    if (showIconPicker) {
+        IconPickerDialog(
+            currentIcon = currentIcon,
+            recentIcons = recentIcons,
+            onDismiss = { showIconPicker = false },
+            onPick = { name ->
+                update(config.copy(style = BadgeStyle.ICON, iconName = name))
+                recentIcons = store.recordRecentIcon(name)
+                showIconPicker = false
+            },
+        )
     }
 }
 
@@ -206,8 +264,8 @@ private fun badgeStyleEntries(): List<ListPreferenceEntry<BadgeStyle>> = listOf(
         label = { stringResource(R.string.upbox_badge_style_stock) },
     ),
     ListPreferenceEntry(
-        value = BadgeStyle.PIXEL_CASE,
-        label = { stringResource(R.string.upbox_badge_style_case_pixel) },
+        value = BadgeStyle.ICON,
+        label = { stringResource(R.string.upbox_badge_style_icon) },
     ),
     ListPreferenceEntry(
         value = BadgeStyle.DOT,
@@ -216,10 +274,6 @@ private fun badgeStyleEntries(): List<ListPreferenceEntry<BadgeStyle>> = listOf(
     ListPreferenceEntry(
         value = BadgeStyle.RING,
         label = { stringResource(R.string.upbox_badge_style_ring) },
-    ),
-    ListPreferenceEntry(
-        value = BadgeStyle.LETTER_W,
-        label = { stringResource(R.string.upbox_badge_style_letter_w) },
     ),
     ListPreferenceEntry(
         value = BadgeStyle.CUSTOM,
@@ -303,6 +357,156 @@ private fun BadgePreviewTile(config: BadgeConfig, dark: Boolean, modifier: Modif
             )
             drawIntoCanvas { canvas -> badge.draw(canvas.nativeCanvas) }
         }
+    }
+}
+
+@Composable
+private fun IconPickerDialog(
+    currentIcon: String,
+    recentIcons: List<String>,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val allIcons = remember { PixelArtCatalog.all }
+    val results = remember(query) {
+        if (query.isBlank()) {
+            allIcons
+        } else {
+            val names = PixelIconSearch.search(PIXELART_ICON_NAMES, query).toSet()
+            allIcons.filter { it.name in names }
+        }
+    }
+    val recent = remember(recentIcons) {
+        recentIcons.mapNotNull(PixelArtCatalog::find)
+    }
+    val gridState = rememberLazyGridState()
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.85f),
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.upbox_badge_choose_icon),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.upbox_badge_icon_search)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                )
+                Text(
+                    text = stringResource(R.string.upbox_badge_icon_count, results.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                )
+                if (results.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.upbox_badge_icon_no_results, query),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 64.dp),
+                        state = gridState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (query.isBlank() && recent.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                IconSectionHeader(stringResource(R.string.upbox_badge_icon_recent))
+                            }
+                            items(recent, key = { "recent-${it.name}" }) { icon ->
+                                IconCell(
+                                    icon = icon,
+                                    selected = icon.name == currentIcon,
+                                    onClick = { onPick(icon.name) },
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                IconSectionHeader(stringResource(R.string.upbox_badge_icon_all))
+                            }
+                        }
+                        items(results, key = { it.name }) { icon ->
+                            IconCell(
+                                icon = icon,
+                                selected = icon.name == currentIcon,
+                                onClick = { onPick(icon.name) },
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconSectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun IconCell(
+    icon: PixelIcon,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val background = if (selected) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        Color.Transparent
+    }
+    Column(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.medium)
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painter = painterResource(icon.resId),
+            contentDescription = PixelIconSearch.displayName(icon.name),
+            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+            modifier = Modifier.size(30.dp),
+        )
+        Text(
+            text = PixelIconSearch.displayName(icon.name),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 

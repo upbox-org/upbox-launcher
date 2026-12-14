@@ -5,7 +5,9 @@ package app.upbox.badge.model
  *
  * Everything here is plain Kotlin so the preference logic can be tested on a
  * normal JVM without an Android runtime. The defaults describe the stock badge:
- * [BadgeStyle.STOCK] means the provider stays out of the way entirely.
+ * [BadgeStyle.STOCK] with the stock colours means the provider stays out of the
+ * way entirely. Any other style, or stock with custom colours, is painted by
+ * [app.upbox.badge.BadgeArt].
  */
 data class BadgeConfig(
     val style: BadgeStyle = BadgeStyle.STOCK,
@@ -14,20 +16,25 @@ data class BadgeConfig(
     val drawBackground: Boolean = true,
     val tintCustomImage: Boolean = true,
     val customImageName: String? = null,
+    /** Pixelarticons name without the .svg suffix, e.g. "briefcase". */
+    val iconName: String? = null,
 ) {
     companion object {
         val DEFAULT_FOREGROUND_COLOR: Int = 0xFF1A73E8.toInt()
         val DEFAULT_BACKGROUND_COLOR: Int = 0xFFFFFFFF.toInt()
+
+        /** Suggested icon for the Icon style; also the old Pixel briefcase. */
+        const val DEFAULT_ICON_NAME: String = "briefcase"
+
         val DEFAULT: BadgeConfig = BadgeConfig()
     }
 }
 
 enum class BadgeStyle(val key: String) {
     STOCK("stock"),
-    PIXEL_CASE("case_pixel"),
+    ICON("icon"),
     DOT("dot"),
     RING("ring"),
-    LETTER_W("letter_w"),
     CUSTOM("custom"),
     ;
 

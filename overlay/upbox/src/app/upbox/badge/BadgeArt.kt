@@ -38,13 +38,22 @@ object BadgeArt {
     private var cachedStamp: Long = 0L
 
     fun foreground(context: Context, config: BadgeConfig): Drawable? = when (config.style) {
-        BadgeStyle.STOCK -> null
-        BadgeStyle.PIXEL_CASE -> vector(context, R.drawable.upbox_badge_case_pixel)
+        BadgeStyle.STOCK ->
+            // The untouched stock style keeps upstream's themed badge path.
+            if (isStockDefault(config)) null else vector(context, R.drawable.upbox_badge_stock)
+        BadgeStyle.ICON ->
+            PixelArtCatalog.find(config.iconName ?: BadgeConfig.DEFAULT_ICON_NAME)
+                ?.let { vector(context, it.resId) }
         BadgeStyle.DOT -> vector(context, R.drawable.upbox_badge_dot)
         BadgeStyle.RING -> vector(context, R.drawable.upbox_badge_ring)
-        BadgeStyle.LETTER_W -> vector(context, R.drawable.upbox_badge_letter_w)
         BadgeStyle.CUSTOM -> customDrawable(context, config.customImageName)
     }
+
+    /** True while stock means "exactly what upstream paints", not a recolour. */
+    private fun isStockDefault(config: BadgeConfig): Boolean =
+        config.foregroundColor == BadgeConfig.DEFAULT_FOREGROUND_COLOR &&
+            config.backgroundColor == BadgeConfig.DEFAULT_BACKGROUND_COLOR &&
+            config.drawBackground
 
     /** Null means "do not tint", used by the own-image tint switch. */
     fun tint(config: BadgeConfig): Int? =
