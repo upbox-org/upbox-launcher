@@ -1,0 +1,54 @@
+diff --git a/build.gradle b/build.gradle
+index c0a2f89..4f9ded1 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -288,6 +288,11 @@ android {
+         }
+     }
+ 
++    // upbox: begin - gesture engine unit tests need Robolectric's resources
++    testOptions {
++        unitTests.includeAndroidResources = true
++    }
++    // upbox: end
+     sourceSets {
+         main {
+             res.srcDirs = ['res', 'upbox/res'] // upbox: overlay resources
+@@ -302,6 +307,13 @@ android {
+             }
+         }
+ 
++        // upbox: begin - gesture engine unit tests
++        test {
++            java.srcDirs += ['upbox/testsrc']
++            kotlin.directories.add('upbox/testsrc')
++        }
++
++        // upbox: end
+         lawn {
+             java.srcDirs = ['src_flags', 'src_shortcuts_overrides', 'lawnchair/src', 'tests/shared']
+             kotlin.directories.addAll('src_flags', 'src_shortcuts_overrides', 'lawnchair/src', 'tests/shared')
+@@ -477,6 +489,12 @@ dependencies {
+ 
+     implementation libs.airbnb.lottie
+ 
++    // upbox: begin - gesture engine unit tests
++    testImplementation 'junit:junit:4.13.2'
++    testImplementation 'org.robolectric:robolectric:4.16'
++    testImplementation 'androidx.test:core:1.7.0'
++
++    // upbox: end
+     // Compose drag and drop library
+     implementation libs.reorderable
+ 
+@@ -501,6 +519,10 @@ dependencies {
+     debugImplementation libs.leakcanary.androidstudio
+ }
+ 
++// upbox: begin - pristine jars for Robolectric under the Refine plugin
++apply from: 'upbox/unit-tests.gradle'
++
++// upbox: end
+ ksp {
+     arg("room.schemaLocation", "$projectDir/schemas")
+     arg("dagger.hilt.disableModulesHaveInstallInCheck", "true")

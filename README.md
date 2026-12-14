@@ -65,8 +65,15 @@ bei leeren Preferences, Roundtrip, Reset, Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
 Gruppen- und Sprachtest für die englischen und deutschen Texte). Der Test-Build
 kompiliert nur die Android-freien Dateien aus `upbox/src/app/upbox/badge/model`
-und `upbox/src/app/upbox/gestures/engine` (ohne `MotionEventAdapter.kt`); ein
-vorheriger `apply.sh` ist nötig.
+und `upbox/src/app/upbox/gestures/engine`; ein vorheriger `apply.sh` ist nötig.
+
+Der Robolectric-Test des `MotionEventAdapter` (vier Tests mit echten
+`MotionEvent`-Objekten) läuft im App-Modul, weil er Android-Klassen braucht:
+
+```bash
+cd work && ./gradlew testLawnWithQuickstepGithubDebugUnitTest --tests 'app.upbox.gestures.*'
+```
+
 
 ## Gesten
 
@@ -115,10 +122,11 @@ Lawnchairs bestehende Schlüssel. Alle Werte liegen im DataStore von
 | `GesturePreferences.kt` | 5–13 | Einstellungsseite ruft das Overlay auf |
 | `PreferenceRoutes.kt` | 90–96 | Route für die Testfläche |
 | `PreferenceNavigation.kt` | 42, 208–212 | Testfläche im Navigationsgraphen |
+| `build.gradle` | 291–295, 310–316, 492–497, 522–525 | Robolectric-Testquellen und -Abhängigkeiten, `upbox/unit-tests.gradle` |
 
-Zusammen 147 geänderte Zeilen (Budget 450). Die Gesten-Unit-Tests laufen mit
-`./scripts/test.sh`. Was der Emulator nicht prüfen kann, steht im Abschnitt
-[Emulator](#emulator).
+Zusammen 169 geänderte Zeilen (Budget 450). Die Gesten-Unit-Tests laufen mit
+`./scripts/test.sh` (Engine) und dem Gradle-Befehl oben (MotionEvent-Adapter).
+Was nur ein Gerät prüfen kann, steht im Abschnitt [Emulator](#emulator).
 
 
 ## Arbeitsprofil-Badge
