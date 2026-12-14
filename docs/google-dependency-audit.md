@@ -51,7 +51,7 @@ Google-Dienst. Ebenfalls nicht vorhanden:
 - Google Lens (`com.google.ar.lens`)
 - irgendein `com.google.android.gms`-Paket (auch kein microG in diesem AVD)
 
-Die drei für dieses Audit wichtigen Dienste fehlen ebenfalls:
+Die für dieses Audit wichtigen Dienste fehlen ebenfalls:
 
 ```text
 $ adb -s emulator-5556 shell cmd package query-services \
@@ -104,7 +104,7 @@ Treffer nach Gruppe:
 
 | Gruppe | Treffer | Bedeutung |
 | --- | ---: | --- |
-| `G7` Standard-Workspace | 118 | Google-Apps/Play-Store-Einträge in `default_workspace_*.xml` |
+| `G7` Standard-Workspace | 118 | Google-Apps in `default_workspace_*.xml` (Play-Store-Einträge separat unter `G8`) |
 | `G8` Play-Store-Aktionen | 42 | `com.android.vending`, `market://`, `play.google.com`, Store-Downloads |
 | `I` irrelevant | 28 | tote Ressourcen, Kommentare, Filterlisten, Protobuf-Namensraum, Policy-Links |
 | `G1` Feed | 20 | FeedBridge, LauncherClient, Overlay-Anbindung |
