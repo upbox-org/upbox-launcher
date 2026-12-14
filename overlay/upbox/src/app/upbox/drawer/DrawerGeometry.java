@@ -67,30 +67,39 @@ public final class DrawerGeometry {
     }
 
     /**
-     * Translation of the Personal/Work tab bar. With the search bar at the bottom the tabs stay
-     * pinned at the top of the header for every scroll position; with the bar on top they keep
-     * stock's scroll translation.
+     * Translation of the Personal/Work tab bar. With pinned tabs (top and bottom search bar
+     * layouts with a work profile) the tabs stay directly below the search bar at the top of the
+     * header for every scroll position. Without tabs they keep stock's scroll translation.
      */
     public static int tabsTranslationY(
-            boolean searchBarAtBottom,
+            boolean tabsPinned,
             int scrollTranslation,
             int tabLayoutTop) {
-        return searchBarAtBottom ? -tabLayoutTop : scrollTranslation;
+        return tabsPinned ? -tabLayoutTop : scrollTranslation;
     }
 
     /**
-     * Translation of the floating rows (recent apps, divider). With the search bar at the bottom
-     * they start below the pinned tabs and then collapse upward behind them like stock; with the
-     * bar on top they keep stock's scroll translation.
+     * Translation of the floating rows (recent apps, divider). With pinned tabs they start below
+     * the tabs and then collapse upward behind them like stock; without tabs they keep stock's
+     * scroll translation.
      */
     public static int floatingRowsTranslationY(
-            boolean searchBarAtBottom,
+            boolean tabsPinned,
             int scrollTranslation,
             int headerPaddingTop,
             int tabsMarginTop,
             int tabHeight) {
-        return searchBarAtBottom
+        return tabsPinned
                 ? scrollTranslation + tabHeight + tabsMarginTop - headerPaddingTop
                 : scrollTranslation;
+    }
+
+    /**
+     * Scroll delta that keeps the first visible app row whole when the list comes to rest. A row
+     * clipped at the top of the list (negative top) is moved back down by its own top offset;
+     * offsets at or below the top boundary need no correction.
+     */
+    public static int rowSnapScrollDelta(int firstVisibleRowTop) {
+        return firstVisibleRowTop < 0 ? firstVisibleRowTop : 0;
     }
 }

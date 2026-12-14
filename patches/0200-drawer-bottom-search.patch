@@ -1,5 +1,5 @@
 diff --git a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
-index a6f26b5..4fe1bef 100644
+index a6f26b5..f26255d 100644
 --- a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
 +++ b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
 @@ -15,6 +15,7 @@ import android.util.AttributeSet
@@ -70,7 +70,7 @@ index a6f26b5..4fe1bef 100644
                  // Sheet mode already pads the container with status-bar insets; only clear the
                  // drag handle. Re-applying insets.top here created the large empty band under it.
                  launcher.deviceProfile.shouldShowAllAppsOnSheet() ->
-@@ -540,9 +558,59 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
+@@ -540,9 +558,60 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                  else -> max(-allAppsSearchVerticalOffset, insets.top - qsbMarginTopAdjusting)
              }
          }
@@ -102,7 +102,8 @@ index a6f26b5..4fe1bef 100644
 +    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
 +        imeInset = imeInsetOf(WindowInsetsCompat.toWindowInsetsCompat(insets, this))
 +        updateKeyboardOffset()
-+        return super.onApplyWindowInsets(insets)
++        super.onApplyWindowInsets(insets) // upbox: leave IME insets for sibling bottom sheets
++        return insets // upbox: leave IME insets for sibling bottom sheets
 +    }
 +
 +    private val keyboardAnimationCallback = object :
@@ -151,7 +152,7 @@ index 3338332..bb2e4be 100644
                  label = stringResource(R.string.suggestion_pref_screen_title),
                  destination = Predictions,
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
-index 22b8008..60020c6 100644
+index 22b8008..a05e97a 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 @@ -830,7 +830,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
@@ -171,7 +172,7 @@ index 22b8008..60020c6 100644
 -        boolean hideSearchBar = isAppDrawerSearchBarHidden();
 +        boolean hideSearchBar = isSearchBarOffTop(); // upbox: hidden or at the bottom
          boolean tabsHidden = !mUsingTabs;
-+        mHeader.setTabsPinned(isSearchBarAtBottom()); // upbox: pin Personal/Work tabs
++        mHeader.setTabsPinned(mUsingTabs || isSearchBarAtBottom()); // upbox: pin Personal/Work tabs below the search bar
          mHeader.setup(
                  mAH.get(AdapterHolder.MAIN).mRecyclerView,
                  mAH.get(AdapterHolder.WORK).mRecyclerView,
@@ -226,7 +227,19 @@ index 22b8008..60020c6 100644
          DeviceProfile grid = mActivityContext.getDeviceProfile();
  
          applyAdapterSideAndBottomPaddings(grid);
-@@ -1462,7 +1485,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1433,7 +1456,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     public WindowInsets dispatchApplyWindowInsets(WindowInsets insets) {
+         mNavBarScrimHeight = computeNavBarScrimHeight(insets);
+         applyAdapterSideAndBottomPaddings(mActivityContext.getDeviceProfile());
+-        return super.dispatchApplyWindowInsets(insets);
++        // upbox: begin - keep IME insets available to sibling bottom sheets
++        super.dispatchApplyWindowInsets(insets);
++        return insets;
++        // upbox: end
+     }
+ 
+     @Override
+@@ -1462,7 +1488,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
              getAppsRecyclerViewContainer().setVisibility(VISIBLE);
              // Keep personal/work tabs or visible rows active; hide the empty header shell.
              boolean hasHeaderContent = mUsingTabs
@@ -235,7 +248,7 @@ index 22b8008..60020c6 100644
              mHeader.setVisibility(hasHeaderContent ? View.VISIBLE : View.GONE);
          }
          if (mHeader.isSetUp()) {
-@@ -1471,7 +1494,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1471,7 +1497,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      }
  
      private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
@@ -247,6 +260,18 @@ index 22b8008..60020c6 100644
          mAH.forEach(adapterHolder -> {
              adapterHolder.mPadding.bottom = bottomPadding;
              adapterHolder.mPadding.left = grid.allAppsPadding.left;
+diff --git a/src/com/android/launcher3/allapps/AllAppsRecyclerView.java b/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
+index 8acb08c..f2cf2f6 100644
+--- a/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
++++ b/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
+@@ -173,6 +173,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
+                 mgr.logger().sendToInteractionJankMonitor(
+                         LAUNCHER_ALLAPPS_VERTICAL_SWIPE_END, this);
+                 logCumulativeVerticalScroll();
++                app.upbox.drawer.DrawerLayoutHooks.snapTopRow(this); // upbox: keep top row whole in top mode
+                 break;
+         }
+     }
 diff --git a/src/com/android/launcher3/allapps/FloatingHeaderView.java b/src/com/android/launcher3/allapps/FloatingHeaderView.java
 index 1a6fdd8..bb4da4c 100644
 --- a/src/com/android/launcher3/allapps/FloatingHeaderView.java

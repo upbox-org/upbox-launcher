@@ -156,21 +156,39 @@ class DrawerGeometryTest {
     }
 
     @Test
-    fun bottomTabsStayPinnedAtTheHeaderTopForEveryScrollPosition() {
-        val padding = 11
-        val rows = 291
-        val margin = 11
-        val tabLayoutTop = padding + rows + margin
-        for (scroll in intArrayOf(0, -1, -37, -174, -313, -2000)) {
-            assertEquals(
-                -tabLayoutTop,
-                DrawerGeometry.tabsTranslationY(true, scroll, tabLayoutTop),
-            )
+    fun topSearchBarKeepsItsPositionForEveryKeyboardInset() {
+        for (ime in intArrayOf(0, 40, 800, 1600)) {
+            for (nav in intArrayOf(0, 40, navBarInset)) {
+                assertEquals(
+                    0,
+                    DrawerGeometry.searchBarTranslationY(false, ime, nav),
+                    "ime=$ime nav=$nav",
+                )
+            }
         }
     }
 
     @Test
-    fun topTabsKeepTheStockScrollTranslation() {
+    fun pinnedTabsStayAtTheHeaderTopForEveryScrollPositionInTopAndBottomMode() {
+        val padding = 11
+        val rows = 291
+        val margin = 11
+        val tabLayoutTop = padding + rows + margin
+        // The same pinned rule applies whether the search bar is on top or at the bottom.
+        for (searchBarAtBottom in booleanArrayOf(false, true)) {
+            val tabsPinned = true
+            for (scroll in intArrayOf(0, -1, -37, -174, -313, -2000)) {
+                assertEquals(
+                    -tabLayoutTop,
+                    DrawerGeometry.tabsTranslationY(tabsPinned, scroll, tabLayoutTop),
+                    "bottom=$searchBarAtBottom scroll=$scroll",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun unpinnedTabsKeepTheStockScrollTranslation() {
         for (scroll in intArrayOf(0, -1, -37, -313, -2000)) {
             assertEquals(
                 scroll,
@@ -180,7 +198,7 @@ class DrawerGeometryTest {
     }
 
     @Test
-    fun bottomFloatingRowsStartBelowThePinnedTabsAndCollapseUpward() {
+    fun pinnedFloatingRowsStartBelowThePinnedTabsAndCollapseUpward() {
         val padding = 11
         val margin = 11
         val tabHeight = 126
@@ -205,12 +223,21 @@ class DrawerGeometryTest {
     }
 
     @Test
-    fun topFloatingRowsKeepTheStockScrollTranslation() {
+    fun unpinnedFloatingRowsKeepTheStockScrollTranslation() {
         for (scroll in intArrayOf(0, -1, -37, -313, -2000)) {
             assertEquals(
                 scroll,
                 DrawerGeometry.floatingRowsTranslationY(false, scroll, 11, 11, 126),
             )
         }
+    }
+
+    @Test
+    fun partialTopRowSnapsBackDownByItsClippedOffset() {
+        assertEquals(0, DrawerGeometry.rowSnapScrollDelta(0))
+        assertEquals(0, DrawerGeometry.rowSnapScrollDelta(1))
+        assertEquals(0, DrawerGeometry.rowSnapScrollDelta(334))
+        assertEquals(-1, DrawerGeometry.rowSnapScrollDelta(-1))
+        assertEquals(-140, DrawerGeometry.rowSnapScrollDelta(-140))
     }
 }

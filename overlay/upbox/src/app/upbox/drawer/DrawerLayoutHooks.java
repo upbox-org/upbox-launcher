@@ -7,8 +7,11 @@ import android.util.Log;
 import android.view.View;
 import android.widget.RelativeLayout;
 
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.android.launcher3.BuildConfig;
 import com.android.launcher3.R;
+import com.android.launcher3.views.ActivityContext;
 
 public final class DrawerLayoutHooks {
     private static final String TAG = "UpboxDrawer";
@@ -92,6 +95,34 @@ public final class DrawerLayoutHooks {
                 baseMargin,
                 dimension(context, R.dimen.search_box_container_height),
                 dimension(context, R.dimen.upbox_drawer_search_bar_gap));
+    }
+
+    /**
+     * With the search bar on top, keeps the first visible app row whole when the list stops.
+     * The bottom-bar mode keeps stock's free scroll position.
+     */
+    public static void snapTopRow(RecyclerView list) {
+        if (list.getChildCount() == 0) {
+            return;
+        }
+        if (ActivityContext.lookupContext(list.getContext())
+                .getAppsView().isSearchBarAtBottom()) {
+            return;
+        }
+        View first = null;
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View child = list.getChildAt(i);
+            if (child.getBottom() > 0 && (first == null || child.getTop() < first.getTop())) {
+                first = child;
+            }
+        }
+        if (first == null) {
+            return;
+        }
+        int dy = DrawerGeometry.rowSnapScrollDelta(first.getTop());
+        if (dy != 0) {
+            list.smoothScrollBy(0, dy);
+        }
     }
 
     private static int dimension(Context context, int resId) {

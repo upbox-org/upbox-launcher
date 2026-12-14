@@ -65,7 +65,7 @@ bei leeren Preferences, Roundtrip, Reset, Migration der alten Stile,
 Unbekannt-Fallback, Symbolsuche, zuletzt verwendete Symbole,
 Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
-Gruppen- und Sprachtest; Drawer: elf Layout-/Tab-Tests, sieben Tests für die
+Gruppen- und Sprachtest; Drawer: dreizehn Layout-/Tab-Tests, sieben Tests für die
 Präferenz-Migration und ein Port-Wächter; Schriften: ID-Abbildung,
 URL-Auswahl aus einer Fontsource-API-Antwort, Cache-Treffer/-Fehltreffer und
 Ablehnung kaputter TTF-Dateien). Der Test-Build kompiliert nur die
@@ -150,17 +150,22 @@ startet den Launcher neu. Ein vorhandener Wert aus der früheren Datei
 übernommen; danach wird die alte Datei gelöscht.
 
 Bei „Suchleiste unten“ sitzt die Leiste über der Navigationsleiste und weicht
-der Tastatur aus; auch mit offener Tastatur behält sie ihre Pillenfläche. Die
-Personal/Work-Tabs bleiben an einer festen Position oben unter dem
-Statusleisten-Inset, unabhängig vom Scrollen, und überlappen keine
-App-Reihen. Die Vorschlagszeile darunter scrollt wie im Original nach oben
-weg. Der Fast-Scroller endet oberhalb der Suchleiste. Der „Pause work
-apps“-Knopf behält seinen normalen Abstand über der Leiste, auch bei offener
-Tastatur. Bei „Suchleiste oben“ bleibt alles beim Upstream-Verhalten.
+der Tastatur aus; auch mit offener Tastatur behält sie ihre Pillenfläche. Bei
+„Suchleiste oben“ sitzt sie oben unter dem Statusleisten-Inset. In beiden
+Fällen bleiben die Personal/Work-Tabs direkt unter der Suchleiste an einer
+festen Position, unabhängig vom Scrollen, und die Vorschlagszeile klappt
+darunter wie im Original nach oben weg, ohne eine App-Reihe zu überdecken;
+bei der Suchleiste oben rastet die erste sichtbare App-Reihe beim Ausrollen
+bündig unter den Tabs ein. Der Fast-Scroller endet oberhalb der unteren
+Suchleiste. Der „Pause work apps“-Knopf behält seinen normalen Abstand über
+der unteren Leiste, auch bei offener Tastatur. Die IME-Insets werden
+unverändert an Geschwister-Views weitergereicht, damit Bottom-Sheets mit
+Textfeld (App- oder Ordner umbenennen) der Tastatur genauso ausweichen wie
+bei der Suchleiste oben.
 
 Die Rechenlogik für Kopfzeile, Tab-Transformation, Listen-Padding und
 Knopfabstand liegt in `upbox/src/app/upbox/drawer/DrawerGeometry.java` (reines
-Java, elf JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
+Java, dreizehn JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
 `DrawerSearchBarPreferences.kt`. Die Präferenz-Migration testet
 `DrawerSearchBarStoreTest` (sieben JVM-Tests). Pull-to-Search, das Entfernen
 des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
@@ -180,14 +185,15 @@ des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
 | Datei | Zeilen | Inhalt |
 | --- | --- | --- |
 | `AppDrawerPreferences.kt` | 55, 93 | Schalter ruft das Overlay auf |
-| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 881, 915, 1080–1098, 1415, 1488, 1498–1499 | Position, Kopfzeile oben, Tabs fixiert, Listen-Padding, Sichtbarkeit |
-| `AllAppsSearchInput.kt` | 18, 34–35, 131–132, 202–205, 440, 540–610 | unterer Rand, Tastatur-Offset, Pillenfläche |
-| `FloatingHeaderView.java` | 81–82, 121–123, 275–279, 379–407 | Tab-Transformation und Vorschlagszeile |
+| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 881, 915, 1081–1098, 1415, 1458–1462, 1490, 1499–1502 | Position, Kopfzeile oben, Tabs fixiert, Listen-Padding, Sichtbarkeit, Insets an Geschwister |
+| `AllAppsSearchInput.kt` | 18, 34–35, 130–133, 202–205, 443, 543–614 | unterer Rand, Tastatur-Offset, Pillenfläche, Insets weitergereicht |
+| `AllAppsRecyclerView.java` | 176 | oberste App-Reihe beim Ausrollen bündig rasten |
+| `FloatingHeaderView.java` | 80–82, 120–124, 146–150, 274–278, 378–412 | Tab-Transformation und Vorschlagszeile |
 | `WorkUtilityView.java` | 193–198 | Knopfabstand über der unteren Leiste |
 
-Zusammen 164 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
-Arbeitsprofil: `out/screens/drawer-fix-{personal,work}-{rest,mid-scroll,end}.png`
-und `out/screens/drawer-fix-keyboard.png`.
+Zusammen 171 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
+Arbeitsprofil: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png`
+und `out/screens/sheet-rename-{top,bottom}-keyboard.png`.
 
 ## Arbeitsprofil-Badge
 
