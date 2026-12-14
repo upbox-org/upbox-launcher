@@ -359,6 +359,20 @@ com.android.internal.systemui.navbar.threebutton`): Bei Gestennavigation
 Home-Geste um; per `adb input` ist der Drawer dann nicht reproduzierbar zu
 öffnen.
 
+Für die Drawer-Prüfung mit Gestennavigation (insbesondere der unteren
+Suchleiste) lässt sich das AVD umstellen:
+
+```bash
+adb shell cmd overlay enable-exclusive --category \
+    com.android.internal.systemui.navbar.gestural
+adb shell settings put secure navigation_mode 2
+adb shell am start -a android.intent.action.ALL_APPS \
+    -n app.lawnchair.upbox.debug/app.lawnchair.LawnchairLauncher
+```
+
+`dummyapps` erzeugt die dafür nötigen vielen Einträge:
+`./scripts/emu.sh dummyapps 100 --work 20`.
+
 ### Befehle
 
 `scripts/emu.sh` gibt für jeden Unterbefehl `PASS` oder `FAIL` aus.
