@@ -31,4 +31,64 @@
     <string name="upbox_badge_alpha">Deckkraft: %1$d%%</string>
     <string name="upbox_badge_color_presets">Vorlagen</string>
     <string name="upbox_badge_color_transparent">Transparent</string>
+
+    <!-- upbox: deutsche Texte der Gesten, aus Fugueti Launcher portiert. -->
+    <string name="fg_gesture_double_tap_swipe_up">Doppeltipp und nach oben wischen</string>
+    <string name="fg_gesture_double_tap_swipe_down">Doppeltipp und nach unten wischen</string>
+    <string name="fg_gesture_two_finger_swipe_up">Zwei-Finger-Wischen nach oben</string>
+    <string name="fg_gesture_two_finger_swipe_down">Zwei-Finger-Wischen nach unten</string>
+    <string name="fg_gesture_pinch_in">Zwei Finger zusammenziehen</string>
+    <string name="fg_gesture_pinch_out">Zwei Finger auseinanderziehen</string>
+    <string name="fg_gesture_rotate_cw">Im Uhrzeigersinn drehen</string>
+    <string name="fg_gesture_rotate_ccw">Gegen den Uhrzeigersinn drehen</string>
+
+    <string name="fg_group_one_finger">Ein Finger</string>
+    <string name="fg_group_double_tap">Doppeltipp</string>
+    <string name="fg_group_two_fingers">Zwei Finger</string>
+    <string name="fg_group_buttons">Tasten</string>
+    <string name="fg_group_options">Optionen</string>
+
+    <string name="fg_hint_swipe_left">Nur auf der letzten Startseite</string>
+    <string name="fg_hint_swipe_right">Nur auf der ersten Startseite</string>
+
+    <string name="fg_action_open_shortcut_option">App-Verknüpfung öffnen</string>
+    <string name="fg_action_open_activity_option">Activity öffnen</string>
+    <string name="fg_action_open_activity_config">Öffne %1$s</string>
+    <string name="fg_action_open_intent_option">Intent starten</string>
+    <string name="fg_action_open_intent_config">Intent: %1$s</string>
+
+    <string name="fg_work_profile_app">Arbeit: %1$s</string>
+
+    <string name="fg_pick_shortcut">Verknüpfung wählen</string>
+    <string name="fg_pick_activity">Activity wählen</string>
+    <string name="fg_no_shortcuts">Diese App hat keine Verknüpfungen</string>
+    <string name="fg_no_activities">Diese App hat keine Activity, die geöffnet werden kann</string>
+
+    <string name="fg_intent_title">Intent starten</string>
+    <string name="fg_intent_label">Name</string>
+    <string name="fg_intent_uri">Intent-URI</string>
+    <string name="fg_intent_help">Beispiele: https://example.com, tel:5511999999999, geo:0,0?q=coffee oder intent:#Intent;action=android.settings.WIFI_SETTINGS;end</string>
+    <string name="fg_intent_invalid">Keine installierte App kann diesen Intent öffnen</string>
+    <string name="fg_intent_try">Testen</string>
+    <string name="fg_intent_save">Speichern</string>
+
+    <string name="fg_haptics_label">Bei Geste vibrieren</string>
+    <string name="fg_haptics_description">Kurze Vibration, wenn eine Geste ihre Aktion ausführt</string>
+    <string name="fg_sensitivity_label">Gestenempfindlichkeit</string>
+    <string name="fg_sensitivity_low">Niedrig (größere Bewegungen nötig)</string>
+    <string name="fg_sensitivity_medium">Mittel</string>
+    <string name="fg_sensitivity_high">Hoch (kleine Bewegungen reichen)</string>
+
+    <string name="fg_test_pad_label">Gesten testen</string>
+    <string name="fg_test_pad_description">Eine Geste ausführen und sehen, wie sie erkannt wird, ohne die Aktion auszulösen</string>
+    <string name="fg_test_pad_hint">Führe eine Geste irgendwo in diesem Bereich aus</string>
+    <string name="fg_test_pad_result">%1$s → %2$s</string>
+    <string name="fg_test_pad_none">Nicht erkannt, versuche eine längere oder schnellere Bewegung</string>
+
+    <string name="fg_a11y_run_gesture">Geste ausführen %1$s: %2$s</string>
+
+    <string name="fg_error_no_activity">Keine App kann diese Aktion ausführen</string>
+    <string name="fg_error_not_allowed">Diese Aktion ist nicht erlaubt</string>
+    <string name="fg_error_bad_intent">Ungültiger Intent</string>
+    <string name="fg_error_generic">Die Gestenaktion ist fehlgeschlagen</string>
 </resources>

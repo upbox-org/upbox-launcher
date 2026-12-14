@@ -31,4 +31,64 @@
     <string name="upbox_badge_alpha">Alpha: %1$d%%</string>
     <string name="upbox_badge_color_presets">Presets</string>
     <string name="upbox_badge_color_transparent">Transparent</string>
+
+    <!-- upbox: gesture strings, ported from Fugueti Launcher. -->
+    <string name="fg_gesture_double_tap_swipe_up">Double tap and swipe up</string>
+    <string name="fg_gesture_double_tap_swipe_down">Double tap and swipe down</string>
+    <string name="fg_gesture_two_finger_swipe_up">Two finger swipe up</string>
+    <string name="fg_gesture_two_finger_swipe_down">Two finger swipe down</string>
+    <string name="fg_gesture_pinch_in">Pinch in</string>
+    <string name="fg_gesture_pinch_out">Pinch out</string>
+    <string name="fg_gesture_rotate_cw">Rotate clockwise</string>
+    <string name="fg_gesture_rotate_ccw">Rotate counterclockwise</string>
+
+    <string name="fg_group_one_finger">One finger</string>
+    <string name="fg_group_double_tap">Double tap</string>
+    <string name="fg_group_two_fingers">Two fingers</string>
+    <string name="fg_group_buttons">Buttons</string>
+    <string name="fg_group_options">Options</string>
+
+    <string name="fg_hint_swipe_left">Only on the last home screen page</string>
+    <string name="fg_hint_swipe_right">Only on the first home screen page</string>
+
+    <string name="fg_action_open_shortcut_option">Open app shortcut</string>
+    <string name="fg_action_open_activity_option">Open activity</string>
+    <string name="fg_action_open_activity_config">Open %1$s</string>
+    <string name="fg_action_open_intent_option">Launch intent</string>
+    <string name="fg_action_open_intent_config">Intent: %1$s</string>
+
+    <string name="fg_work_profile_app">Work: %1$s</string>
+
+    <string name="fg_pick_shortcut">Pick shortcut</string>
+    <string name="fg_pick_activity">Pick activity</string>
+    <string name="fg_no_shortcuts">This app has no shortcuts</string>
+    <string name="fg_no_activities">This app has no activities that can be opened</string>
+
+    <string name="fg_intent_title">Launch intent</string>
+    <string name="fg_intent_label">Name</string>
+    <string name="fg_intent_uri">Intent URI</string>
+    <string name="fg_intent_help">Examples: https://example.com, tel:5511999999999, geo:0,0?q=coffee or intent:#Intent;action=android.settings.WIFI_SETTINGS;end</string>
+    <string name="fg_intent_invalid">No installed app can open this intent</string>
+    <string name="fg_intent_try">Try</string>
+    <string name="fg_intent_save">Save</string>
+
+    <string name="fg_haptics_label">Vibrate on gesture</string>
+    <string name="fg_haptics_description">Short vibration when a gesture runs its action</string>
+    <string name="fg_sensitivity_label">Gesture sensitivity</string>
+    <string name="fg_sensitivity_low">Low (needs bigger movements)</string>
+    <string name="fg_sensitivity_medium">Medium</string>
+    <string name="fg_sensitivity_high">High (small movements are enough)</string>
+
+    <string name="fg_test_pad_label">Test gestures</string>
+    <string name="fg_test_pad_description">Try any gesture and see how it is recognized, without running the action</string>
+    <string name="fg_test_pad_hint">Make a gesture anywhere in this area</string>
+    <string name="fg_test_pad_result">%1$s → %2$s</string>
+    <string name="fg_test_pad_none">Not recognized, try a longer or faster movement</string>
+
+    <string name="fg_a11y_run_gesture">Run gesture %1$s: %2$s</string>
+
+    <string name="fg_error_no_activity">No app can handle this action</string>
+    <string name="fg_error_not_allowed">This action is not allowed</string>
+    <string name="fg_error_bad_intent">Invalid intent</string>
+    <string name="fg_error_generic">The gesture action failed</string>
 </resources>

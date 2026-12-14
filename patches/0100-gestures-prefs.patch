@@ -1,0 +1,57 @@
+diff --git a/lawnchair/src/app/lawnchair/preferences2/PreferenceManager2.kt b/lawnchair/src/app/lawnchair/preferences2/PreferenceManager2.kt
+index 08ce09d..26b62ee 100644
+--- a/lawnchair/src/app/lawnchair/preferences2/PreferenceManager2.kt
++++ b/lawnchair/src/app/lawnchair/preferences2/PreferenceManager2.kt
+@@ -887,6 +887,52 @@ class PreferenceManager2 @Inject constructor(
+         defaultValue = GestureHandlerConfig.NoOp,
+     )
+ 
++    // upbox: begin
++    // The eight extra home screen gestures keep Fugueti's preference keys. The other five use
++    // Lawnchair's own preferences above. Keep this block minimal; the gesture code itself lives
++    // in overlay/upbox/src/app/upbox/gestures.
++    private fun upboxGesturePreference(key: String) = serializablePreference<GestureHandlerConfig>(
++        key = stringPreferencesKey(key),
++        defaultValue = GestureHandlerConfig.NoOp,
++    )
++
++    val swipeLeftGestureHandler = upboxGesturePreference("fg_swipe_left")
++    val swipeRightGestureHandler = upboxGesturePreference("fg_swipe_right")
++    val doubleTapSwipeUpGestureHandler = upboxGesturePreference("fg_double_tap_swipe_up")
++    val doubleTapSwipeDownGestureHandler = upboxGesturePreference("fg_double_tap_swipe_down")
++    val pinchInGestureHandler = upboxGesturePreference("fg_pinch_in")
++    val pinchOutGestureHandler = upboxGesturePreference("fg_pinch_out")
++    val rotateCwGestureHandler = upboxGesturePreference("fg_rotate_cw")
++    val rotateCcwGestureHandler = upboxGesturePreference("fg_rotate_ccw")
++
++    val gestureHaptics = preference(
++        key = booleanPreferencesKey(name = "fg_gesture_haptics"),
++        defaultValue = true,
++    )
++
++    val gestureSensitivity = preference(
++        key = stringPreferencesKey(name = "fg_gesture_sensitivity"),
++        defaultValue = app.upbox.gestures.engine.Sensitivity.MEDIUM.name,
++    )
++
++    /** The preference that stores the action of [kind]. */
++    fun gestureHandler(kind: app.upbox.gestures.engine.GestureKind) = when (kind) {
++        app.upbox.gestures.engine.GestureKind.SWIPE_UP -> swipeUpGestureHandler
++        app.upbox.gestures.engine.GestureKind.SWIPE_DOWN -> swipeDownGestureHandler
++        app.upbox.gestures.engine.GestureKind.SWIPE_LEFT -> swipeLeftGestureHandler
++        app.upbox.gestures.engine.GestureKind.SWIPE_RIGHT -> swipeRightGestureHandler
++        app.upbox.gestures.engine.GestureKind.DOUBLE_TAP -> doubleTapGestureHandler
++        app.upbox.gestures.engine.GestureKind.DOUBLE_TAP_SWIPE_UP -> doubleTapSwipeUpGestureHandler
++        app.upbox.gestures.engine.GestureKind.DOUBLE_TAP_SWIPE_DOWN -> doubleTapSwipeDownGestureHandler
++        app.upbox.gestures.engine.GestureKind.TWO_FINGER_SWIPE_UP -> twoFingerSwipeUpGestureHandler
++        app.upbox.gestures.engine.GestureKind.TWO_FINGER_SWIPE_DOWN -> twoFingerSwipeDownGestureHandler
++        app.upbox.gestures.engine.GestureKind.PINCH_IN -> pinchInGestureHandler
++        app.upbox.gestures.engine.GestureKind.PINCH_OUT -> pinchOutGestureHandler
++        app.upbox.gestures.engine.GestureKind.ROTATE_CW -> rotateCwGestureHandler
++        app.upbox.gestures.engine.GestureKind.ROTATE_CCW -> rotateCcwGestureHandler
++    }
++
++    // upbox: end
+     val autoUpdaterNightly = preference(
+         key = booleanPreferencesKey(name = "enable_nightly_auto_updater"),
+         defaultValue = if (BuildConfig.APPLICATION_ID.contains("nightly")) {

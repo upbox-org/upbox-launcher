@@ -1,0 +1,42 @@
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+index 1f0ab9d..a2b6290 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+@@ -39,6 +39,7 @@ import app.lawnchair.ui.preferences.destinations.FolderPreferences
+ import app.lawnchair.ui.preferences.destinations.FontSelection
+ import app.lawnchair.ui.preferences.destinations.GeneralPreferences
+ import app.lawnchair.ui.preferences.destinations.GesturePreferences
++import app.upbox.gestures.ui.UpboxGestureTestPadScreen // upbox: gesture test pad
+ import app.lawnchair.ui.preferences.destinations.HiddenAppsPreferences
+ import app.lawnchair.ui.preferences.destinations.HomeScreenGridPreferences
+ import app.lawnchair.ui.preferences.destinations.HomeScreenPreferences
+@@ -204,6 +205,11 @@ fun PreferenceNavigation(
+             deepLinks = getDeepLink(Gestures),
+         ) { GesturePreferences() }
+         composable<GesturesPickApp> { PickAppForGesture() }
++        // upbox: begin
++        composable<UpboxGesturesTestPad>(
++            deepLinks = getDeepLink(UpboxGesturesTestPad),
++        ) { UpboxGestureTestPadScreen() }
++        // upbox: end
+ 
+         composable<Quickstep>(
+             deepLinks = getDeepLink(Quickstep),
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+index 25d9035..3cbfeeb 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+@@ -87,6 +87,13 @@ data object Gestures : PreferenceRootRoute, PreferenceDeepLink {
+     override val deepLink = "$URI/gestures"
+ }
+ 
++// upbox: begin
++@Serializable
++data object UpboxGesturesTestPad : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/gestures-test-pad"
++}
++
++// upbox: end
+ @Serializable
+ data object Smartspace : PreferenceRootRoute, PreferenceDeepLink {
+     override val deepLink = "$URI/smartspace"

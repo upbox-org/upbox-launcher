@@ -1,0 +1,26 @@
+diff --git a/lawnchair/src/app/lawnchair/gestures/handlers/OpenAppGestureHandler.kt b/lawnchair/src/app/lawnchair/gestures/handlers/OpenAppGestureHandler.kt
+index 2caaed1..f4e591a 100644
+--- a/lawnchair/src/app/lawnchair/gestures/handlers/OpenAppGestureHandler.kt
++++ b/lawnchair/src/app/lawnchair/gestures/handlers/OpenAppGestureHandler.kt
+@@ -30,7 +30,20 @@ class OpenAppGestureHandler(
+                 )
+             }
+ 
+-            is OpenAppTarget.Shortcut -> Unit
++            // upbox: begin - upstream left shortcuts unimplemented
++            is OpenAppTarget.Shortcut -> {
++                val shortcut: OpenAppTarget.Shortcut = target
++                runCatching {
++                    launcher.getSystemService<LauncherApps>()?.startShortcut(
++                        shortcut.packageName,
++                        shortcut.id,
++                        null,
++                        null,
++                        shortcut.user,
++                    )
++                }.onFailure { app.upbox.gestures.actions.ActionErrors.report(launcher, it) }
++            }
++            // upbox: end
+         }
+     }
+ }

@@ -60,10 +60,65 @@ GitHub-Release-Task, ermittelt über `./gradlew tasks --all`) mit
 `--max-workers=2`, kopiert das APK nach `out/upbox-<shortsha>.apk` und prüft die
 Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
 
-`test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Standardwerte bei
-leeren Preferences, Roundtrip, Reset, Bild-Verkleinerung, ARGB-Parsing). Der
-Test-Build kompiliert nur die Android-freien Modelldateien aus
-`upbox/src/app/upbox/badge/model`; ein vorheriger `apply.sh` ist nötig.
+`test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Badge: Standardwerte
+bei leeren Preferences, Roundtrip, Reset, Bild-Verkleinerung, ARGB-Parsing;
+Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten). Der Test-Build
+kompiliert nur die Android-freien Dateien aus `upbox/src/app/upbox/badge/model`
+und `upbox/src/app/upbox/gestures/engine` (ohne `MotionEventAdapter.kt`); ein
+vorheriger `apply.sh` ist nötig.
+
+## Gesten
+
+Alle Home-Screen-Gesten wurden aus [Fugueti
+Launcher](https://github.com/fugueti/launcher) portiert (`upstream-fugueti.lock`
+pinnt `c08f34d` „Fugueti 16.0.8“, GPL-3.0-or-later). Der Code liegt als Overlay
+unter `upbox/src/app/upbox/gestures`; nur die unvermeidbaren Aufrufstellen sind
+Patches. Aus Fugueti wurden ausschließlich die Gesten übernommen – keine
+Drawer-/Suchanordnung, kein Pull-to-Search, keine Feed-Brücke, kein
+Nova-Import und keine Backup-Änderungen.
+
+**13 Gesten:** Wischen nach oben/unten/links/rechts, Doppeltipp, Doppeltipp +
+Wischen nach oben/unten, Zwei-Finger-Wischen nach oben/unten, Zusammenziehen,
+Auseinanderziehen, Drehen im und gegen den Uhrzeigersinn.
+
+Jede Geste kann: nichts tun, App-Drawer, App-Suche, Suche, Assistant,
+Benachrichtigungen, Quick Settings, Bildschirm sperren, Recents, eine App,
+eine **App-Verknüpfung**, eine **Activity** oder einen **Intent** (URI, z. B.
+`https://example.com` oder `intent:#Intent;action=android.settings.WIFI_SETTINGS;end`)
+öffnen. Die drei letzten Aktionen sind neu; Lawnchair ließ das Shortcut-Ziel
+bisher leer.
+
+**Einstellungen:** Startseite lange drücken > Startseiten-Einstellungen >
+Gesten. Die Seite ist nach Ein-Finger-, Doppeltipp-, Zwei-Finger- und
+Tasten-Gesten gruppiert. Unter **Optionen** liegen Vibration bei Geste,
+Gestenempfindlichkeit (niedrig/mittel/hoch) und **Gesten testen**, eine
+Testfläche, die die Bewegung nur erkennt und mit Aktion anzeigt.
+
+**Schlüssel:** Die acht neuen Gesten nutzen Fuguetis Schlüssel
+`fg_swipe_left`, `fg_swipe_right`, `fg_double_tap_swipe_up`,
+`fg_double_tap_swipe_down`, `fg_pinch_in`, `fg_pinch_out`, `fg_rotate_cw`,
+`fg_rotate_ccw`; dazu `fg_gesture_haptics` und `fg_gesture_sensitivity`.
+Wischen oben/unten, Doppeltipp und Zwei-Finger-Wischen oben/unten behalten
+Lawnchairs bestehende Schlüssel. Alle Werte liegen im DataStore von
+`PreferenceManager2` und sind damit im Lawnchair-Backup enthalten.
+
+### Upstream-Hooks
+
+| Datei | Zeilen | Inhalt |
+| --- | --- | --- |
+| `LawnchairLauncher.kt` | 311–314 | Gesten-Controller ersetzt `VerticalSwipeTouchController` an erster Stelle |
+| `WorkspaceTouchListener.java` | 103–105 | merkt sich ACTION_DOWNs auf leerer Fläche |
+| `WorkspaceTouchListener.java` | 264–266 | Doppeltipp-Aktion kommt aus dem Gesten-Controller |
+| `PreferenceManager2.kt` | 890–936 | acht `fg_*`-Einstellungen, Vibration, Empfindlichkeit |
+| `OpenAppGestureHandler.kt` | 33–46 | App-Verknüpfungen starten (`LauncherApps.startShortcut`) |
+| `GesturePreferences.kt` | 5–13 | Einstellungsseite ruft das Overlay auf |
+| `PreferenceRoutes.kt` | 90–96 | Route für die Testfläche |
+| `PreferenceNavigation.kt` | 42, 208–212 | Testfläche im Navigationsgraphen |
+
+Zusammen 147 geänderte Zeilen (Budget 450). Die Gesten-Unit-Tests laufen mit
+`./scripts/test.sh`. Was der Emulator nicht prüfen kann, steht im Abschnitt
+[Emulator](#emulator).
+
 
 ## Arbeitsprofil-Badge
 
