@@ -12,7 +12,7 @@ Dieses Repo enthält keinen Launcher-Code. `upstream.lock` pinnt einen Commit au
 
 | Pfad | Inhalt |
 | --- | --- |
-| `overlay/` | Ausschließlich neue Dateien: `upbox/src` (Launcher-Code), `upbox/res` (Ressourcen), `upbox/tests` (JVM-Tests) und die Brücke `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` im iconloaderlib-Submodul. |
+| `overlay/` | Ausschließlich neue Dateien: `upbox/src` (Launcher-Code), `upbox/res` (Ressourcen), `upbox/tests` (JVM-Tests), `upbox/third_party` (Herkunft und Lizenz der Pixelarticons) und die Brücke `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` im iconloaderlib-Submodul. |
 | `patches/` | Geordneter Patch-Stack `NNNN-thema.patch`, angewendet in Namensreihenfolge. Jede geänderte Zeile trägt `upbox:` oder liegt in einem markierten Block. `patches/BUDGETS` begrenzt Nummernkreise und Zeilenbudgets. Ein Patch darf Dateien im Submodul `platform_frameworks_libs_systemui` ändern; er wird dort mit `git apply -pN --3way` angewendet und als eigener Commit abgelegt. |
 | `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `emu.sh` und gemeinsame Helfer. |
 | `.github/workflows/` | Seltener Release-Build und wöchentlicher Upstream-Check. |
@@ -61,7 +61,9 @@ GitHub-Release-Task, ermittelt über `./gradlew tasks --all`) mit
 Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
 
 `test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Badge: Standardwerte
-bei leeren Preferences, Roundtrip, Reset, Bild-Verkleinerung, ARGB-Parsing;
+bei leeren Preferences, Roundtrip, Reset, Migration der alten Stile,
+Unbekannt-Fallback, Symbolsuche, zuletzt verwendete Symbole,
+Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
 Gruppen- und Sprachtest; Drawer: elf Layout-/Tab-Tests, sieben Tests für die
 Präferenz-Migration und ein Port-Wächter). Der Test-Build kompiliert nur die
@@ -190,7 +192,12 @@ Der Work-Badge ist konfigurierbar unter **Einstellungen > Allgemein > Symbole >
 Erweiterte Icon-Einstellungen > Arbeitsprofil-Badge**. Die Oberfläche zeigt
 eine Live-Vorschau auf hellem und dunklem Hintergrund und bietet:
 
-- **Stil:** Original, Pixel-Aktentasche, Punkt, Ring, Pixel-W oder eigenes Bild.
+- **Stil:** Original, Symbol (Pixelarticons), Punkt, Ring oder eigenes Bild.
+- **Symbol:** Durchsuchbares Raster mit allen 1036 freien Pixelarticons;
+  zuletzt verwendete Symbole stehen oben. Der Name wird in
+  `upbox_badge_icon` gespeichert; verschwindet ein Symbol in einer neueren
+  Fassung, fällt das Badge auf das Original zurück. Vorschlag ist die
+  Pixelarticons-Aktentasche (`briefcase`).
 - **Eigenes Bild:** Auswahl per Storage Access Framework (PNG/WebP). Das Bild
   wird in `filesDir/upbox_badge_custom.png` kopiert und auf maximal 128 px auf
   der längeren Seite verkleinert; das Seitenverhältnis bleibt erhalten.
@@ -198,17 +205,39 @@ eine Live-Vorschau auf hellem und dunklem Hintergrund und bietet:
 - **Einfärben:** Das eigene Bild kann mit der Vordergrundfarbe eingefärbt
   werden; ohne Tint bleiben die Originalfarben erhalten.
 - **Farben:** Vordergrund und Hintergrund mit Alpha (Hex-Feld, Deckkraft-
-  Regler und Vorlagen inklusive Transparent).
+  Regler und Vorlagen inklusive Transparent) gelten für jeden Stil, auch für
+  Original. Dessen Vorgabefarben ergeben exakt das Original-Badge; das
+  Original-Symbol wird dabei aus derselben Vorlage neu eingefärbt.
 - **Hintergrundkreis:** Ein- und ausschaltbar.
-- **Auf Original zurücksetzen:** Stellt alle Felder zurück und löscht das
-  eigene Bild.
+- **Auf Original zurücksetzen:** Stellt alle Felder zurück (inklusive Symbol
+  und Verlaufsliste) und löscht das eigene Bild.
 
 Die Einstellungen liegen in den normalen Launcher-SharedPreferences
 (`com.android.launcher3.prefs`) unter den Schlüsseln `upbox_badge_style`,
 `upbox_badge_fg_color`, `upbox_badge_bg_color`, `upbox_badge_bg_enabled`,
-`upbox_badge_tint_custom` und `upbox_badge_custom_path`. Damit sind sie in
-Lawnchairs App-Backup enthalten. Die Bilddatei in `filesDir` ist **nicht** Teil
-des Backups; nach einer Wiederherstellung muss sie neu ausgewählt werden.
+`upbox_badge_tint_custom`, `upbox_badge_custom_path`, `upbox_badge_icon` und
+`upbox_badge_icon_recent`. Damit sind sie in Lawnchairs App-Backup enthalten.
+Die Bilddatei in `filesDir` ist **nicht** Teil des Backups; nach einer
+Wiederherstellung muss sie neu ausgewählt werden.
+
+Alte Werte werden beim Lesen einmalig migriert und zurückgeschrieben:
+`case_pixel` wird zu Stil Symbol mit `briefcase`, `letter_w` zu Stil Symbol mit
+`letter-w` (dem nächstliegenden Pixelarticons-Buchstaben; fehlt er, bleibt
+Original).
+
+### Pixelarticons
+
+Die Symbole stammen aus dem kostenlosen Satz von
+[Pixelarticons](https://github.com/halfmage/pixelarticons) (npm-Paket
+`pixelarticons`, Version **2.4.2**, MIT). Die Pro-Symbole sind nicht enthalten.
+Herkunft, Prüfsumme und vollständiger Lizenztext stehen in
+`upbox/third_party/pixelarticons/README.md`. `scripts/import-pixelarticons.sh`
+lädt die gepinnte Fassung, prüft SHA-256, MIT-Lizenz und die Anzahl von 1036
+freien Symbolen und erzeugt daraus die committed VectorDrawables
+`upbox/res/drawable/pixelart_*.xml` (24×24-Viewport, keine Glättung) sowie die
+Kataloge `PixelArtIconNames.kt` und `PixelArtResources.kt`. Normale Builds
+brauchen kein Netzwerk; `--check` prüft, ob die committed Dateien zur gepinnten
+Fassung passen.
 
 Jede Änderung leert den Icon-Speichercache und lädt das aktive Modell neu
 (gleicher Pfad wie `ReloadHelper.reloadIcons()`), ein Neustart ist nicht nötig.
