@@ -33,6 +33,10 @@ usage: scripts/emu.sh <command>
   install <apk>   APK installieren, als Standard-Home setzen, HOME drücken
   workprofile     Verwaltetes Arbeitsprofil anlegen (falls nötig), Test-APK installieren
                   (optional: scripts/emu.sh workprofile <apk>) und Tabs prüfen
+  dummyapps <n> [--work <m>]
+                  n minimale Test-APKs in user 0 und m in das Arbeitsprofil
+                  installieren (eigene Namen/Farben, lokal mit den Build-Tools
+                  gebaut, kein Netzwerk)
   shot <name>     Screenshot nach out/screens/<name>.png
   drawer          App-Drawer öffnen (Wischgeste)
   home            HOME drücken
@@ -390,6 +394,243 @@ cmd_workprofile() {
     printf '%s\n' "$users"
 }
 
+DUMMY_DIR="$OUT_DIR/dummyapps"
+DUMMY_BUILD="$DUMMY_DIR/.build"
+
+dummy_tool() {
+    local tool=$1
+    find "$SDK_DIR/build-tools" -maxdepth 2 -name "$tool" -type f 2>/dev/null |
+        sort -V | tail -n1
+}
+
+dummy_android_jar() {
+    find "$SDK_DIR/platforms" -maxdepth 2 -name android.jar -type f 2>/dev/null |
+        sort -V | tail -n1
+}
+
+dummy_ensure_keystore() {
+    local keystore=$HOME/.android/debug.keystore
+    if [[ ! -f $keystore ]]; then
+        local keytool=${KEYTOOL:-$(command -v keytool || true)}
+        [[ -n $keytool ]] || fail "keytool fehlt zum Erzeugen des Debug-Keystores"
+        "$keytool" -genkeypair -keystore "$keystore" -storepass android \
+            -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt \
+            >/dev/null 2>&1 || fail "Debug-Keystore konnte nicht erzeugt werden"
+    fi
+    printf '%s\n' "$keystore"
+}
+
+dummy_build_dex() {
+    local android_jar=$1 d8 javac
+    d8=$(dummy_tool d8)
+    javac=${JAVAC:-$(command -v javac || true)}
+    [[ -n $d8 ]] || fail "d8 fehlt in den Build-Tools"
+    [[ -n $javac ]] || fail "javac fehlt (JDK 21 erwartet)"
+
+    if [[ -f $DUMMY_BUILD/classes.dex ]]; then
+        return 0
+    fi
+    rm -rf "$DUMMY_BUILD"
+    mkdir -p "$DUMMY_BUILD/src/org/upbox/dummy" "$DUMMY_BUILD/classes"
+    cat >"$DUMMY_BUILD/src/org/upbox/dummy/DummyActivity.java" <<'EOF'
+package org.upbox.dummy;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.TextView;
+
+public class DummyActivity extends Activity {
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        TextView text = new TextView(this);
+        text.setText(getApplicationInfo().loadLabel(getPackageManager()));
+        text.setTextSize(24);
+        text.setGravity(Gravity.CENTER);
+        int color = getResources().getIdentifier(
+                "upbox_dummy_bg", "color", getPackageName());
+        if (color != 0) {
+            text.setBackgroundColor(getColor(color));
+        }
+        setContentView(text);
+    }
+}
+EOF
+    "$javac" -source 8 -target 8 -Xlint:-options -classpath "$android_jar" \
+        -d "$DUMMY_BUILD/classes" \
+        "$DUMMY_BUILD/src/org/upbox/dummy/DummyActivity.java" >/dev/null ||
+        fail "DummyActivity kompiliert nicht"
+    "$d8" --lib "$android_jar" --min-api 26 --output "$DUMMY_BUILD" \
+        "$DUMMY_BUILD/classes/org/upbox/dummy/DummyActivity.class" >/dev/null ||
+        fail "d8 erzeugt keine classes.dex"
+    [[ -f $DUMMY_BUILD/classes.dex ]] || fail "classes.dex fehlt"
+}
+
+dummy_build_apk() {
+    local index=$1 android_jar=$2 keystore=$3
+    local apk dir pkg label color r g b aapt2 zipalign apksigner
+    apk=$(printf '%s/upbox-dummy-%03d.apk' "$DUMMY_DIR" "$index")
+    if [[ -f $apk ]]; then
+        return 0
+    fi
+    aapt2=$(dummy_tool aapt2)
+    zipalign=$(dummy_tool zipalign)
+    apksigner=$(dummy_tool apksigner)
+    [[ -n $aapt2 && -n $zipalign && -n $apksigner ]] ||
+        fail "aapt2, zipalign oder apksigner fehlt in den Build-Tools"
+
+    pkg=$(printf 'org.upbox.dummy.p%03d' "$index")
+    label=$(printf 'Upbox Dummy %03d' "$index")
+    # Eindeutige, kräftige Farbe je App (Periode 160 für jeden Kanal).
+    r=$((40 + (index * 73) % 200))
+    g=$((40 + (index * 151) % 200))
+    b=$((40 + (index * 199) % 200))
+    color=$(printf '#%02x%02x%02x' "$r" "$g" "$b")
+
+    dir="$DUMMY_BUILD/apk-$index"
+    rm -rf "$dir"
+    mkdir -p "$dir/res/values" "$dir/res/drawable"
+    cat >"$dir/res/values/strings.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">$label</string>
+</resources>
+EOF
+    cat >"$dir/res/values/colors.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="upbox_dummy_bg">$color</color>
+</resources>
+EOF
+    cat >"$dir/res/drawable/icon.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="$color"
+        android:pathData="M24,4A20,20 0,1 0,24 44A20,20 0,1 0,24 4Z" />
+</vector>
+EOF
+    cat >"$dir/AndroidManifest.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="$pkg">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/icon"
+        android:label="@string/app_name">
+        <activity
+            android:name="org.upbox.dummy.DummyActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+EOF
+    "$aapt2" compile --dir "$dir/res" -o "$dir/res.zip" >/dev/null ||
+        fail "aapt2 compile fehlgeschlagen für $pkg"
+    "$aapt2" link -o "$dir/unsigned.apk" -I "$android_jar" \
+        --manifest "$dir/AndroidManifest.xml" \
+        --min-sdk-version 26 --target-sdk-version 36 \
+        "$dir/res.zip" >/dev/null || fail "aapt2 link fehlgeschlagen für $pkg"
+    cp "$DUMMY_BUILD/classes.dex" "$dir/classes.dex"
+    (cd "$dir" && zip -q unsigned.apk classes.dex) ||
+        fail "classes.dex konnte nicht eingebettet werden"
+    "$zipalign" -f 4 "$dir/unsigned.apk" "$dir/aligned.apk" >/dev/null ||
+        fail "zipalign fehlgeschlagen für $pkg"
+    "$apksigner" sign --ks "$keystore" --ks-pass pass:android \
+        --key-pass pass:android --out "$apk" "$dir/aligned.apk" >/dev/null ||
+        fail "apksigner fehlgeschlagen für $pkg"
+    rm -rf "$dir"
+}
+
+cmd_dummyapps() {
+    local n=${1:-} work=0 android_jar keystore i id tmp user
+    if [[ -n $n ]]; then shift; fi
+    while (($#)); do
+        case $1 in
+        --work)
+            work=${2:-}
+            [[ -n $work ]] || fail "--work braucht eine Anzahl"
+            shift 2
+            ;;
+        *)
+            fail "unbekannte Option: $1"
+            ;;
+        esac
+    done
+    if [[ ! $n =~ ^[0-9]+$ ]] || ((n <= 0)); then
+        fail "usage: scripts/emu.sh dummyapps <n> [--work <m>]"
+    fi
+    [[ $work =~ ^[0-9]+$ ]] || fail "--work braucht eine Anzahl"
+
+    setup_tools
+    require_running
+    android_jar=$(dummy_android_jar)
+    [[ -n $android_jar ]] || fail "android.jar fehlt in \$ANDROID_SDK_ROOT/platforms"
+    keystore=$(dummy_ensure_keystore)
+
+    if ((work > 0)); then
+        id=$(work_profile_id) ||
+            fail "kein Arbeitsprofil; zuerst scripts/emu.sh workprofile ausführen"
+        adb shell am start-user -w "$id" >/dev/null 2>&1 ||
+            warn "am start-user $id ohne Antwort"
+    fi
+
+    local total=$((n + work))
+    say "==> baue/prüfe $total Dummy-APKs in $DUMMY_DIR"
+    mkdir -p "$DUMMY_DIR"
+    dummy_build_dex "$android_jar"
+    for i in $(seq 1 "$total"); do
+        dummy_build_apk "$i" "$android_jar" "$keystore"
+    done
+
+    tmp=/data/local/tmp/upbox-dummy
+    adb shell rm -rf "$tmp" >/dev/null 2>&1 || true
+    adb shell mkdir -p "$tmp" >/dev/null || fail "kann $tmp nicht anlegen"
+    # shellcheck disable=SC2086
+    adb push "$DUMMY_DIR"/upbox-dummy-*.apk "$tmp/" >/dev/null ||
+        fail "Dummy-APKs konnten nicht auf das Gerät kopiert werden"
+
+    user=0
+    say "==> installiere $n Dummy-APKs in user $user"
+    for i in $(seq 1 "$n"); do
+        local apk
+        apk=$(printf '%s/upbox-dummy-%03d.apk' "$tmp" "$i")
+        adb shell pm install -r --user "$user" "$apk" 2>&1 |
+            grep -qi "success" ||
+            fail "Installation von $apk in user $user fehlgeschlagen"
+    done
+
+    if ((work > 0)); then
+        say "==> installiere $work Dummy-APKs in user $id (Arbeitsprofil)"
+        for i in $(seq $((n + 1)) $((n + work))); do
+            local apk
+            apk=$(printf '%s/upbox-dummy-%03d.apk' "$tmp" "$i")
+            adb shell pm install -r --user "$id" "$apk" 2>&1 |
+                grep -qi "success" ||
+                fail "Installation von $apk in user $id fehlgeschlagen"
+        done
+    fi
+
+    adb shell rm -rf "$tmp" >/dev/null 2>&1 || true
+    local pkg
+    pkg=$(current_launcher_pkg)
+    if [[ -n $pkg ]]; then
+        restart_launcher "$pkg"
+    fi
+    pass "$n Dummy-APKs in user 0, $work im Arbeitsprofil${id:+ (user $id)}"
+}
+
 cmd_shot() {
     setup_tools
     require_running
@@ -504,6 +745,7 @@ start) shift; cmd_start "$@" ;;
 stop) shift; cmd_stop "$@" ;;
 install) shift; cmd_install "$@" ;;
 workprofile) shift; cmd_workprofile "$@" ;;
+dummyapps) shift; cmd_dummyapps "$@" ;;
 shot) shift; cmd_shot "$@" ;;
 drawer) shift; cmd_drawer "$@" ;;
 home) shift; cmd_home "$@" ;;
