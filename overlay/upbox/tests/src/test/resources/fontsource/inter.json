@@ -1,0 +1,87 @@
+{
+  "id": "inter",
+  "family": "Inter",
+  "subsets": ["cyrillic", "greek", "latin", "latin-ext", "vietnamese"],
+  "weights": [400, 700],
+  "styles": ["italic", "normal"],
+  "defSubset": "latin",
+  "variable": false,
+  "license": "OFL-1.1",
+  "type": "google",
+  "version": "v21",
+  "npmVersion": "5.3.2",
+  "variants": {
+    "400": {
+      "italic": {
+        "greek": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/greek-400-italic.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/greek-400-italic.ttf"
+          }
+        },
+        "latin": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-400-italic.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-400-italic.ttf"
+          }
+        },
+        "latin-ext": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-ext-400-italic.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-ext-400-italic.ttf"
+          }
+        }
+      },
+      "normal": {
+        "greek": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/greek-400-normal.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/greek-400-normal.ttf"
+          }
+        },
+        "latin": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-400-normal.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-400-normal.ttf"
+          }
+        },
+        "latin-ext": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-ext-400-normal.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-ext-400-normal.ttf"
+          }
+        }
+      }
+    },
+    "700": {
+      "italic": {
+        "latin": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-700-italic.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-700-italic.ttf"
+          }
+        },
+        "latin-ext": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-ext-700-italic.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-ext-700-italic.ttf"
+          }
+        }
+      },
+      "normal": {
+        "latin": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-700-normal.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-700-normal.ttf"
+          }
+        },
+        "latin-ext": {
+          "url": {
+            "woff2": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-ext-700-normal.woff2",
+            "ttf": "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.3.2/latin-ext-700-normal.ttf"
+          }
+        }
+      }
+    }
+  }
+}

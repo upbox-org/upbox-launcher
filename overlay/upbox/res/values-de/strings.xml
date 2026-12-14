@@ -101,4 +101,8 @@
     <!-- upbox: Position der App-Drawer-Suchleiste, aus Fugueti Launcher. -->
     <string name="upbox_drawer_search_bar_bottom">Suchleiste unten</string>
     <string name="upbox_drawer_search_bar_bottom_description">Die Suchleiste des App-Drawers unten über der Navigationsleiste anzeigen statt oben.</string>
+
+    <!-- upbox: Fontsource-Schriften (ohne Google-Dienste). -->
+    <string name="upbox_fonts_source_missing">nicht auf Fontsource</string>
+    <string name="upbox_fonts_download_failed">Download fehlgeschlagen</string>
 </resources>

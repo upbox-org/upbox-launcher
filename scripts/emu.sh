@@ -28,6 +28,9 @@ usage() {
     cat <<'EOF'
 usage: scripts/emu.sh <command>
 
+  create-avd [name] [image]
+                  Neues AVD anlegen (Standard: UPBOX_AVD, Pixel-7-Profil,
+                  google_apis-Image) und die Test-Einstellungen schreiben.
   start           Emulator headless starten und auf sys.boot_completed warten
   stop            Emulator sauber beenden, Reste dieses AVD aufräumen
   install <apk>   APK installieren, als Standard-Home setzen, HOME drücken
@@ -133,6 +136,51 @@ wait_boot() {
         sleep 2
     done
     return 1
+}
+
+set_avd_config() {
+    local file=$1 key=$2 value=$3
+    if grep -q "^${key}=" "$file"; then
+        sed -i "s|^${key}=.*|${key}=${value}|" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >>"$file"
+    fi
+}
+
+cmd_create_avd() {
+    setup_tools
+    local name=${1:-$AVD_NAME}
+    local image=${2:-${UPBOX_SYSTEM_IMAGE:-system-images;android-36;google_apis;x86_64}}
+    local avdmanager="$SDK_DIR/cmdline-tools/latest/bin/avdmanager"
+    [[ -x $avdmanager ]] || fail "avdmanager fehlt: $avdmanager"
+    [[ -d "$SDK_DIR/${image//;//}" ]] ||
+        fail "System-Image $image ist nicht installiert (sdkmanager --install '$image')"
+    [[ ! -e "$HOME/.android/avd/$name.ini" && ! -d "$HOME/.android/avd/$name.avd" ]] ||
+        fail "AVD $name existiert bereits"
+
+    say "==> lege AVD $name aus $image an"
+    "$avdmanager" create avd -n "$name" -k "$image" -d pixel_7 </dev/null >/dev/null ||
+        fail "avdmanager create avd fehlgeschlagen"
+
+    local config="$HOME/.android/avd/$name.avd/config.ini"
+    [[ -f $config ]] || fail "config.ini fehlt: $config"
+    while IFS='=' read -r key value; do
+        [[ -z ${key:-} || $key == \#* ]] && continue
+        set_avd_config "$config" "$key" "$value"
+    done <<'EOF'
+hw.ramSize=4096M
+hw.cpu.ncore=2
+hw.gpu.enabled=yes
+hw.gpu.mode=swiftshader_indirect
+hw.keyboard=yes
+disk.dataPartition.size=6G
+fastboot.forceColdBoot=yes
+fastboot.forceFastBoot=no
+showDeviceFrame=no
+hw.camera.back=none
+EOF
+    pass "AVD $name angelegt ($image)"
+    say "==> Start: UPBOX_AVD=$name UPBOX_AVD_PORT=<port> scripts/emu.sh start"
 }
 
 cmd_start() {
@@ -741,6 +789,7 @@ cmd_status() {
 }
 
 case "${1:-}" in
+create-avd) shift; cmd_create_avd "$@" ;;
 start) shift; cmd_start "$@" ;;
 stop) shift; cmd_stop "$@" ;;
 install) shift; cmd_install "$@" ;;

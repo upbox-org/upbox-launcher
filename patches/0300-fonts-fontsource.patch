@@ -1,0 +1,177 @@
+diff --git a/lawnchair/src/app/lawnchair/font/FontCache.kt b/lawnchair/src/app/lawnchair/font/FontCache.kt
+index 7a639d2..23223cb 100644
+--- a/lawnchair/src/app/lawnchair/font/FontCache.kt
++++ b/lawnchair/src/app/lawnchair/font/FontCache.kt
+@@ -25,16 +25,14 @@ import androidx.annotation.Keep
+ import androidx.compose.ui.text.ExperimentalTextApi
+ import androidx.compose.ui.text.font.Font as ComposeFont
+ import androidx.compose.ui.text.font.FontFamily
+-import androidx.compose.ui.text.font.FontStyle
+ import androidx.compose.ui.text.font.FontWeight
+-import androidx.compose.ui.text.googlefonts.GoogleFont as ComposeGoogleFont
+ import androidx.core.content.res.ResourcesCompat
+-import androidx.core.provider.FontRequest
+-import androidx.core.provider.FontsContractCompat
+ import app.lawnchair.font.googlefonts.GoogleFontsListing
+ import app.lawnchair.util.getDisplayName
+ import app.lawnchair.util.subscribeFiles
+-import app.lawnchair.util.uiHelperHandler
++// upbox: begin - Fontsource replaces the GMS font provider
++import app.upbox.fonts.UpboxFontsource
++// upbox: end
+ import com.android.launcher3.R
+ import com.android.launcher3.dagger.ApplicationContext
+ import com.android.launcher3.dagger.LauncherAppComponent
+@@ -43,8 +41,6 @@ import com.android.launcher3.util.DaggerSingletonObject
+ import com.android.launcher3.util.SafeCloseable
+ import java.io.File
+ import javax.inject.Inject
+-import kotlin.coroutines.resume
+-import kotlin.coroutines.suspendCoroutine
+ import kotlinx.coroutines.CoroutineName
+ import kotlinx.coroutines.Deferred
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+@@ -501,14 +497,13 @@ class FontCache @Inject constructor(
+         override val fullDisplayName = "$family $displayName"
+         override val familySorter = "${GoogleFontsListing.getWeight(variant)}${GoogleFontsListing.isItalic(variant)}"
+ 
+-        override val composeFontFamily = FontFamily(
+-            androidx.compose.ui.text.googlefonts.Font(
+-                googleFont = ComposeGoogleFont(family),
+-                fontProvider = provider,
+-                weight = FontWeight(GoogleFontsListing.getWeight(variant).toInt()),
+-                style = if (GoogleFontsListing.isItalic(variant)) FontStyle.Italic else FontStyle.Normal,
+-            ),
+-        )
++        // upbox: begin - Fontsource replaces the GMS font provider
++        override val composeFontFamily: FontFamily
++            get() = FontFamily(UpboxFontsource.cachedTypeface(context, family, variant) ?: Typeface.DEFAULT)
++
++        val fontsourceFamilyName get() = family
++        val fontsourceVariantName get() = variant
++        // upbox: end
+ 
+         private fun createVariantName(): String {
+             if (variant == "italic") return context.getString(R.string.font_variant_italic)
+@@ -522,34 +517,11 @@ class FontCache @Inject constructor(
+             return "$weightString$italicString"
+         }
+ 
++        // upbox: begin - Fontsource replaces the GMS font provider
+         override suspend fun load(): Typeface? {
+-            val request = FontRequest(
+-                // ProviderAuthority
+-                "com.google.android.gms.fonts",
+-                // ProviderPackage
+-                "com.google.android.gms",
+-                // Query
+-                GoogleFontsListing.buildQuery(family, variant),
+-                R.array.com_google_android_gms_fonts_certs,
+-            )
+-
+-            return suspendCoroutine {
+-                FontsContractCompat.requestFont(
+-                    context,
+-                    request,
+-                    object : FontsContractCompat.FontRequestCallback() {
+-                        override fun onTypefaceRetrieved(typeface: Typeface) {
+-                            it.resume(typeface)
+-                        }
+-
+-                        override fun onTypefaceRequestFailed(reason: Int) {
+-                            it.resume(null)
+-                        }
+-                    },
+-                    uiHelperHandler,
+-                )
+-            }
++            return UpboxFontsource.load(context, family, variant)
+         }
++        // upbox: end
+ 
+         override fun saveToJson(obj: JSONObject) {
+             super.saveToJson(obj)
+@@ -642,12 +614,6 @@ class FontCache @Inject constructor(
+             Pair("800", R.string.font_weight_extra_bold),
+             Pair("900", R.string.font_weight_extra_black),
+         )
+-
+-        val provider = ComposeGoogleFont.Provider(
+-            providerAuthority = "com.google.android.gms.fonts",
+-            providerPackage = "com.google.android.gms",
+-            certificates = R.array.com_google_android_gms_fonts_certs,
+-        )
+     }
+ 
+     class AddFontException(message: String) : Exception(message)
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/components/FontPreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/components/FontPreference.kt
+index f530798..0af1caf 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/components/FontPreference.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/components/FontPreference.kt
+@@ -26,10 +26,12 @@ fun FontPreference(
+         modifier = modifier,
+         description = {
+             val font = fontPref.getAdapter().state.value
+-            Text(
++            // upbox: begin - Fontsource preview
++            app.upbox.fonts.PreviewText(
++                font = font,
+                 text = font.fullDisplayName,
+-                fontFamily = font.composeFontFamily,
+             )
++            // upbox: end
+         },
+         onClick = {
+             mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FontSelectionPreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FontSelectionPreference.kt
+index 4a9d4ef..b6123f8 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FontSelectionPreference.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FontSelectionPreference.kt
+@@ -7,10 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+-import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
+-import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.wrapContentWidth
+@@ -223,15 +221,12 @@ private fun FontSelectionItem(
+             mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+         },
+         title = {
+-            Box {
+-                Text(
+-                    text = family.displayName,
+-                    modifier = Modifier
+-                        .align(Alignment.CenterStart)
+-                        .fillMaxWidth(),
+-                    fontFamily = family.default.composeFontFamily,
+-                )
+-            }
++            // upbox: begin - Fontsource preview
++            app.upbox.fonts.PreviewText(
++                font = family.default,
++                text = family.displayName,
++            )
++            // upbox: end
+         },
+         startWidget = {
+             RadioButton(
+@@ -328,10 +323,12 @@ private fun VariantDropdown(
+                         mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+                     },
+                     text = {
+-                        Text(
++                        // upbox: begin - Fontsource preview
++                        app.upbox.fonts.PreviewText(
++                            font = font,
+                             text = removeFamilyPrefix(family.displayName, font.displayName),
+-                            fontFamily = font.composeFontFamily,
+                         )
++                        // upbox: end
+                     },
+                 )
+             }

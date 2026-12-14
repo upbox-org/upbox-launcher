@@ -101,4 +101,8 @@
     <!-- upbox: app drawer search bar position, ported from Fugueti Launcher. -->
     <string name="upbox_drawer_search_bar_bottom">Search bar at the bottom</string>
     <string name="upbox_drawer_search_bar_bottom_description">Show the app drawer search bar at the bottom, above the navigation bar, instead of at the top.</string>
+
+    <!-- upbox: Fontsource font downloads (no Google services required). -->
+    <string name="upbox_fonts_source_missing">not on Fontsource</string>
+    <string name="upbox_fonts_download_failed">download failed</string>
 </resources>

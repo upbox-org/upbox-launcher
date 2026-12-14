@@ -66,9 +66,12 @@ Unbekannt-Fallback, Symbolsuche, zuletzt verwendete Symbole,
 Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
 Gruppen- und Sprachtest; Drawer: elf Layout-/Tab-Tests, sieben Tests für die
-Präferenz-Migration und ein Port-Wächter). Der Test-Build kompiliert nur die
+Präferenz-Migration und ein Port-Wächter; Schriften: ID-Abbildung,
+URL-Auswahl aus einer Fontsource-API-Antwort, Cache-Treffer/-Fehltreffer und
+Ablehnung kaputter TTF-Dateien). Der Test-Build kompiliert nur die
 Android-freien Dateien aus `upbox/src/app/upbox/badge/model`,
-`upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/drawer/model` und
+`upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/drawer/model`,
+`upbox/src/app/upbox/fonts/model` und
 `upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
 ist nötig.
 
@@ -247,6 +250,59 @@ Profil-Badges bewusst aus (upstream `BaseAllAppsAdapter`); sichtbar sind sie auf
 dem Home-Bildschirm, in der Zeile zuletzt verwendeter Apps und in
 Suchergebnissen.
 
+## Schriften
+
+Google-Schriften werden nicht über den Font-Provider der Google Play-Dienste
+geladen, sondern von [Fontsource](https://fontsource.org). Das gilt auch auf
+Geräten mit GMS, damit sich der Launcher überall gleich verhält. Der
+Schrift-Picker bleibt experimentell (**Einstellungen > Allgemein > Schriften**,
+vorher unter **Experimentelle Funktionen** einschalten).
+
+Ablauf:
+
+1. Der Familienname aus `assets/google_fonts.json` wird auf die Fontsource-ID
+   abgebildet (Kleinschreibung, Leerzeichen zu Bindestrichen, zum Beispiel
+   `JetBrains Mono` → `jetbrains-mono`).
+2. `GET https://api.fontsource.org/v1/fonts/<id>` prüft die Familie und liefert
+   die TTF-URLs der benötigten Gewichte und Schnitte. Fehlt die Familie
+   (HTTP 404), bleibt sie im Picker sichtbar und wird mit „nicht auf
+   Fontsource“ markiert.
+3. Geladen werden nur TrueType-Dateien (kein WOFF/WOFF2, das kann Android
+   nicht über `Typeface` lesen), für `latin` und `latin-ext`. Die URL enthält
+   die von der API gemeldete Paketversion (`@5.3.2`); ein Fontsource-Update
+   wirkt damit als Cache-Miss.
+4. Jede Datei wird als `.part` geschrieben, strukturell geprüft, mit
+   `Typeface.createFromFile` geladen und erst dann atomar umbenannt. Kaputte
+   oder abgeschnittene Dateien werden verworfen und neu geladen.
+
+**Hosts:** `api.fontsource.org` (Metadaten) und `cdn.jsdelivr.net`
+(TTF-Dateien). Nur HTTPS, Timeouts 10 s/20 s, keine Telemetrie und keine neuen
+Bibliotheken (vorhandener HTTP-Stack: `HttpURLConnection`).
+
+**Cache:** `filesDir/upbox_fonts/` (nicht `cacheDir`), damit die Schriften
+einen Neustart und den Offline-Betrieb überstehen. `meta/` enthält die
+API-Antworten (30 Tage frisch, danach wird im Hintergrund erneuert; offline
+wird die alte Antwort weiterverwendet). Dateinamen lauten
+`<id>-<gewicht>-<stil>-<subset>@<version>.ttf`. Die Gesamtgröße ist auf 32 MiB
+begrenzt; die ältesten nicht zuletzt verwendeten Dateien werden gelöscht, die
+24 neuesten bleiben. Vorschauen im Picker und in den Allgemein-Einstellungen
+nutzen denselben Downloader, starten erst beim Sichtbarwerden und zeigen
+Lade- und Fehlerzustand.
+
+Die Logik liegt unter `upbox/src/app/upbox/fonts/`; Upstream-Änderungen sind
+nur die Hooks in `FontCache.kt`, `FontSelectionPreference.kt` und
+`FontPreference.kt`. Zusammen 89 geänderte Zeilen (Budget 120). Für Inter,
+Lora und JetBrains Mono (regular, `latin` + `latin-ext`) belegen die sechs
+TTF-Dateien zusammen 311.564 Bytes (rund 304 KiB).
+
+### Upstream-Hooks
+
+| Datei | Zeilen | Inhalt |
+| --- | --- | --- |
+| `FontCache.kt` | 33–35, 500–508, 520–524 | `GoogleFont.load` lädt über Fontsource; Vorschau-Family ohne GMS-Provider |
+| `FontPreference.kt` | 29–36 | Beschreibung der gewählten Schrift nutzt die Fontsource-Vorschau |
+| `FontSelectionPreference.kt` | 224–230, 326–332 | Picker-Vorschau mit Lade-, Fehler- und Fehlt-Zustand |
+
 ## Patch-Stack
 
 Die Patches bilden einen geordneten Stapel. Maßgeblich ist der Dateiname
@@ -261,6 +317,7 @@ bereits angefasst haben.
 | `0010`–`0099` | badge | 100 |
 | `0100`–`0199` | gestures | 450 |
 | `0200`–`0299` | drawer | 250 |
+| `0300`–`0399` | fonts | 120 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.
@@ -353,13 +410,30 @@ systemweiten Installationen.
 
 ### Image und AVD
 
-Verwendet wird `system-images;android-36;google_apis;x86_64` (Android 16,
-x86_64, ohne Google Play). Play-Images sind gesperrt (kein `adb root`, keine
-freie Profilverwaltung) und brauchen mehr Ressourcen; das AOSP-`default`-Image
-würde genügen, das `google_apis`-Image kommt dem echten Gerät näher (GMS,
-Kamera, Kalender) und erlaubt verwaltete Profile über `pm`.
+Standardmäßig wird `system-images;android-36;google_apis;x86_64` (Android 16,
+x86_64, ohne Google Play) verwendet. Play-Images sind gesperrt (kein `adb root`,
+keine freie Profilverwaltung) und brauchen mehr Ressourcen. Für Prüfungen ohne
+Google-Dienste – etwa das Verhalten auf einem de-Googled Gerät mit microG –
+gibt es zusätzlich das AOSP-`default`-Image ohne GMS:
 
-AVD `upbox-test`, angelehnt an das Pixel-7-Profil:
+```bash
+"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
+    "system-images;android-36;default;x86_64"
+```
+
+AVD `upbox-test` (Pixel-7-Profil) und `upbox-nogms` (AOSP, gleiches Profil)
+legt `emu.sh create-avd` an; das Skript schreibt auch die Test-Einstellungen:
+
+```bash
+./scripts/emu.sh create-avd upbox-test \
+    "system-images;android-36;google_apis;x86_64"
+UPBOX_AVD=upbox-nogms ./scripts/emu.sh create-avd upbox-nogms \
+    "system-images;android-36;default;x86_64"
+```
+
+Ohne Argumente nimmt `create-avd` `UPBOX_AVD` (Default `upbox-test`) und
+`UPBOX_SYSTEM_IMAGE` (Default `system-images;android-36;google_apis;x86_64`).
+Ein vorhandenes AVD wird nicht überschrieben.
 
 | Eigenschaft | Wert |
 | --- | --- |
@@ -370,16 +444,11 @@ AVD `upbox-test`, angelehnt an das Pixel-7-Profil:
 | Userdata | 6 GB (`disk.dataPartition.size=6G`) |
 | Start | Kaltstart, keine Snapshots |
 
-```bash
-"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd -n upbox-test \
-    -k "system-images;android-36;google_apis;x86_64" -d pixel_7
-```
+Beide AVDs können parallel laufen, wenn sie verschiedene Ports nutzen:
 
-Danach in `~/.android/avd/upbox-test.avd/config.ini` setzen:
-`hw.ramSize=4096M`, `hw.cpu.ncore=2`, `hw.gpu.enabled=yes`,
-`hw.gpu.mode=swiftshader_indirect`, `hw.keyboard=yes`,
-`disk.dataPartition.size=6G`, `fastboot.forceColdBoot=yes`,
-`fastboot.forceFastBoot=no`, `showDeviceFrame=no`, `hw.camera.back=none`.
+```bash
+UPBOX_AVD=upbox-nogms UPBOX_AVD_PORT=5556 ./scripts/emu.sh start
+```
 
 Die drei-Tasten-Navigation ist bewusst eingestellt (`settings put secure
 navigation_mode 0` bzw. `cmd overlay enable-exclusive --category
@@ -408,6 +477,7 @@ adb shell am start -a android.intent.action.ALL_APPS \
 
 | Befehl | Wirkung |
 | --- | --- |
+| `create-avd [name] [image]` | Legt ein AVD mit Pixel-7-Profil an und schreibt die Test-Einstellungen (`hw.ramSize`, GPU, Kaltstart, Datenpartition). Vorhandene AVDs werden nicht überschrieben. |
 | `start` | Startet `-no-window -no-audio -no-boot-anim -no-snapshot-save -no-metrics`, wartet auf `sys.boot_completed` (Timeout 300 s, `UPBOX_BOOT_TIMEOUT`), meldet Bootzeit und wartet, bis der Startbildschirm den Fokus hat. |
 | `stop` | `adb emu kill`, wartet auf das Prozessende, beendet Reste dieses AVD per TERM/KILL und entfernt AVD-Locks. |
 | `install <apk>` | `adb install -r`, deaktiviert den Pixel Launcher des Images, setzt `cmd package set-home-activity` und prüft die HOME-Rolle, drückt HOME. |
@@ -420,7 +490,8 @@ adb shell am start -a android.intent.action.ALL_APPS \
 | `status` | Emulator läuft ja/nein, gebootet ja/nein, Launcher-Paket und -Version, HOME-Komponente, Nutzerprofile. |
 
 Variablen: `UPBOX_AVD` (Default `upbox-test`), `UPBOX_AVD_PORT` (Default
-`5554`), `UPBOX_BOOT_TIMEOUT` (Default `300`).
+`5554`), `UPBOX_BOOT_TIMEOUT` (Default `300`), `UPBOX_SYSTEM_IMAGE` (Default
+`system-images;android-36;google_apis;x86_64`).
 
 Typischer Ablauf:
 
