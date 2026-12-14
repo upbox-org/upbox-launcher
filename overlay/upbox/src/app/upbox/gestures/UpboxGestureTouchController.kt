@@ -54,6 +54,12 @@ class UpboxGestureTouchController(
     private var canSwipeLeft = false
     private var canSwipeRight = false
 
+    /** The touch started on a paged dock, whose pager owns horizontal swipes. */
+    private var downOnPagedDock = false
+
+    /** The touch started on an icon with its own vertical swipe gesture. */
+    private var downOnIconSwipe = false
+
     /** Event time of the ACTION_DOWN that started the current touch. */
     private var touchDownTime = Long.MIN_VALUE
 
@@ -87,6 +93,22 @@ class UpboxGestureTouchController(
             return
         }
         computeHorizontalEdges()
+        downOnPagedDock = isOnPagedDock(ev)
+        downOnIconSwipe = isOnIconWithSwipeGesture(ev)
+    }
+
+    private fun isOnPagedDock(ev: MotionEvent): Boolean {
+        val hotseat = launcher.hotseat ?: return false
+        return hotseat.pagedView.isPagingEnabled && launcher.dragLayer.isEventOverView(hotseat, ev)
+    }
+
+    /** Lawnchair lets icons run their own swipe actions; those touches are not ours. */
+    private fun isOnIconWithSwipeGesture(ev: MotionEvent): Boolean {
+        val workspace = launcher.workspace ?: return false
+        val coord = floatArrayOf(ev.x, ev.y)
+        launcher.dragLayer.mapCoordInSelfToDescendant(workspace, coord)
+        if (workspace.isTouchOnIconWithSwipeGesture(coord[0], coord[1], true)) return true
+        return launcher.hotseat?.isTouchOnIconWithSwipeGesture(ev.x, ev.y, true) == true
     }
 
     private fun process(ev: MotionEvent) {
@@ -110,10 +132,10 @@ class UpboxGestureTouchController(
                 (gestures.isConfigured(GestureKind.DOUBLE_TAP_SWIPE_UP) || gestures.isConfigured(GestureKind.DOUBLE_TAP_SWIPE_DOWN))
         }
         return when (r.oneFingerDirection()) {
-            Direction.UP -> isCustom(GestureKind.SWIPE_UP, GestureHandlerConfig.OpenAppDrawer)
-            Direction.DOWN -> isCustom(GestureKind.SWIPE_DOWN, GestureHandlerConfig.OpenNotifications)
-            Direction.LEFT -> canSwipeLeft && gestures.isConfigured(GestureKind.SWIPE_LEFT)
-            Direction.RIGHT -> canSwipeRight && gestures.isConfigured(GestureKind.SWIPE_RIGHT)
+            Direction.UP -> !downOnIconSwipe && isCustom(GestureKind.SWIPE_UP, GestureHandlerConfig.OpenAppDrawer)
+            Direction.DOWN -> !downOnIconSwipe && isCustom(GestureKind.SWIPE_DOWN, GestureHandlerConfig.OpenNotifications)
+            Direction.LEFT -> !downOnPagedDock && canSwipeLeft && gestures.isConfigured(GestureKind.SWIPE_LEFT)
+            Direction.RIGHT -> !downOnPagedDock && canSwipeRight && gestures.isConfigured(GestureKind.SWIPE_RIGHT)
             null -> false
         }
     }
