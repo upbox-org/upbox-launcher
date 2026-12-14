@@ -3,13 +3,33 @@
 package app.upbox.drawer;
 
 import android.content.Context;
+import android.util.Log;
 import android.view.View;
 import android.widget.RelativeLayout;
 
+import com.android.launcher3.BuildConfig;
 import com.android.launcher3.R;
 
 public final class DrawerLayoutHooks {
+    private static final String TAG = "UpboxDrawer";
+
     private DrawerLayoutHooks() {
+    }
+
+    /**
+     * Debug-only scroll trace for the emulator evidence. Release builds drop this at runtime and
+     * the string concatenation is only reached in a debug build.
+     */
+    public static void logHeaderScroll(
+            View header, View tabs, int translationY, float alpha) {
+        if (!BuildConfig.DEBUG) {
+            return;
+        }
+        int tabTop = header.getTop() + tabs.getTop() + Math.round(tabs.getTranslationY());
+        Log.d(TAG, "scroll headerTop=" + header.getTop()
+                + " tabsTop=" + tabTop
+                + " translationY=" + translationY
+                + " alpha=" + alpha);
     }
 
     /** Room the bottom search bar takes above the navigation bar. */

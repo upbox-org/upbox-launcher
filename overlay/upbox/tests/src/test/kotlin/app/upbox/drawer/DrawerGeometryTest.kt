@@ -3,6 +3,7 @@ package app.upbox.drawer
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DrawerGeometryTest {
     private val contentTop = 120
@@ -152,5 +153,64 @@ class DrawerGeometryTest {
         assertEquals(-(800 - navBarInset), DrawerGeometry.searchBarTranslationY(true, 800, navBarInset))
         assertEquals(0, DrawerGeometry.searchBarTranslationY(true, 40, navBarInset))
         assertEquals(0, DrawerGeometry.searchBarTranslationY(true, 0, navBarInset))
+    }
+
+    @Test
+    fun bottomTabsStayPinnedAtTheHeaderTopForEveryScrollPosition() {
+        val padding = 11
+        val rows = 291
+        val margin = 11
+        val tabLayoutTop = padding + rows + margin
+        for (scroll in intArrayOf(0, -1, -37, -174, -313, -2000)) {
+            assertEquals(
+                -tabLayoutTop,
+                DrawerGeometry.tabsTranslationY(true, scroll, tabLayoutTop),
+            )
+        }
+    }
+
+    @Test
+    fun topTabsKeepTheStockScrollTranslation() {
+        for (scroll in intArrayOf(0, -1, -37, -313, -2000)) {
+            assertEquals(
+                scroll,
+                DrawerGeometry.tabsTranslationY(false, scroll, 313),
+            )
+        }
+    }
+
+    @Test
+    fun bottomFloatingRowsStartBelowThePinnedTabsAndCollapseUpward() {
+        val padding = 11
+        val margin = 11
+        val tabHeight = 126
+        val rowsAtRest = tabHeight + margin - padding
+        assertEquals(
+            rowsAtRest,
+            DrawerGeometry.floatingRowsTranslationY(true, 0, padding, margin, tabHeight),
+        )
+        // The row top relative to the header is padding + translation = tab height + margin.
+        assertEquals(
+            tabHeight + margin,
+            padding + DrawerGeometry.floatingRowsTranslationY(true, 0, padding, margin, tabHeight),
+        )
+        // Scrolling moves the rows up; at full collapse they are above the header top.
+        assertEquals(
+            rowsAtRest - 200,
+            DrawerGeometry.floatingRowsTranslationY(true, -200, padding, margin, tabHeight),
+        )
+        assertTrue(
+            padding + DrawerGeometry.floatingRowsTranslationY(true, -313, padding, margin, tabHeight) < 0,
+        )
+    }
+
+    @Test
+    fun topFloatingRowsKeepTheStockScrollTranslation() {
+        for (scroll in intArrayOf(0, -1, -37, -313, -2000)) {
+            assertEquals(
+                scroll,
+                DrawerGeometry.floatingRowsTranslationY(false, scroll, 11, 11, 126),
+            )
+        }
     }
 }

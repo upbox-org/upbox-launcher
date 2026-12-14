@@ -65,4 +65,32 @@ public final class DrawerGeometry {
             int navBarInset) {
         return searchBarAtBottom ? -Math.max(0, imeInset - navBarInset) : 0;
     }
+
+    /**
+     * Translation of the Personal/Work tab bar. With the search bar at the bottom the tabs stay
+     * pinned at the top of the header for every scroll position; with the bar on top they keep
+     * stock's scroll translation.
+     */
+    public static int tabsTranslationY(
+            boolean searchBarAtBottom,
+            int scrollTranslation,
+            int tabLayoutTop) {
+        return searchBarAtBottom ? -tabLayoutTop : scrollTranslation;
+    }
+
+    /**
+     * Translation of the floating rows (recent apps, divider). With the search bar at the bottom
+     * they start below the pinned tabs and then collapse upward behind them like stock; with the
+     * bar on top they keep stock's scroll translation.
+     */
+    public static int floatingRowsTranslationY(
+            boolean searchBarAtBottom,
+            int scrollTranslation,
+            int headerPaddingTop,
+            int tabsMarginTop,
+            int tabHeight) {
+        return searchBarAtBottom
+                ? scrollTranslation + tabHeight + tabsMarginTop - headerPaddingTop
+                : scrollTranslation;
+    }
 }

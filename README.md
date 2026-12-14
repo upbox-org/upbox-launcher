@@ -63,10 +63,10 @@ Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
 `test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Badge: Standardwerte
 bei leeren Preferences, Roundtrip, Reset, Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
-Gruppen- und Sprachtest; Drawer: sieben Layout-Tests für die Suchleisten-
-Position und ein Port-Wächter). Der Test-Build kompiliert nur die
+Gruppen- und Sprachtest; Drawer: elf Layout-/Tab-Tests, sieben Tests für die
+Präferenz-Migration und ein Port-Wächter). Der Test-Build kompiliert nur die
 Android-freien Dateien aus `upbox/src/app/upbox/badge/model`,
-`upbox/src/app/upbox/gestures/engine` und
+`upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/drawer/model` und
 `upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
 ist nötig.
 
@@ -137,24 +137,32 @@ Was nur ein Gerät prüfen kann, steht im Abschnitt [Emulator](#emulator).
 Die Suchleiste des App-Drawers lässt sich wie bei Fugueti unten anzeigen:
 **App-Drawer-Einstellungen > Suchleiste**. Der Schalter liegt neben
 „Suchleiste anzeigen“. Gespeichert wird er **nicht** in `PreferenceManager2`,
-sondern in `upbox_drawer` (`search_bar_at_bottom`, Standard `false`); jede
-Änderung startet den Launcher neu.
+sondern in den normalen Launcher-Preferences
+(`com.android.launcher3.prefs`, Schlüssel `upbox_drawer_search_bar_at_bottom`,
+Standard `false`) und ist damit im Lawnchair-Backup enthalten. Jede Änderung
+startet den Launcher neu. Ein vorhandener Wert aus der früheren Datei
+`upbox_drawer.xml` (`search_bar_at_bottom`) wird beim ersten Zugriff einmal
+übernommen; danach wird die alte Datei gelöscht.
 
 Bei „Suchleiste unten“ sitzt die Leiste über der Navigationsleiste und weicht
-der Tastatur aus. Die Personal/Work-Tabs bleiben oben unter dem Statusleisten-
-Inset, scrollen wie im Original zusammen und überlappen keine App-Reihen; der
-Fast-Scroller endet oberhalb der Suchleiste. Der „Pause work apps“-Knopf behält
-seinen normalen Abstand über der Leiste, auch bei offener Tastatur. Bei
-„Suchleiste oben“ bleibt alles beim Upstream-Verhalten.
+der Tastatur aus; auch mit offener Tastatur behält sie ihre Pillenfläche. Die
+Personal/Work-Tabs bleiben an einer festen Position oben unter dem
+Statusleisten-Inset, unabhängig vom Scrollen, und überlappen keine
+App-Reihen. Die Vorschlagszeile darunter scrollt wie im Original nach oben
+weg. Der Fast-Scroller endet oberhalb der Suchleiste. Der „Pause work
+apps“-Knopf behält seinen normalen Abstand über der Leiste, auch bei offener
+Tastatur. Bei „Suchleiste oben“ bleibt alles beim Upstream-Verhalten.
 
-Die Rechenlogik für Kopfzeile, Listen-Padding und Knopfabstand liegt in
-`upbox/src/app/upbox/drawer/DrawerGeometry.java` (reines Java, sieben
-JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
-`DrawerSearchBarPreferences.kt`. Pull-to-Search, das Entfernen des
-Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden **nicht**
-portiert. Der Test `DrawerPortGuardTest` (Teil von `./scripts/test.sh`) lässt
-nur `isSearchBarAtBottom` und `drawerSearchBarAtBottom` aus Fuguetis Drawer zu
-und schlägt bei `PullToSearch` oder `NovaSettingsImporter` fehl. Manuell:
+Die Rechenlogik für Kopfzeile, Tab-Transformation, Listen-Padding und
+Knopfabstand liegt in `upbox/src/app/upbox/drawer/DrawerGeometry.java` (reines
+Java, elf JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
+`DrawerSearchBarPreferences.kt`. Die Präferenz-Migration testet
+`DrawerSearchBarStoreTest` (sieben JVM-Tests). Pull-to-Search, das Entfernen
+des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
+**nicht** portiert. Der Test `DrawerPortGuardTest` (Teil von
+`./scripts/test.sh`) lässt nur `isSearchBarAtBottom` und
+`drawerSearchBarAtBottom` aus Fuguetis Drawer zu und schlägt bei
+`PullToSearch` oder `NovaSettingsImporter` fehl. Manuell:
 
 ```bash
 ! grep -RInE 'PullToSearch|NovaSettingsImporter' \
@@ -167,12 +175,14 @@ und schlägt bei `PullToSearch` oder `NovaSettingsImporter` fehl. Manuell:
 | Datei | Zeilen | Inhalt |
 | --- | --- | --- |
 | `AppDrawerPreferences.kt` | 55, 93 | Schalter ruft das Overlay auf |
-| `ActivityAllAppsContainerView.java` | 833–834, 855, 880, 914, 1080–1098, 1414, 1486, 1496–1499 | Position, Kopfzeile oben, Listen-Padding, Sichtbarkeit |
-| `AllAppsSearchInput.kt` | 18, 34–35, 130–134, 440, 540–610 | unterer Rand, Tastatur-Offset |
+| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 881, 915, 1080–1098, 1415, 1488, 1498–1499 | Position, Kopfzeile oben, Tabs fixiert, Listen-Padding, Sichtbarkeit |
+| `AllAppsSearchInput.kt` | 18, 34–35, 131–132, 202–205, 440, 540–610 | unterer Rand, Tastatur-Offset, Pillenfläche |
+| `FloatingHeaderView.java` | 81–82, 121–123, 275–279, 379–407 | Tab-Transformation und Vorschlagszeile |
 | `WorkUtilityView.java` | 193–198 | Knopfabstand über der unteren Leiste |
 
-Zusammen 108 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
-Arbeitsprofil: `out/screens/drawer-{top,bottom}-{personal,work,scrolled,keyboard}.png`.
+Zusammen 164 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
+Arbeitsprofil: `out/screens/drawer-fix-{personal,work}-{rest,mid-scroll,end}.png`
+und `out/screens/drawer-fix-keyboard.png`.
 
 ## Arbeitsprofil-Badge
 
@@ -359,6 +369,7 @@ Home-Geste um; per `adb input` ist der Drawer dann nicht reproduzierbar zu
 | `stop` | `adb emu kill`, wartet auf das Prozessende, beendet Reste dieses AVD per TERM/KILL und entfernt AVD-Locks. |
 | `install <apk>` | `adb install -r`, deaktiviert den Pixel Launcher des Images, setzt `cmd package set-home-activity` und prüft die HOME-Rolle, drückt HOME. |
 | `workprofile [apk]` | Legt bei Bedarf ein verwaltetes Profil an (`pm create-user --profileOf 0 --managed work`), startet es, installiert ein Test-APK (`adb install --user <id>`, Standard: neuestes `out/*.apk`) und prüft die Tabs im Drawer. |
+| `dummyapps <n> [--work <m>]` | Baut `n` minimale Launcher-APKs mit eigenen Namen/Farben lokal mit `aapt2`/`d8`/`apksigner` (kein Netzwerk) nach `out/dummyapps/` und installiert sie in user 0; mit `--work <m>` zusätzlich `m` weitere ins Arbeitsprofil. |
 | `shot <name>` | `adb exec-out screencap -p` nach `out/screens/<name>.png`, prüft PNG-Signatur. |
 | `drawer` | Öffnet den App-Drawer (mehrstufige Geste, siehe Grenzen) und prüft die Tabs per `uiautomator`. |
 | `home` | Drückt HOME. |

@@ -22,6 +22,8 @@ sourceSets {
     main {
         kotlin.srcDir("../src/app/upbox/badge/model")
         kotlin.srcDir("../src/app/upbox/gestures/engine")
+        // Android-free drawer preference migration (DrawerSearchBarStore).
+        kotlin.srcDir("../src/app/upbox/drawer/model")
         // The motion adapter is the only engine file that touches android.view.MotionEvent.
         // It is covered by the emulator test pad instead of this plain JVM project.
         kotlin.exclude("**/MotionEventAdapter.kt")
