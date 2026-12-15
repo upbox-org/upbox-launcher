@@ -6,6 +6,26 @@ set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 OUT_DIR=${UPBOX_OUT_DIR:-"$ROOT_DIR/out"}
+release_tag=${UPBOX_RELEASE_TAG:-}
+
+version_args=()
+if [[ -n $release_tag ]]; then
+    version_args+=("$release_tag")
+fi
+version_info=$("$ROOT_DIR/scripts/release-version.sh" "${version_args[@]}")
+version_name=
+version_code=
+while IFS='=' read -r key value; do
+    case $key in
+        version_name) version_name=$value ;;
+        version_code) version_code=$value ;;
+    esac
+done <<<"$version_info"
+[[ -n $version_name && $version_code =~ ^[0-9]+$ ]] ||
+    fail "release-version.sh returned incomplete version metadata"
+export UPBOX_VERSION_NAME=$version_name
+export UPBOX_VERSION_CODE=$version_code
+say "==> version $version_name (versionCode $version_code)"
 
 "$ROOT_DIR/scripts/apply.sh"
 sha=$(read_lock)
@@ -36,7 +56,11 @@ apk_dir="$WORK_DIR/build/outputs/apk/lawnWithQuickstepGithub/release"
 apk=$(find "$apk_dir" -maxdepth 1 -type f -name '*.apk' 2>/dev/null | head -n1)
 [[ -n $apk ]] || fail "release APK not found in $apk_dir"
 
-dest="$OUT_DIR/upbox-${short_sha}.apk"
+if [[ -n $release_tag ]]; then
+    dest="$OUT_DIR/wobblechair-${release_tag}.apk"
+else
+    dest="$OUT_DIR/upbox-${short_sha}.apk"
+fi
 cp -- "$apk" "$dest"
 
 apksigner=$(find "$sdk/build-tools" -maxdepth 2 -type f -name apksigner 2>/dev/null |
@@ -46,6 +70,14 @@ apksigner=$(find "$sdk/build-tools" -maxdepth 2 -type f -name apksigner 2>/dev/n
 cert_sha256=$("$apksigner" verify --print-certs "$dest" 2>/dev/null |
     sed -n 's/.*certificate SHA-256 digest: \([0-9a-fA-F]\{64\}\)$/\1/p' | head -n1)
 [[ -n $cert_sha256 ]] || fail "APK signature could not be verified"
+
+if [[ -n $release_tag ]]; then
+    (
+        cd -- "$OUT_DIR"
+        sha256sum -- "$(basename -- "$dest")" >"$(basename -- "$dest").sha256"
+    )
+    say "PASS: checksum written to ${dest}.sha256"
+fi
 
 say "PASS: APK written to $dest"
 say "==> signer certificate SHA-256: $cert_sha256"

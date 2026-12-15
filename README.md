@@ -19,7 +19,8 @@ This repo does not contain launcher source code of its own. `upstream.lock` pins
 | `overlay/` | New files only: `upbox/src` (launcher code), `upbox/res` (resources), `upbox/tests` (JVM tests), `upbox/third_party` (origin and license of Pixelarticons) and the bridge `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` in the iconloaderlib submodule. |
 | `patches/` | Ordered patch stack `NNNN-topic.patch`, applied in filename order. Every changed line carries `upbox:` or sits inside a marked block. `patches/BUDGETS` limits number ranges and changed-line budgets. A patch may touch files in the `platform_frameworks_libs_systemui` submodule; it is applied there with `git apply -pN --3way` and stored as its own commit. |
 | `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `emu.sh` and shared helpers. |
-| `.github/workflows/` | Rare release build and weekly upstream check. |
+| `.github/workflows/` | Release build and weekly upstream check. |
+| `VERSION` | Next release version without leading `v` (strict SemVer); must match the `vX.Y.Z` tag. |
 | `work/` | Throwaway checkout of the locked commit (gitignored). Never committed. |
 
 New upstream commits are tested via `update.sh` and pinned only after a full PASS. Project rule: every feature must work on devices without Google services, including de-Googled ROMs and microG.
@@ -51,13 +52,14 @@ Wobblechair works without Google services and removes dead ends:
 
 ./scripts/apply.sh                  # fresh work/ from upstream.lock + overlay + patch stack
 ./scripts/apply.sh --upto 0001      # only through patch 0001
-./scripts/build.sh                  # signed release APK -> out/upbox-<shortsha>.apk
+./scripts/build.sh                  # signed APK using VERSION -> out/upbox-<shortsha>.apk
+UPBOX_RELEASE_TAG=v0.1.0 ./scripts/build.sh  # release names; tag must match VERSION
 adb install -r out/upbox-<shortsha>.apk
 ```
 
 `apply.sh` hard-resets `work/` to the locked commit, initializes upstream submodules, copies `overlay/` (refusing to overwrite upstream files), links `keystore.properties` and applies patches in filename order with `git apply --3way`. After each patch a local commit `upbox-patch: <file>` is created in `work/`; overlay files stay untracked. Output is `PASS`/`FAIL` per patch. On error the run stops, `work/` is kept with conflict markers, `work/.upbox-state` names the failing patch, and the script exits 1. Ignored build caches in `work/` are preserved.
 
-`build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2`, copies the APK to `out/upbox-<shortsha>.apk` and verifies the signature with `apksigner`. Only the certificate SHA-256 is printed.
+`build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. It reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
 
 `test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
 
@@ -66,6 +68,70 @@ The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent
 ```bash
 cd work && ./gradlew testLawnWithQuickstepGithubDebugUnitTest --tests 'app.upbox.gestures.*'
 ```
+
+## Releases and Obtainium
+
+Releases are public GitHub releases on `upbox-org/upbox-launcher`, built from immutable `vX.Y.Z` tags.
+
+### Install with Obtainium
+
+Add the repository URL as a GitHub source in Obtainium:
+
+- Repository URL: `https://github.com/upbox-org/upbox-launcher`
+- APK filter regex: `^wobblechair-v.*\.apk$` (excludes the `.apk.sha256` asset)
+- Enable "Include prereleases" only if you also want `-alpha`, `-beta` or `-rc` builds.
+
+Obtainium follows the published release tags `vX.Y.Z`; each release ships `wobblechair-vX.Y.Z.apk` and `wobblechair-vX.Y.Z.apk.sha256`.
+
+All release APKs are signed with the same key (certificate DN `CN=upbox-org`). Verify a download with:
+
+- Certificate SHA-256: `1d4812f7390ffdf56439a00b8b90cb4ac82c60263f37f3939c946f59eb8bd4cc`
+- `apksigner verify --print-certs wobblechair-vX.Y.Z.apk` (compare `certificate SHA-256 digest`)
+- `sha256sum -c wobblechair-vX.Y.Z.apk.sha256` (run in the directory containing the APK)
+
+Android also only installs an update signed with the same key; a mismatching signature means the file did not come from this project.
+
+### Versioning
+
+`VERSION` contains the next release version without the leading `v` (strict [SemVer 2.0.0](https://semver.org/)). The git tag must be `v` followed by exactly the content of `VERSION`; release builds fail if the tag is not valid SemVer or does not match `VERSION`. `versionName` is the tag without `v`.
+
+`versionCode` is derived deterministically from `versionName`:
+
+```text
+versionCode = MAJOR * 100_000_000 + MINOR * 1_000_000 + PATCH * 10_000 + PRE_RANK
+```
+
+- `MAJOR` 0–20, `MINOR` 0–99, `PATCH` 0–99 (the build fails outside these ranges).
+- Stable release (no pre-release suffix): `PRE_RANK = 9999`.
+- Numeric-only suffix `N` (0–998): `PRE_RANK = N + 1`.
+- `alpha` / `alpha.N`: `1000`, or `1000 + N + 1` (N ≤ 998).
+- `beta` / `beta.N`: `2000`, or `2000 + N + 1` (N ≤ 998).
+- `rc` / `rc.N`: `3000`, or `3000 + N + 1` (N ≤ 998).
+- Any other valid SemVer pre-release string: `4000 + (FNV-1a-32(prerelease) mod 4999)` (deterministic; use the `alpha`/`beta`/`rc` channels for ordered pre-releases).
+- Build metadata after `+` stays in `versionName` but does not affect `versionCode` (SemVer precedence ignores it).
+
+Examples: `0.1.0` → `1009999`, `0.1.0-beta.1` → `1002002`, `0.2.0-beta.1` → `2002002`, `0.2.0` → `2009999`. Each patch step adds `10_000`, so every newer core version outranks every pre-release and stable build of the previous one, and stable `9999` outranks every pre-release of the same core version.
+
+Check and generate notes locally:
+
+```bash
+./scripts/release-version.sh v0.1.0
+./scripts/release-notes.sh v0.1.0
+```
+
+`release-notes.sh` groups commits since the previous reachable release tag into Features (`feat`), Fixes (`fix`), Documentation (`docs`) and Other, then adds the pinned Lawnchair commit from `upstream.lock` and the Fugueti reference from `upstream-fugueti.lock`.
+
+### Release process
+
+Dennis creates the tags and releases only after testing; `main` is never touched.
+
+1. Bump `VERSION` on `dev` to the new version (for example `0.2.0` or `0.2.0-beta.1`), commit and push the commit. Do not tag yet.
+2. Test the exact commit: `./scripts/apply.sh`, `./scripts/test.sh`, build/install on the device/emulator (`./scripts/build.sh`), and check `./scripts/release-version.sh "v$(cat VERSION)"`.
+3. Make sure `HEAD == origin/dev` and the working tree is clean, then create the immutable tag: `git tag -a v0.2.0 -m "Wobblechair v0.2.0"`.
+4. Push only the tag: `git push origin v0.2.0`.
+5. `build.yml` validates the tag against `VERSION`, builds the signed APK, generates the release notes and creates the published release **Wobblechair v0.2.0** (with `--prerelease` for a suffix) containing `wobblechair-v0.2.0.apk` and `wobblechair-v0.2.0.apk.sha256`.
+
+Never move, delete or force-push a release tag, and never overwrite a release or asset: the workflow fails if the release already exists. If a build fails, fix the problem on `dev` and release with a new version and tag. Manual `workflow_dispatch` runs only build the APK and upload it as an artifact; they never create a release.
 
 ## Gestures
 
@@ -389,8 +455,8 @@ Both workflows run on `ubuntu-latest`. The repo is public, so it is free; times 
 ### `build.yml`
 
 - Trigger: **only** `workflow_dispatch` and tags `v*.*.*` — no build per push.
-- JDK 21, Gradle cache, Android SDK 37.2, timeout 60 minutes, concurrency with `cancel-in-progress`.
-- Signed with repo secrets. A manual run uploads the APK as an artifact for 7 days. A tag run creates a **draft** release; publishing is manual only.
+- JDK 21, Gradle cache, Android SDK 37.2, timeout 60 minutes, concurrency with `cancel-in-progress`; full history/tags are fetched for release notes.
+- Signed with repo secrets. A manual run uploads the APK as an artifact for 7 days and never creates a release. A tag run validates strict SemVer and the `VERSION` match, then creates a published (non-draft, and `--prerelease` for pre-release tags) release **Wobblechair vX.Y.Z** with `wobblechair-vX.Y.Z.apk`, `wobblechair-vX.Y.Z.apk.sha256` and grouped release notes (including the pinned Lawnchair and Fugueti commits). It fails instead of overwriting an existing release or asset.
 - Runtime: about 15–25 minutes full, much shorter with a warm cache.
 
 ### `upstream-sync.yml`

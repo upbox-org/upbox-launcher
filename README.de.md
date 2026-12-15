@@ -17,7 +17,8 @@ Dieses Repo enthält keinen Launcher-Code. `upstream.lock` pinnt einen Commit au
 | `overlay/` | Ausschließlich neue Dateien: `upbox/src` (Launcher-Code), `upbox/res` (Ressourcen), `upbox/tests` (JVM-Tests), `upbox/third_party` (Herkunft und Lizenz der Pixelarticons) und die Brücke `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` im iconloaderlib-Submodul. |
 | `patches/` | Geordneter Patch-Stack `NNNN-thema.patch`, angewendet in Namensreihenfolge. Jede geänderte Zeile trägt `upbox:` oder liegt in einem markierten Block. `patches/BUDGETS` begrenzt Nummernkreise und Zeilenbudgets. Ein Patch darf Dateien im Submodul `platform_frameworks_libs_systemui` ändern; er wird dort mit `git apply -pN --3way` angewendet und als eigener Commit abgelegt. |
 | `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `emu.sh` und gemeinsame Helfer. |
-| `.github/workflows/` | Seltener Release-Build und wöchentlicher Upstream-Check. |
+| `.github/workflows/` | Release-Build und wöchentlicher Upstream-Check. |
+| `VERSION` | Nächste Release-Version ohne führendes `v` (strenges SemVer); muss zum Tag `vX.Y.Z` passen. |
 | `work/` | Wegwerf-Checkout des Lock-Commits (gitignored). Wird nie committet. |
 
 Neue Upstream-Commits werden per `update.sh` getestet und erst nach vollem PASS
@@ -43,7 +44,8 @@ gepinnt. Das erste eigene Feature ist das konfigurierbare Arbeitsprofil-Badge.
 
 ./scripts/apply.sh                  # work/ frisch aus upstream.lock + overlay + Patch-Stack
 ./scripts/apply.sh --upto 0001      # nur bis einschließlich Patch 0001
-./scripts/build.sh                  # signierte Release-APK -> out/upbox-<shortsha>.apk
+./scripts/build.sh                  # signierte APK aus VERSION -> out/upbox-<shortsha>.apk
+UPBOX_RELEASE_TAG=v0.1.0 ./scripts/build.sh  # Release-Namen; Tag muss zu VERSION passen
 adb install -r out/upbox-<shortsha>.apk
 ```
 
@@ -59,8 +61,13 @@ in `work/` bleiben erhalten.
 
 `build.sh` baut `assembleLawnWithQuickstepGithubRelease` (der offizielle
 GitHub-Release-Task, ermittelt über `./gradlew tasks --all`) mit
-`--max-workers=2`, kopiert das APK nach `out/upbox-<shortsha>.apk` und prüft die
-Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
+`--max-workers=2` und prüft die Signatur mit `apksigner`. Es liest `VERSION`
+(oder prüft `UPBOX_RELEASE_TAG` dagegen) und übergibt `versionName` und
+`versionCode` über den `upbox:`-Hook in `patches/0002-upbox-version.patch` an
+Gradle. Ohne Release-Tag landet die APK unter `out/upbox-<shortsha>.apk`, mit
+`UPBOX_RELEASE_TAG=vX.Y.Z` unter `out/wobblechair-vX.Y.Z.apk` plus
+`out/wobblechair-vX.Y.Z.apk.sha256`. Ausgegeben wird nur der
+Zertifikat-SHA-256.
 
 `test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Badge: Standardwerte
 bei leeren Preferences, Roundtrip, Reset, Migration der alten Stile,
@@ -86,6 +93,31 @@ Der Robolectric-Test des `MotionEventAdapter` (vier Tests mit echten
 cd work && ./gradlew testLawnWithQuickstepGithubDebugUnitTest --tests 'app.upbox.gestures.*'
 ```
 
+## Releases und Obtainium
+
+Releases sind öffentliche GitHub-Releases auf `upbox-org/upbox-launcher`, gebaut
+aus unveränderlichen Tags `vX.Y.Z`. Die ausführliche Fassung steht in
+[README.md](README.md).
+
+- Obtainium: Repository-URL `https://github.com/upbox-org/upbox-launcher`,
+  APK-Filter-Regex `^wobblechair-v.*\.apk$`; „Include prereleases“ nur für
+  `-alpha`/`-beta`/`-rc` aktivieren.
+- Signaturzertifikat (`CN=upbox-org`) SHA-256:
+  `1d4812f7390ffdf56439a00b8b90cb4ac82c60263f37f3939c946f59eb8bd4cc`
+- Version: `VERSION` enthält die Version ohne `v`; der Tag ist `v` + `VERSION`
+  (strenges SemVer 2.0.0). `versionName` ist der Tag ohne `v`, `versionCode =
+  MAJOR * 100_000_000 + MINOR * 1_000_000 + PATCH * 10_000 + PRE_RANK`
+  (stabil `PRE_RANK = 9999`; `alpha`/`beta`/`rc` mit optionalem `.N` in
+  geordneten Bereichen; Details in [README.md](README.md)). Der Build schlägt
+  bei ungültigem Tag oder abweichendem `VERSION` fehl.
+- Release-Ablauf: `VERSION` auf `dev` erhöhen und committen, testen, Tag setzen
+  (`git tag -a v0.2.0 -m "Wobblechair v0.2.0"`), Tag pushen
+  (`git push origin v0.2.0`). Der Workflow veröffentlicht dann
+  **Wobblechair v0.2.0** mit `wobblechair-v0.2.0.apk`,
+  `wobblechair-v0.2.0.apk.sha256` und generierten Release-Notes; bei
+  Pre-Release-Suffix als Prerelease. Vorhandene Releases/Assets werden nie
+  überschrieben, sondern der Lauf schlägt fehl. Manuelle
+  `workflow_dispatch`-Läufe erzeugen nur Artefakte.
 
 ## Gesten
 
@@ -646,10 +678,16 @@ kostenlos; die Zeiten sind Wandzeit pro Lauf.
 
 - Trigger: **nur** `workflow_dispatch` und Tags `v*.*.*` – kein Build pro Push.
 - JDK 21, Gradle-Cache, Android SDK 37.2, Timeout 60 Minuten, Concurrency mit
-  `cancel-in-progress`.
+  `cancel-in-progress`; volle Historie und Tags werden für die Release-Notes
+  geladen.
 - Signiert mit den Repo-Secrets. Ein manueller Lauf lädt die APK 7 Tage als
-  Artifact hoch. Ein Tag-Lauf erstellt einen **Draft**-Release; veröffentlicht
-  wird ausschließlich manuell.
+  Artifact hoch und erstellt nie ein Release. Ein Tag-Lauf prüft strenges SemVer
+  und den `VERSION`-Abgleich und erstellt dann ein veröffentlichtes
+  (Nicht-Draft-)Release **Wobblechair vX.Y.Z** (bei Pre-Release-Tags mit
+  `--prerelease`) mit `wobblechair-vX.Y.Z.apk`,
+  `wobblechair-vX.Y.Z.apk.sha256` und gruppierten Release-Notes inklusive der
+  gepinnten Lawnchair- und Fugueti-Commits. Vorhandene Releases/Assets werden
+  nicht überschrieben; der Lauf schlägt fehl.
 - Laufzeit: ca. 15–25 Minuten voll, mit warmem Cache deutlich kürzer.
 
 ### `upstream-sync.yml`
