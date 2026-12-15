@@ -74,15 +74,17 @@ bei leeren Preferences, Roundtrip, Reset, Migration der alten Stile,
 Unbekannt-Fallback, Symbolsuche, zuletzt verwendete Symbole,
 Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
-Gruppen- und Sprachtest; Drawer: fünfzehn Layout-/Tab-/Settled-Row-Tests, sieben Tests für die
+Gruppen- und Sprachtest; Aktionen: sieben Webhook-Validierungstests, vier
+Vorlagen-Auflösungstests und sechs Tests zur Unterscheidung von Wischen, Tippen
+und Ziehen; Drawer: fünfzehn Layout-/Tab-/Settled-Row-Tests, sieben Tests für die
 Präferenz-Migration und ein Port-Wächter; Schriften: ID-Abbildung,
 URL-Auswahl aus einer Fontsource-API-Antwort, Cache-Treffer/-Fehltreffer und
 Ablehnung kaputter TTF-Dateien; Popup: elf Platzierungs- und
 Scroll-Entscheidungstests für Bildschirmhöhen, Insets und Eintragszahlen). Der
 Test-Build kompiliert nur die Android-freien Dateien aus
 `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/gestures/engine`,
-`upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`,
-`upbox/src/app/upbox/popup/model` und
+`upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`,
+`upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model` und
 `upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
 ist nötig.
 
@@ -172,6 +174,59 @@ Lawnchairs bestehende Schlüssel. Alle Werte liegen im DataStore von
 Zusammen 169 geänderte Zeilen (Budget 450). Die Gesten-Unit-Tests laufen mit
 `./scripts/test.sh` (Engine) und dem Gradle-Befehl oben (MotionEvent-Adapter).
 Was nur ein Gerät prüfen kann, steht im Abschnitt [Emulator](#emulator).
+
+## Wischaktionen, Webhooks und Vorlagen
+
+**Aktion pro Symbol nach oben wischen:** Symbol auf Startseite oder Dock lange
+drücken > **Anpassen** > **Gesten** > **Nach oben wischen**. Es öffnet sich der
+gemeinsame Aktions-Picker der Home-Screen-Gesten (App, Verknüpfung, Activity,
+Intent, Webhook, Vorlagen, Arbeitsprofil-Umschalter). Gespeichert wird die
+Aktion in den gesicherten Launcher-Preferences unter
+`upbox_item_swipe_up_<componentKey>`; fehlt der Schlüssel, gilt Lawnchairs
+bisherige App-Wischpräferenz, und „Nichts tun“ überschreibt sie ausdrücklich.
+Der optionale kleine Pfeil ist standardmäßig aus (**Gesten > Optionen >
+Wisch-Indikator anzeigen**, Schlüssel `upbox_swipe_hint_enabled`).
+
+**Schwellenwerte:** Eine Wischgeste löst erst ab **100 px Verschiebung und
+100 px/s Fling-Geschwindigkeit** aus (`ItemSwipeDisambiguation`, gemeinsam mit
+`DirectionalGestureListener` genutzt). Tippen bleibt darunter und öffnet die
+App normal. Langes Drücken erreicht das Long-Press-Timeout (500 ms) und startet
+Drag & Drop; der GestureDetector unterdrückt dann den Fling, Sortieren und
+Ablegen funktionieren weiter. Die Home-Screen-Geste zum Hochwischen bleibt
+unverändert: `UpboxGestureTouchController` hält sich nur von Symbolen/Ordnern
+mit eigener vertikaler Wischaktion fern.
+
+**Ordner:** **Ordner anpassen** hat den Schalter **Tippen öffnet erste App,
+Wischen nach oben öffnet Ordner** (bestehendes Cover-Mode-Flag
+`FolderInfo.FLAG_COVER_MODE`, Standard aus): Tippen startet die erste App,
+Hochwischen öffnet den Ordner, langes Drücken/Ziehen bleibt möglich.
+
+**HTTP-Anfrage (Webhook):** URL, Methode GET/POST, optionaler Body (bei POST),
+Zeitlimit 1–60 s (Standard 10 s) und **Testen**. HTTPS ist für öffentliche
+Adressen Pflicht; HTTP nur für private Netzwerkadressen (Loopback, RFC1918,
+Link-Local, CGNAT, IPv6 ULA/Link-Local, `localhost`, `*.local`, `*.home.arpa`)
+nach ausdrücklicher Bestätigung. Der Aufruf läuft per `HttpURLConnection` auf
+`Dispatchers.IO`; ein Toast zeigt HTTP-Status bei Erfolg oder den Fehlergrund.
+Die Manifest-Freigabe für Klartext ist nur wegen der Validierung nötig
+(`0801-webhook-cleartext`).
+
+**Vorlagen:** **WLAN-Panel** (`android.settings.panel.action.WIFI`),
+**Bluetooth-Einstellungen**, **Internet-Panel**
+(`android.settings.panel.action.INTERNET_CONNECTIVITY`), **URL öffnen**,
+**Nummer wählen**, **Text teilen** und **Home-Assistant-Webhook**
+(`POST https://homeassistant.local:8123/api/webhook/your-webhook-id`). Intent-
+Vorlagen füllen den Intent-Editor vor, die Home-Assistant-Vorlage den
+Webhook-Editor. App-spezifische Intents (u. a. **WG Tunnel**) wurden
+**ausgelassen**, weil keine verifizierten öffentlichen Docs oder
+Manifest-Verträge vorlagen.
+
+**Arbeitsprofil:** **Arbeitsprofil pausieren/fortsetzen** nutzt
+`UserManager.requestQuietModeEnabled` und zeigt einen Toast. Die Option
+erscheint nur im Picker, wenn ein Arbeitsprofil existiert; standardmäßig nutzt
+sie keine Geste und kein Symbol.
+
+Budget 120 geänderte Zeilen für `0800`–`0899` (`actions`), insgesamt 35
+Umsetzungszeilen; die genauen Hook-Zeilen stehen in der englischen README.
 
 ## App-Drawer-Suchleiste
 
@@ -455,6 +510,9 @@ bereits angefasst haben.
 | `0300`–`0399` | fonts | 120 |
 | `0400`–`0499` | popup | 60 |
 | `0500`–`0599` | backup | 200 |
+| `0600`–`0699` | nogoogle | 150 |
+| `0700`–`0799` | styling | 120 |
+| `0800`–`0899` | actions | 120 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.

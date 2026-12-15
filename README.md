@@ -61,7 +61,7 @@ adb install -r out/upbox-<shortsha>.apk
 
 `build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. It reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
 
-`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
+`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
 
 The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent` objects) runs in the app module because it needs Android classes:
 
@@ -160,6 +160,32 @@ Each gesture can: do nothing, open the app drawer, app search, search, assistant
 | `build.gradle` | 291–295, 310–316, 492–497, 522–525 | Robolectric test sources and dependencies, `upbox/unit-tests.gradle` |
 
 Together 169 changed lines (budget 450). The gesture unit tests run with `./scripts/test.sh` (engine) and the Gradle command above (MotionEvent adapter). What only a device can check is in the [Emulator](#emulator) section.
+
+## Swipe actions, webhooks and templates
+
+**Per-item swipe up:** long-press an app icon on the home screen or dock > **Customize** > **Gestures** > **Swipe up**. The row runs the same action picker as the home-screen gestures (app, shortcut, activity, intent, webhook, templates, work-profile toggle). The action is stored in the backed-up main launcher preferences under `upbox_item_swipe_up_<componentKey>`; an absent key falls back to Lawnchair's existing per-app swipe preference, and an explicit **Do nothing** overrides it. The optional small up-chevron hint is off by default and can be enabled under **Gestures > Options** (**Show swipe-up indicator**, key `upbox_swipe_hint_enabled`).
+
+**Thresholds and disambiguation:** a swipe fires only above **100 px displacement and 100 px/s fling velocity** (`ItemSwipeDisambiguation`, shared with `DirectionalGestureListener`). A tap stays below those thresholds and still opens the app normally. A long press reaches the long-press timeout (500 ms) and starts drag & drop; the gesture detector suppresses the fling then, so reorder and drop still work. The home-screen swipe-up gesture is unchanged: `UpboxGestureTouchController` only backs off when the touched icon or folder has its own vertical swipe action; empty workspace and other icons still use the normal gesture.
+
+**Folders:** **Customize folder** (or the folder long-press menu) has the per-folder switch **Tap opens first app, swipe up opens folder**. It toggles Lawnchair's existing cover-mode flag (`FolderInfo.FLAG_COVER_MODE`), default off: tapping launches the folder's first app, swiping up opens the folder, and long-press/drag still work.
+
+**HTTP request (webhook):** URL, method GET/POST, optional body (sent for POST), timeout 1–60 s (default 10 s), and a **Test** button. HTTPS is required for every public address. Plain HTTP is accepted only for private network addresses (loopback, RFC1918, link-local, CGNAT, IPv6 ULA/link-local, `localhost`, `*.local`, `*.home.arpa`) and only after explicit opt-in; public HTTP stays rejected even with the checkbox. The action runs `HttpURLConnection` on `Dispatchers.IO` and shows a toast with the HTTP status on success or the failure reason (HTTP code, timeout, network error) on failure. The manifest allows cleartext traffic only because this action validates it (`0801-webhook-cleartext`).
+
+**Templates:** the picker lists **Wi-Fi panel** (`android.settings.panel.action.WIFI`), **Bluetooth settings**, **Internet panel** (`android.settings.panel.action.INTERNET_CONNECTIVITY`), **Open a URL**, **Dial a number**, **Share text**, and **Home Assistant webhook** (`POST https://homeassistant.local:8123/api/webhook/your-webhook-id`, example JSON body). Choosing an intent template prefills the intent editor; the Home Assistant template prefills the webhook editor. App-specific intents (including **WG Tunnel**) were **skipped** because no verified public docs or manifest contract for them was found; only platform intents are shipped.
+
+**Work profile:** **Pause/resume work profile** calls `UserManager.requestQuietModeEnabled` for the managed profile and shows a toast. The option appears in the picker only when a work profile exists; no gesture or icon uses it by default.
+
+### Upstream hooks
+
+| File | Lines | Content |
+| --- | --- | --- |
+| `DirectionalGestureListener.kt` | 36–39 | shared swipe thresholds from `ItemSwipeDisambiguation` |
+| `IconGestureListener.kt` | 34–36, 117–121, 166–172 | refresh cache and resolve per-item swipe-up from `upbox_` prefs |
+| `CustomizeDialog.kt` | 206–208 | swipe-up row replaced by overlay picker preference |
+| `BubbleTextView.java` | 931–936 | draws the optional swipe-up hint |
+| `AndroidManifest.xml` | 63–65 | cleartext allowed for validated private-network webhooks |
+
+Together 35 changed lines (budget 120).
 
 ## App drawer search bar
 
@@ -326,6 +352,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `0500`–`0599` | backup | 200 |
 | `0600`–`0699` | nogoogle | 150 |
 | `0700`–`0799` | styling | 120 |
+| `0800`–`0899` | actions | 120 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 
