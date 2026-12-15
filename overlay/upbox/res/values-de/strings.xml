@@ -369,4 +369,10 @@
     <string name="upbox_privacy_vault_search_hint">Versteckte Apps durchsuchen</string>
     <string name="upbox_privacy_disable_title">Sichtschutz deaktivieren</string>
     <string name="upbox_privacy_disable_subtitle">Zum Ausschalten des Sichtschutzes authentifizieren</string>
+
+    <!-- upbox: native bitweather-Ansicht für den Bereich „Auf einen Blick“. -->
+    <string name="upbox_bitweather_view_label">bitweather-Ansicht</string>
+    <string name="upbox_bitweather_view_description">Uhr, Datum, aktuelles Wetter und 5-Tage-Vorhersage von bitweather statt „Auf einen Blick“ anzeigen. Erfordert die bitweather-App und die Wetterdaten-Berechtigung; sonst bleibt „Auf einen Blick“.</string>
+    <string name="upbox_bitweather_stale">veraltet</string>
+    <string name="upbox_bitweather_today">Heute</string>
 </resources>
