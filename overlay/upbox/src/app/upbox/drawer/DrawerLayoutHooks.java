@@ -5,12 +5,14 @@ package app.upbox.drawer;
 import android.content.Context;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.RelativeLayout;
 
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.BuildConfig;
 import com.android.launcher3.R;
+import com.android.launcher3.allapps.AllAppsRecyclerView;
 import com.android.launcher3.views.ActivityContext;
 
 public final class DrawerLayoutHooks {
@@ -39,21 +41,120 @@ public final class DrawerLayoutHooks {
         String recentsClip = recents == null
                 ? "none" : String.valueOf(recents.getClipBounds());
         String recentsHeight = recents == null ? "none" : Integer.toString(recents.getHeight());
-        Log.d(TAG, "scroll event=" + event
-                + " offset=" + offset
-                + " headerTop=" + header.getTop()
-                + " tabsTop=" + tabTop
-                + " translationY=" + translationY
-                + " alpha=" + alpha
-                + " collapsed=" + collapsed
-                + " snappedScrolledY=" + snappedScrolledY
-                + " maxTranslation=" + maxTranslation
-                + " rowsCollapsed=" + rowsCollapsed
-                + " recentsTranslationY=" + recentsTranslationY
-                + " recentsAlpha=" + recentsAlpha
-                + " recentsVisibility=" + recentsVisibility
-                + " recentsClip=" + recentsClip
-                + " recentsHeight=" + recentsHeight);
+        StringBuilder line = new StringBuilder("scroll event=" + event)
+                .append(" offset=").append(offset)
+                .append(" headerTop=").append(header.getTop())
+                .append(" tabsTop=").append(tabTop)
+                .append(" translationY=").append(translationY)
+                .append(" alpha=").append(alpha)
+                .append(" collapsed=").append(collapsed)
+                .append(" snappedScrolledY=").append(snappedScrolledY)
+                .append(" maxTranslation=").append(maxTranslation)
+                .append(" rowsCollapsed=").append(rowsCollapsed)
+                .append(" recentsTranslationY=").append(recentsTranslationY)
+                .append(" recentsAlpha=").append(recentsAlpha)
+                .append(" recentsVisibility=").append(recentsVisibility)
+                .append(" recentsClip=").append(recentsClip)
+                .append(" recentsHeight=").append(recentsHeight);
+        appendBounds(line, header, tabs);
+        Log.d(TAG, line.toString());
+    }
+
+    /** Debug-only state/bounds trace on search open/close and page changes. */
+    public static void logHeaderState(View header, String event) {
+        if (!BuildConfig.DEBUG || header == null) {
+            return;
+        }
+        logHeaderStateNow(header, event);
+        header.post(() -> {
+            if (header.isAttachedToWindow()) {
+                logHeaderStateNow(header, event + "-post");
+            }
+        });
+    }
+
+    private static void logHeaderStateNow(View header, String event) {
+        View tabs = header.findViewById(R.id.tabs);
+        StringBuilder line = new StringBuilder("state event=").append(event);
+        appendBounds(line, header, tabs);
+        Log.d(TAG, line.toString());
+    }
+
+    private static void appendBounds(StringBuilder line, View header, View tabs) {
+        int[] loc = new int[2];
+        header.getLocationOnScreen(loc);
+        line.append(" headerScreenTop=").append(loc[1])
+                .append(" headerScreenBottom=").append(loc[1] + header.getHeight())
+                .append(" headerVisibility=").append(visibilityName(header.getVisibility()))
+                .append(" headerAlpha=").append(header.getAlpha());
+        View recents = findChildBySimpleName(header, "PredictionRowView");
+        int recentsTop = -1;
+        int recentsBottom = -1;
+        boolean recentsDrawn = false;
+        if (recents != null) {
+            recents.getLocationOnScreen(loc);
+            recentsTop = loc[1];
+            recentsBottom = loc[1] + recents.getHeight();
+            recentsDrawn = header.getVisibility() == View.VISIBLE
+                    && header.isShown()
+                    && recents.getVisibility() == View.VISIBLE
+                    && recents.isShown()
+                    && recents.getAlpha() > 0.01f
+                    && header.getAlpha() > 0.01f;
+        }
+        AllAppsRecyclerView rv = findVisibleAppsRecyclerView((View) header.getParent());
+        int gridFirstTop = -1;
+        int gridFirstBottom = -1;
+        String gridFirstClass = "none";
+        if (rv != null && rv.getChildCount() > 0) {
+            View first = rv.getChildAt(0);
+            first.getLocationOnScreen(loc);
+            gridFirstTop = loc[1];
+            gridFirstBottom = loc[1] + first.getHeight();
+            gridFirstClass = first.getClass().getSimpleName();
+        }
+        boolean overlap = recentsDrawn && gridFirstTop >= 0 && recentsBottom > gridFirstTop;
+        line.append(" recentsTop=").append(recentsTop)
+                .append(" recentsBottom=").append(recentsBottom)
+                .append(" recentsDrawn=").append(recentsDrawn)
+                .append(" gridRv=").append(rv == null ? "none" : rv.getClass().getSimpleName() + "@" + rv.getId())
+                .append(" gridFirstTop=").append(gridFirstTop)
+                .append(" gridFirstBottom=").append(gridFirstBottom)
+                .append(" gridFirstClass=").append(gridFirstClass)
+                .append(" gridPaddingTop=").append(rv == null ? -1 : rv.getPaddingTop())
+                .append(" gridScrollOffset=").append(rv == null ? -1 : rv.computeVerticalScrollOffset())
+                .append(" gridRvTop=").append(rv == null ? -1 : screenTop(rv))
+                .append(" overlap=").append(overlap);
+        if (tabs != null) {
+            line.append(" tabsScreenTop=").append(screenTop(tabs))
+                    .append(" tabsTranslationY=").append(tabs.getTranslationY());
+        }
+    }
+
+    private static int screenTop(View view) {
+        int[] loc = new int[2];
+        view.getLocationOnScreen(loc);
+        return loc[1];
+    }
+
+    private static AllAppsRecyclerView findVisibleAppsRecyclerView(View view) {
+        if (view == null) {
+            return null;
+        }
+        if (view instanceof AllAppsRecyclerView rv) {
+            if (rv.isShown() && rv.getVisibility() == View.VISIBLE && rv.getChildCount() > 0) {
+                return rv;
+            }
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                AllAppsRecyclerView found = findVisibleAppsRecyclerView(group.getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static View findChildBySimpleName(View parent, String simpleName) {

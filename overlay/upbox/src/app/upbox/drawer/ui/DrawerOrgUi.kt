@@ -48,6 +48,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.util.appsState
+import app.upbox.drawer.upboxSheetFieldProbe
 import app.upbox.drawer.UpboxDrawerOrgPrefs
 import app.upbox.drawer.model.CustomTab
 import app.upbox.drawer.model.DrawerOrgConfig
@@ -123,7 +124,7 @@ fun UpboxAppTagsSection(
             OutlinedTextField(
                 value = newTag,
                 onValueChange = { newTag = it },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).upboxSheetFieldProbe("tag"),
                 singleLine = true,
                 label = { Text(stringResource(R.string.upbox_drawer_new_tag)) },
             )

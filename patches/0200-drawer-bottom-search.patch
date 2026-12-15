@@ -152,7 +152,7 @@ index 3338332..bb2e4be 100644
                  label = stringResource(R.string.suggestion_pref_screen_title),
                  destination = Predictions,
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
-index 22b8008..a05e97a 100644
+index 22b8008..0af2097 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 @@ -830,7 +830,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
@@ -176,7 +176,21 @@ index 22b8008..a05e97a 100644
          mHeader.setup(
                  mAH.get(AdapterHolder.MAIN).mRecyclerView,
                  mAH.get(AdapterHolder.WORK).mRecyclerView,
-@@ -876,6 +878,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -869,13 +871,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+             adapterHolder.mPadding.top = padding;
+             adapterHolder.applyPadding();
+             if (adapterHolder.mRecyclerView != null) {
+-                adapterHolder.mRecyclerView.scrollToTop();
++                // upbox: begin - do not scrollToTop with a pixel offset when remembering position
++                if (PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
++                    adapterHolder.mRecyclerView.scrollToPosition(0);
++                } else {
++                    adapterHolder.mRecyclerView.scrollToTop();
++                }
++                // upbox: end
+             }
+         });
+         mAdditionalHeaderRows.forEach(row -> mHeader.onPluginConnected(row, mActivityContext));
  
          removeCustomRules(mHeader);
          if (hideSearchBar) {
@@ -184,7 +198,7 @@ index 22b8008..a05e97a 100644
              layoutWithoutSearchContainer(mHeader, false /* includeTabsMargin */);
          } else if (isSearchBarFloating()) {
              alignParentTop(mHeader, false /* includeTabsMargin */);
-@@ -909,7 +912,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -909,7 +918,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      }
  
      protected void updateHeaderScroll(int scrolledOffset) {
@@ -193,7 +207,7 @@ index 22b8008..a05e97a 100644
              return;
          
          // Check if tab container background should be shown
-@@ -1075,6 +1078,25 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1075,6 +1084,25 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
          return PreferenceCacheExtensionsKt.firstCached(pref2.getHideAppDrawerSearchBar());
      }
  
@@ -219,7 +233,7 @@ index 22b8008..a05e97a 100644
      private void layoutBelowSearchContainer(View v, boolean includeTabsMargin) {
          if (!(v.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
              return;
-@@ -1390,6 +1412,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1390,6 +1418,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      @Override
      public void setInsets(Rect insets) {
          mInsets.set(insets);
@@ -227,7 +241,7 @@ index 22b8008..a05e97a 100644
          DeviceProfile grid = mActivityContext.getDeviceProfile();
  
          applyAdapterSideAndBottomPaddings(grid);
-@@ -1433,7 +1456,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1433,7 +1462,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      public WindowInsets dispatchApplyWindowInsets(WindowInsets insets) {
          mNavBarScrimHeight = computeNavBarScrimHeight(insets);
          applyAdapterSideAndBottomPaddings(mActivityContext.getDeviceProfile());
@@ -239,7 +253,7 @@ index 22b8008..a05e97a 100644
      }
  
      @Override
-@@ -1462,7 +1488,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1462,16 +1494,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
              getAppsRecyclerViewContainer().setVisibility(VISIBLE);
              // Keep personal/work tabs or visible rows active; hide the empty header shell.
              boolean hasHeaderContent = mUsingTabs
@@ -248,7 +262,9 @@ index 22b8008..a05e97a 100644
              mHeader.setVisibility(hasHeaderContent ? View.VISIBLE : View.GONE);
          }
          if (mHeader.isSetUp()) {
-@@ -1471,7 +1497,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+             mHeader.setActiveRV(getCurrentPage());
+         }
++        app.upbox.drawer.DrawerLayoutHooks.logHeaderState(mHeader, isSearching() ? "search-open" : "search-close"); // upbox: debug search bounds
      }
  
      private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
@@ -273,7 +289,7 @@ index 8acb08c..f2cf2f6 100644
          }
      }
 diff --git a/src/com/android/launcher3/allapps/FloatingHeaderView.java b/src/com/android/launcher3/allapps/FloatingHeaderView.java
-index 1a6fdd8..f13b4e7 100644
+index 1a6fdd8..df9f0a8 100644
 --- a/src/com/android/launcher3/allapps/FloatingHeaderView.java
 +++ b/src/com/android/launcher3/allapps/FloatingHeaderView.java
 @@ -61,7 +61,16 @@ public class FloatingHeaderView extends LinearLayout implements
@@ -375,7 +391,15 @@ index 1a6fdd8..f13b4e7 100644
      void setup(AllAppsRecyclerView mainRV, AllAppsRecyclerView workRV, SearchRecyclerView searchRV,
              int activeRV, boolean tabsHidden) {
          for (FloatingHeaderRow row : mAllRows) {
-@@ -349,22 +390,49 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -286,6 +327,7 @@ public class FloatingHeaderView extends LinearLayout implements
+                 : rvType == AdapterHolder.WORK ? mWorkRV : mSearchRV;
+         mCurrentRV.addOnScrollListener(mOnScrollListener);
+         maybeSetTabVisibility(rvType == AdapterHolder.SEARCH ? GONE : VISIBLE);
++        app.upbox.drawer.DrawerLayoutHooks.logHeaderState(this, "page-" + rvType); // upbox: debug page bounds
+     }
+ 
+     /** Update tab visibility to the given state, only if tabs are active (work profile exists). */
+@@ -349,22 +391,49 @@ public class FloatingHeaderView extends LinearLayout implements
      }
  
      protected void applyVerticalMove() {
@@ -431,25 +455,35 @@ index 1a6fdd8..f13b4e7 100644
  
          int clipTop = getPaddingTop() - mTabsAdditionalPaddingTop;
          if (mTabsHidden) {
-@@ -406,17 +474,25 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -384,6 +453,7 @@ public class FloatingHeaderView extends LinearLayout implements
+         if (mSearchRV != null) {
+             mSearchRV.setClipBounds(mRVClip);
+         }
++        app.upbox.drawer.DrawerLayoutHooks.logHeaderState(this, "frame"); // upbox: debug bounds trace
+     }
+ 
+     /**
+@@ -406,20 +476,30 @@ public class FloatingHeaderView extends LinearLayout implements
          if (mAnimator.isStarted()) {
              mAnimator.cancel();
          }
 +        // upbox: begin - derive the header state from the remembered list position
 +        int offset = 0;
-+        if (!animate && mCurrentRV != null
++        if (mCurrentRV != null
 +                && PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
 +            offset = mCurrentRV.computeVerticalScrollOffset();
 +        }
++        int settledTranslation = app.upbox.drawer.DrawerGeometry.settledHeaderTranslationY(
++                offset, mMaxTranslation);
          if (animate) {
-             mAnimator.setIntValues(mTranslationY, 0);
+-            mAnimator.setIntValues(mTranslationY, 0);
++            mAnimator.setIntValues(mTranslationY, settledTranslation);
              mAnimator.addUpdateListener(this);
              mAnimator.setDuration(150);
              mAnimator.start();
          } else {
 -            mTranslationY = 0;
-+            mTranslationY = app.upbox.drawer.DrawerGeometry.settledHeaderTranslationY(
-+                    offset, mMaxTranslation);
++            mTranslationY = settledTranslation;
              applyVerticalMove();
          }
 -        mHeaderCollapsed = false;
@@ -459,6 +493,10 @@ index 1a6fdd8..f13b4e7 100644
          if (!PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
              mCurrentRV.scrollToTop();
          }
++        app.upbox.drawer.DrawerLayoutHooks.logHeaderState(this, animate ? "reset-anim" : "reset"); // upbox: debug reset bounds
+     }
+ 
+     public boolean isExpanded() {
 diff --git a/src/com/android/launcher3/allapps/WorkUtilityView.java b/src/com/android/launcher3/allapps/WorkUtilityView.java
 index 6aef8de..35b7e1c 100644
 --- a/src/com/android/launcher3/allapps/WorkUtilityView.java

@@ -278,18 +278,32 @@ bündig unter den Tabs ein. Der Kopfzeilen-Zustand wird bei jedem Scroll-Callbac
 beim Ruhezustand und bei Listenposition 0 aus dem Listen-Offset neu berechnet,
 damit die Vorschlagszeile auch mit „Scrollposition merken“ oben wieder
 vollständig und ungeclippt erscheint; die fixierten Tabs bewegen sich nicht.
+Beim Wechsel von der Suche zwischen
+Personal und Work nutzt das Kopfzeilen-Reset ebenfalls den gemerkten
+Listen-Offset, und der Header-Aufbau setzt die Liste auf Position 0 zurück,
+statt einen Pixel-Offset als Adapter-Position an `scrollToPosition` zu geben;
+dadurch bleibt die Vorschlagszeile in jedem Frame oberhalb der ersten
+App-Reihe, in beiden Positionen der Suchleiste.
 Der Fast-Scroller endet oberhalb der unteren
 Suchleiste. Der „Pause work apps“-Knopf behält seinen normalen Abstand über
-der unteren Leiste, auch bei offener Tastatur. Die IME-Insets werden
-unverändert an Geschwister-Views weitergereicht, damit Bottom-Sheets mit
-Textfeld (App- oder Ordner umbenennen) der Tastatur genauso ausweichen wie
-bei der Suchleiste oben.
+der unteren Leiste, auch bei offener Tastatur.
+
+Die IME-Insets werden unverändert an Geschwister-Views weitergereicht;
+Compose-Bottom-Sheets werden zwischen Statusleisten-Inset und IME-Oberkante
+begrenzt und ihr Inhalt scrollt (Patch `0401-sheet-keyboard.patch`, 39
+geänderte Zeilen; Popup-Budget zusammen mit `0400`: 45/60). Das
+App-Anpassen-Sheet (Label- und neues Tag-Feld), der Ordner-Umbenennen-Sheet
+und andere Sheets mit Textfeldern scrollen das fokussierte Feld vollständig
+über die Tastatur und bleiben auf 1080×2400- und 1080×1920-Displays im Bild;
+Debug-Builds loggen die Feldgrenzen gegen die IME-Oberkante (`UpboxSheet`)
+sowie Kopfzeilen-, Vorschlags- und Rastergrenzen (`UpboxDrawer`).
 
 Die Rechenlogik für Kopfzeile, Tab-Transformation, gerasteten Zeilenzustand,
-Listen-Padding und Knopfabstand liegt in
-`upbox/src/app/upbox/drawer/DrawerGeometry.java` (reines Java, fünfzehn
-JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
-`DrawerSearchBarPreferences.kt`. Die Präferenz-Migration testet
+Listen-Padding, Knopfabstand und Sheet-IME/Scroll-Insets liegt in
+`upbox/src/app/upbox/drawer/DrawerGeometry.java` und
+`upbox/src/app/upbox/drawer/model/SheetImeGeometry.kt` (reines JVM, fünfzehn +
+sieben Tests); die Android-Anbindung in `DrawerLayoutHooks.java`,
+`SheetImeUi.kt`, `SheetImeProbe.kt` und `DrawerSearchBarPreferences.kt`. Die Präferenz-Migration testet
 `DrawerSearchBarStoreTest` (sieben JVM-Tests). Pull-to-Search, das Entfernen
 des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
 **nicht** portiert. Der Test `DrawerPortGuardTest` (Teil von
@@ -308,15 +322,18 @@ des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
 | Datei | Zeilen | Inhalt |
 | --- | --- | --- |
 | `AppDrawerPreferences.kt` | 55, 93 | Schalter ruft das Overlay auf |
-| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 881, 915, 1081–1099, 1415, 1459–1462, 1491, 1500–1503 | Position, Kopfzeile oben, Tabs fixiert, Listen-Padding, Sichtbarkeit, Insets an Geschwister |
+| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 878–885, 915, 1081–1099, 1415, 1459–1462, 1500–1512 | Position, Kopfzeile oben, Tabs fixiert, Listen-Reset, Padding, Sichtbarkeit, Insets an Geschwister, Such-Debug-Trace |
 | `AllAppsSearchInput.kt` | 18, 34–35, 130–133, 202–205, 443, 543–614 | unterer Rand, Tastatur-Offset, Pillenfläche, Insets weitergereicht |
 | `AllAppsRecyclerView.java` | 176 | oberste App-Reihe beim Ausrollen bündig rasten |
-| `FloatingHeaderView.java` | 64–110, 139–144, 165–170, 293–298, 393–435, 477–495 | Kopfzeilen-Refresh bei Scroll/Idle, Tab-Transformation und Vorschlagszeile |
+| `FloatingHeaderView.java` | 64–110, 139–144, 165–170, 293–330, 393–456, 477–502 | Kopfzeilen-Refresh bei Scroll/Idle, Seiten-/Reset-Trace, Tab-Transformation, Vorschlagszeile und gemerkter Offset |
 | `WorkUtilityView.java` | 193–198 | Knopfabstand über der unteren Leiste |
 
-Zusammen 233 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
+Zusammen 248 geänderte Zeilen (Budget 250); der Sheet-Patch
+`0401-sheet-keyboard.patch` ergänzt `ComposeBottomSheet.kt` 27,
+`CustomizeDialog.kt` 6 und `AppDrawerFoldersPreference.kt` 6 geänderte Zeilen
+im Popup-Bereich (45/60 mit `0400`). Screenshots vom Emulator mit
 Arbeitsprofil: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png`
-und `out/screens/sheet-rename-{top,bottom}-keyboard.png`.
+und `out/screens/sheet-rename-{top,bottom}-keyboard.png` (nicht committed).
 
 ## App-Drawer-Organisation
 
