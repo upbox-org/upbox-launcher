@@ -18,9 +18,9 @@ This repo does not contain launcher source code of its own. `upstream.lock` pins
 | --- | --- |
 | `overlay/` | New files only: `upbox/src` (launcher code), `upbox/res` (resources), `upbox/tests` (JVM tests), `upbox/third_party` (origin and license of Pixelarticons) and the bridge `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` in the iconloaderlib submodule. |
 | `patches/` | Ordered patch stack `NNNN-topic.patch`, applied in filename order. Every changed line carries `upbox:` or sits inside a marked block. `patches/BUDGETS` limits number ranges and changed-line budgets. A patch may touch files in the `platform_frameworks_libs_systemui` submodule; it is applied there with `git apply -pN --3way` and stored as its own commit. |
-| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `emu.sh` and shared helpers. |
+| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `test-release-version.sh`, `emu.sh` and shared helpers. |
 | `.github/workflows/` | Release build and weekly upstream check. |
-| `VERSION` | Next release version without leading `v` (strict SemVer); must match the `vX.Y.Z` tag. |
+| `VERSION` | Next version without leading `v` (strict SemVer); may end in `-dev` on `dev`; a release tag `v<VERSION>` requires no `-dev`. |
 | `work/` | Throwaway checkout of the locked commit (gitignored). Never committed. |
 
 New upstream commits are tested via `update.sh` and pinned only after a full PASS. Project rule: every feature must work on devices without Google services, including de-Googled ROMs and microG.
@@ -53,15 +53,15 @@ Wobblechair works without Google services and removes dead ends:
 ./scripts/apply.sh                  # fresh work/ from upstream.lock + overlay + patch stack
 ./scripts/apply.sh --upto 0001      # only through patch 0001
 ./scripts/build.sh                  # signed APK using VERSION -> out/upbox-<shortsha>.apk
-UPBOX_RELEASE_TAG=v0.1.0 ./scripts/build.sh  # release names; tag must match VERSION
+UPBOX_RELEASE_TAG=v0.1.0-beta.1 ./scripts/build.sh  # release names; tag must match VERSION
 adb install -r out/upbox-<shortsha>.apk
 ```
 
 `apply.sh` hard-resets `work/` to the locked commit, initializes upstream submodules, copies `overlay/` (refusing to overwrite upstream files), links `keystore.properties` and applies patches in filename order with `git apply --3way`. After each patch a local commit `upbox-patch: <file>` is created in `work/`; overlay files stay untracked. Output is `PASS`/`FAIL` per patch. On error the run stops, `work/` is kept with conflict markers, `work/.upbox-state` names the failing patch, and the script exits 1. Ignored build caches in `work/` are preserved.
 
-`build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. It reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
+`build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. Every build reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`; Gradle fails if those values are missing, so there is no upstream versionCode fallback. This applies to local builds, `workflow_dispatch` runs and tag builds alike. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
 
-`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens; data: automatic backup debounce, content hash, naming and retention with manual backups untouched, settings JSON stable export, round trip, diff, unknown-key warning, validation errors, and hidden-app privacy filtering/secret entry rules). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model`, `upbox/src/app/upbox/data/model`, `upbox/src/app/upbox/privacy/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
+`test.sh` first runs `scripts/test-release-version.sh` (versionCode formula table, limits, ordering, invalid pre-release labels, tag matching and the `-dev` rule), then the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens; data: automatic backup debounce, content hash, naming and retention with manual backups untouched, settings JSON stable export, round trip, diff, unknown-key warning, validation errors, and hidden-app privacy filtering/secret entry rules). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model`, `upbox/src/app/upbox/data/model`, `upbox/src/app/upbox/privacy/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
 
 The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent` objects) runs in the app module because it needs Android classes:
 
@@ -93,30 +93,31 @@ Android also only installs an update signed with the same key; a mismatching sig
 
 ### Versioning
 
-`VERSION` contains the next release version without the leading `v` (strict [SemVer 2.0.0](https://semver.org/)). The git tag must be `v` followed by exactly the content of `VERSION`; release builds fail if the tag is not valid SemVer or does not match `VERSION`. `versionName` is the tag without `v`.
+`VERSION` contains the version without the leading `v` (strict [SemVer 2.0.0](https://semver.org/)). On `dev` during development it may carry the exact pre-release suffix `-dev` (for example `0.2.0-dev`); tag builds require a `VERSION` without `-dev`. The git tag must be `v` followed by exactly the content of `VERSION`; release builds fail if the tag is not valid SemVer or does not match `VERSION`. `versionName` is the tag without `v`. Every build derives `versionName` and `versionCode` from `VERSION` (local `scripts/build.sh` and `workflow_dispatch` included); Gradle fails if the values are missing, so the upstream default `versionCode` can no longer be built.
 
 `versionCode` is derived deterministically from `versionName`:
 
 ```text
-versionCode = MAJOR * 100_000_000 + MINOR * 1_000_000 + PATCH * 10_000 + PRE_RANK
+versionCode = 1_700_000_000 + MAJOR * 10_000_000 + MINOR * 100_000 + PATCH * 1_000 + RANK
 ```
 
-- `MAJOR` 0–20, `MINOR` 0–99, `PATCH` 0–99 (the build fails outside these ranges).
-- Stable release (no pre-release suffix): `PRE_RANK = 9999`.
-- Numeric-only suffix `N` (0–998): `PRE_RANK = N + 1`.
-- `alpha` / `alpha.N`: `1000`, or `1000 + N + 1` (N ≤ 998).
-- `beta` / `beta.N`: `2000`, or `2000 + N + 1` (N ≤ 998).
-- `rc` / `rc.N`: `3000`, or `3000 + N + 1` (N ≤ 998).
-- Any other valid SemVer pre-release string: `4000 + (FNV-1a-32(prerelease) mod 4999)` (deterministic; use the `alpha`/`beta`/`rc` channels for ordered pre-releases).
+- `MAJOR` 0–39, `MINOR` 0–99, `PATCH` 0–99 (the build fails outside these ranges).
+- `RANK`:
+  - `dev` (local/dev builds only): `100`.
+  - `alpha.N`: `200 + N`; `beta.N`: `400 + N`; `rc.N`: `600 + N`, with `N` 0–198.
+  - Stable release (no pre-release suffix): `999`.
+  - Any other pre-release label fails the build.
 - Build metadata after `+` stays in `versionName` but does not affect `versionCode` (SemVer precedence ignores it).
+- The base `1_700_000_000` is above upstream Lawnchair's `versionCode` `1_600_020_100` used by earlier Wobblechair builds, so releases install as updates without changing the package name. The maximum valid `versionCode` is `2_099_999_999` (< `2_100_000_000`).
+- Within a core version the channels are strictly ordered (`dev` < `alpha.0` < `alpha.1` … < `alpha.198` < `beta.0` … < `rc.198` < stable); `N` is compared numerically like SemVer numeric identifiers, and each minor/patch step outranks every pre-release and stable build of the previous core version.
 
-Examples: `0.1.0` → `1009999`, `0.1.0-beta.1` → `1002002`, `0.2.0-beta.1` → `2002002`, `0.2.0` → `2009999`. Each patch step adds `10_000`, so every newer core version outranks every pre-release and stable build of the previous one, and stable `9999` outranks every pre-release of the same core version.
+Examples: `0.1.0-dev` → `1700100100`, `0.1.0-alpha.0` → `1700100200`, `0.1.0-beta.1` → `1700100401`, `0.1.0-rc.1` → `1700100601`, `0.1.0` → `1700100999`, `0.2.0-dev` → `1700200100`, `0.2.0` → `1700200999`, `39.99.99` → `2099999999`.
 
 Check and generate notes locally:
 
 ```bash
-./scripts/release-version.sh v0.1.0
-./scripts/release-notes.sh v0.1.0
+./scripts/release-version.sh "v$(cat VERSION)"
+./scripts/release-notes.sh v0.1.0-beta.1
 ```
 
 `release-notes.sh` groups commits since the previous reachable release tag into Features (`feat`), Fixes (`fix`), Documentation (`docs`) and Other, then adds the pinned Lawnchair commit from `upstream.lock` and the Fugueti reference from `upstream-fugueti.lock`.
@@ -125,13 +126,14 @@ Check and generate notes locally:
 
 Dennis creates the tags and releases only after testing; `main` is never touched.
 
-1. Bump `VERSION` on `dev` to the new version (for example `0.2.0` or `0.2.0-beta.1`), commit and push the commit. Do not tag yet.
+1. While developing on `dev`, keep `VERSION` at the next version with the exact `-dev` suffix (for example `0.2.0-dev`). To prepare a release, set `VERSION` to the release version without `-dev` (for example `0.2.0-beta.1` or `0.2.0`), commit and push the commit. Do not tag yet.
 2. Test the exact commit: `./scripts/apply.sh`, `./scripts/test.sh`, build/install on the device/emulator (`./scripts/build.sh`), and check `./scripts/release-version.sh "v$(cat VERSION)"`.
-3. Make sure `HEAD == origin/dev` and the working tree is clean, then create the immutable tag: `git tag -a v0.2.0 -m "Wobblechair v0.2.0"`.
-4. Push only the tag: `git push origin v0.2.0`.
-5. `build.yml` validates the tag against `VERSION`, builds the signed APK, generates the release notes and creates the published release **Wobblechair v0.2.0** (with `--prerelease` for a suffix) containing `wobblechair-v0.2.0.apk` and `wobblechair-v0.2.0.apk.sha256`.
+3. Make sure `HEAD == origin/dev` and the working tree is clean, then create the immutable annotated tag: `git tag -a v0.2.0-beta.1 -m "Wobblechair v0.2.0-beta.1"`.
+4. Push only the tag: `git push origin v0.2.0-beta.1`.
+5. `build.yml` validates the tag against `VERSION` (without `-dev`), builds the signed APK, generates the release notes and creates the published release **Wobblechair v0.2.0-beta.1** (with `--prerelease` for a suffix) containing `wobblechair-v0.2.0-beta.1.apk` and `wobblechair-v0.2.0-beta.1.apk.sha256`.
+6. After the release succeeds, bump `VERSION` on `dev` to the next minor or patch with `-dev` so dev builds stay above the last release's versionCode: after `v0.1.0-beta.1` use `0.2.0-dev`, commit and push. Labels like `0.1.0-beta.2-dev` are invalid because only the exact pre-release label `dev` is accepted.
 
-Never move, delete or force-push a release tag, and never overwrite a release or asset: the workflow fails if the release already exists. If a build fails, fix the problem on `dev` and release with a new version and tag. Manual `workflow_dispatch` runs only build the APK and upload it as an artifact; they never create a release.
+Never move, delete or force-push a release tag, and never overwrite a release or asset: the workflow fails if the release already exists. If a build or release fails, leave the tag and any partial release untouched, fix the problem on `dev` and release with a new version and tag (for example `v0.1.0-beta.2`). Manual `workflow_dispatch` runs only build the APK from `VERSION` and upload it as an artifact; they never create a release.
 
 ## Gestures
 
@@ -667,7 +669,7 @@ Both workflows run on `ubuntu-latest`. The repo is public, so it is free; times 
 
 - Trigger: **only** `workflow_dispatch` and tags `v*.*.*` — no build per push.
 - JDK 21, Gradle cache, Android SDK 37.2, timeout 60 minutes, concurrency with `cancel-in-progress`; full history/tags are fetched for release notes.
-- Signed with repo secrets. A manual run uploads the APK as an artifact for 7 days and never creates a release. A tag run validates strict SemVer and the `VERSION` match, then creates a published (non-draft, and `--prerelease` for pre-release tags) release **Wobblechair vX.Y.Z** with `wobblechair-vX.Y.Z.apk`, `wobblechair-vX.Y.Z.apk.sha256` and grouped release notes (including the pinned Lawnchair and Fugueti commits). It fails instead of overwriting an existing release or asset.
+- Signed with repo secrets. A manual run builds from `VERSION` (including a `-dev` suffix), uploads the APK as an artifact for 7 days and never creates a release. A tag run validates strict SemVer and the `VERSION` match (without `-dev`), then creates a published (non-draft, and `--prerelease` for pre-release tags) release **Wobblechair vX.Y.Z** with `wobblechair-vX.Y.Z.apk`, `wobblechair-vX.Y.Z.apk.sha256` and grouped release notes (including the pinned Lawnchair and Fugueti commits). It fails instead of overwriting an existing release or asset.
 - Runtime: about 15–25 minutes full, much shorter with a warm cache.
 
 ### `upstream-sync.yml`

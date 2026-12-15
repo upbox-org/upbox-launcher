@@ -16,9 +16,9 @@ Dieses Repo enthält keinen Launcher-Code. `upstream.lock` pinnt einen Commit au
 | --- | --- |
 | `overlay/` | Ausschließlich neue Dateien: `upbox/src` (Launcher-Code), `upbox/res` (Ressourcen), `upbox/tests` (JVM-Tests), `upbox/third_party` (Herkunft und Lizenz der Pixelarticons) und die Brücke `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` im iconloaderlib-Submodul. |
 | `patches/` | Geordneter Patch-Stack `NNNN-thema.patch`, angewendet in Namensreihenfolge. Jede geänderte Zeile trägt `upbox:` oder liegt in einem markierten Block. `patches/BUDGETS` begrenzt Nummernkreise und Zeilenbudgets. Ein Patch darf Dateien im Submodul `platform_frameworks_libs_systemui` ändern; er wird dort mit `git apply -pN --3way` angewendet und als eigener Commit abgelegt. |
-| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `emu.sh` und gemeinsame Helfer. |
+| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `test-release-version.sh`, `emu.sh` und gemeinsame Helfer. |
 | `.github/workflows/` | Release-Build und wöchentlicher Upstream-Check. |
-| `VERSION` | Nächste Release-Version ohne führendes `v` (strenges SemVer); muss zum Tag `vX.Y.Z` passen. |
+| `VERSION` | Nächste Version ohne führendes `v` (strenges SemVer); auf `dev` mit Suffix `-dev` erlaubt; der Release-Tag `v<VERSION>` verlangt eine Version ohne `-dev`. |
 | `work/` | Wegwerf-Checkout des Lock-Commits (gitignored). Wird nie committet. |
 
 Neue Upstream-Commits werden per `update.sh` getestet und erst nach vollem PASS
@@ -45,7 +45,7 @@ gepinnt. Das erste eigene Feature ist das konfigurierbare Arbeitsprofil-Badge.
 ./scripts/apply.sh                  # work/ frisch aus upstream.lock + overlay + Patch-Stack
 ./scripts/apply.sh --upto 0001      # nur bis einschließlich Patch 0001
 ./scripts/build.sh                  # signierte APK aus VERSION -> out/upbox-<shortsha>.apk
-UPBOX_RELEASE_TAG=v0.1.0 ./scripts/build.sh  # Release-Namen; Tag muss zu VERSION passen
+UPBOX_RELEASE_TAG=v0.1.0-beta.1 ./scripts/build.sh  # Release-Namen; Tag muss zu VERSION passen
 adb install -r out/upbox-<shortsha>.apk
 ```
 
@@ -61,15 +61,21 @@ in `work/` bleiben erhalten.
 
 `build.sh` baut `assembleLawnWithQuickstepGithubRelease` (der offizielle
 GitHub-Release-Task, ermittelt über `./gradlew tasks --all`) mit
-`--max-workers=2` und prüft die Signatur mit `apksigner`. Es liest `VERSION`
-(oder prüft `UPBOX_RELEASE_TAG` dagegen) und übergibt `versionName` und
-`versionCode` über den `upbox:`-Hook in `patches/0002-upbox-version.patch` an
-Gradle. Ohne Release-Tag landet die APK unter `out/upbox-<shortsha>.apk`, mit
+`--max-workers=2` und prüft die Signatur mit `apksigner`. Jeder Build liest
+`VERSION` (oder prüft `UPBOX_RELEASE_TAG` dagegen) und übergibt `versionName`
+und `versionCode` über den `upbox:`-Hook in `patches/0002-upbox-version.patch`
+an Gradle; ohne diese Werte bricht Gradle ab, ein Upstream-Fallback für den
+`versionCode` gibt es nicht mehr. Das gilt für lokale Builds,
+`workflow_dispatch`-Läufe und Tag-Builds gleichermaßen. Ohne Release-Tag
+landet die APK unter `out/upbox-<shortsha>.apk`, mit
 `UPBOX_RELEASE_TAG=vX.Y.Z` unter `out/wobblechair-vX.Y.Z.apk` plus
 `out/wobblechair-vX.Y.Z.apk.sha256`. Ausgegeben wird nur der
 Zertifikat-SHA-256.
 
-`test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Badge: Standardwerte
+`test.sh` führt zuerst `scripts/test-release-version.sh` aus (Tabelle der
+versionCode-Formel, Grenzen, Reihenfolge, ungültige Pre-Release-Labels,
+Tag-Abgleich und `-dev`-Regel) und danach die JVM-Tests in `work/upbox/tests`
+aus (Badge: Standardwerte
 bei leeren Preferences, Roundtrip, Reset, Migration der alten Stile,
 Unbekannt-Fallback, Symbolsuche, zuletzt verwendete Symbole,
 Bild-Verkleinerung, ARGB-Parsing;
@@ -115,20 +121,32 @@ aus unveränderlichen Tags `vX.Y.Z`. Die ausführliche Fassung steht in
   `-alpha`/`-beta`/`-rc` aktivieren.
 - Signaturzertifikat (`CN=upbox-org`) SHA-256:
   `1d4812f7390ffdf56439a00b8b90cb4ac82c60263f37f3939c946f59eb8bd4cc`
-- Version: `VERSION` enthält die Version ohne `v`; der Tag ist `v` + `VERSION`
-  (strenges SemVer 2.0.0). `versionName` ist der Tag ohne `v`, `versionCode =
-  MAJOR * 100_000_000 + MINOR * 1_000_000 + PATCH * 10_000 + PRE_RANK`
-  (stabil `PRE_RANK = 9999`; `alpha`/`beta`/`rc` mit optionalem `.N` in
-  geordneten Bereichen; Details in [README.md](README.md)). Der Build schlägt
-  bei ungültigem Tag oder abweichendem `VERSION` fehl.
-- Release-Ablauf: `VERSION` auf `dev` erhöhen und committen, testen, Tag setzen
-  (`git tag -a v0.2.0 -m "Wobblechair v0.2.0"`), Tag pushen
-  (`git push origin v0.2.0`). Der Workflow veröffentlicht dann
-  **Wobblechair v0.2.0** mit `wobblechair-v0.2.0.apk`,
-  `wobblechair-v0.2.0.apk.sha256` und generierten Release-Notes; bei
-  Pre-Release-Suffix als Prerelease. Vorhandene Releases/Assets werden nie
-  überschrieben, sondern der Lauf schlägt fehl. Manuelle
-  `workflow_dispatch`-Läufe erzeugen nur Artefakte.
+- Version: `VERSION` enthält die Version ohne `v` (strenges SemVer 2.0.0);
+  auf `dev` ist das genaue Pre-Release-Label `dev` erlaubt (z. B. `0.2.0-dev`).
+  Der Tag ist `v` + `VERSION` und muss ohne `-dev` sein. `versionName` ist der
+  Tag ohne `v`; jeder Build leitet `versionName` und `versionCode` aus `VERSION`
+  ab (auch lokale Builds und `workflow_dispatch`). `versionCode =
+  1_700_000_000 + MAJOR * 10_000_000 + MINOR * 100_000 + PATCH * 1_000 + RANK`
+  mit `MAJOR` 0–39, `MINOR`/`PATCH` 0–99; `RANK`: `dev` = 100,
+  `alpha.N` = 200+N, `beta.N` = 400+N, `rc.N` = 600+N (N 0–198), stabil = 999;
+  jedes andere Pre-Release-Label schlägt fehl. Der Basisfaktor liegt über dem
+  alten Upstream-`versionCode` `1_600_020_100`, sodass Releases als Update
+  installierbar sind; das Maximum ist `2_099_999_999` (< `2_100_000_000`).
+  Details und Beispiele stehen in [README.md](README.md).
+- Release-Ablauf: `VERSION` auf die Release-Version ohne `-dev` setzen,
+  committen und pushen, testen, Tag setzen
+  (`git tag -a v0.2.0-beta.1 -m "Wobblechair v0.2.0-beta.1"`), nur den Tag
+  pushen (`git push origin v0.2.0-beta.1`). Der Workflow veröffentlicht dann
+  **Wobblechair v0.2.0-beta.1** mit `wobblechair-v0.2.0-beta.1.apk`,
+  `wobblechair-v0.2.0-beta.1.apk.sha256` und generierten Release-Notes; bei
+  Pre-Release-Suffix als Prerelease. Nach erfolgreichem Release `VERSION` auf
+  `dev` auf die nächste Minor-/Patch-Version mit `-dev` erhöhen (nach
+  `v0.1.0-beta.1` also `0.2.0-dev`; `0.1.0-beta.2-dev` ist ungültig), damit
+  Dev-Builds über dem letzten Release bleiben. Vorhandene Releases/Assets
+  werden nie überschrieben, sondern der Lauf schlägt fehl; bei einem Fehler
+  bleiben Tag und Teil-Release unangetastet und es braucht eine neue Version
+  (z. B. `v0.1.0-beta.2`). Manuelle `workflow_dispatch`-Läufe bauen aus
+  `VERSION` und erzeugen nur Artefakte.
 
 ## Gesten
 
@@ -1041,9 +1059,10 @@ kostenlos; die Zeiten sind Wandzeit pro Lauf.
 - JDK 21, Gradle-Cache, Android SDK 37.2, Timeout 60 Minuten, Concurrency mit
   `cancel-in-progress`; volle Historie und Tags werden für die Release-Notes
   geladen.
-- Signiert mit den Repo-Secrets. Ein manueller Lauf lädt die APK 7 Tage als
-  Artifact hoch und erstellt nie ein Release. Ein Tag-Lauf prüft strenges SemVer
-  und den `VERSION`-Abgleich und erstellt dann ein veröffentlichtes
+- Signiert mit den Repo-Secrets. Ein manueller Lauf baut aus `VERSION`
+  (inklusive `-dev`-Suffix), lädt die APK 7 Tage als Artifact hoch und erstellt
+  nie ein Release. Ein Tag-Lauf prüft strenges SemVer und den `VERSION`-Abgleich
+  (ohne `-dev`) und erstellt dann ein veröffentlichtes
   (Nicht-Draft-)Release **Wobblechair vX.Y.Z** (bei Pre-Release-Tags mit
   `--prerelease`) mit `wobblechair-vX.Y.Z.apk`,
   `wobblechair-vX.Y.Z.apk.sha256` und gruppierten Release-Notes inklusive der

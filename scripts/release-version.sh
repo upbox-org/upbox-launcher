@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validate a Wobblechair release tag against VERSION and derive Android version metadata.
+# Validate a Wobblechair version/tag and derive Android version metadata.
 set -euo pipefail
 
 # shellcheck disable=SC1091
@@ -14,19 +14,23 @@ usage() {
     cat <<'EOF'
 Usage: scripts/release-version.sh [--version-file FILE] [TAG]
 
-Validates TAG (default: v + the current VERSION file) as strict SemVer 2.0.0
-and checks that TAG without its leading "v" matches VERSION. Prints key=value
-lines: tag, version_name, version_code and prerelease.
+Validates VERSION (or --version-file) as strict SemVer 2.0.0. Without TAG
+(local/dev build), VERSION may carry the pre-release suffix "-dev" (for
+example 0.2.0-dev). Tag builds require TAG v<VERSION> and a VERSION without
+"-dev". Prints key=value lines: tag, version_name, version_code and
+prerelease.
 
-versionCode = MAJOR * 100000000 + MINOR * 1000000 + PATCH * 10000 + PRE_RANK
-  MAJOR 0-20, MINOR 0-99, PATCH 0-99
-  stable PRE_RANK = 9999
-  numeric N (0-998) = N + 1
-  alpha / alpha.N = 1000 + N + 1 (alpha alone = 1000), N <= 998
-  beta / beta.N = 2000 + N + 1 (beta alone = 2000), N <= 998
-  rc / rc.N = 3000 + N + 1 (rc alone = 3000), N <= 998
-  other prerelease = 4000 + FNV-1a-32(prerelease) mod 4999
-Build metadata is kept in versionName but ignored by versionCode.
+versionCode = 1_700_000_000 + MAJOR * 10_000_000 + MINOR * 100_000
+            + PATCH * 1_000 + RANK
+  MAJOR 0-39, MINOR 0-99, PATCH 0-99
+  RANK: dev = 100
+        alpha.N = 200 + N
+        beta.N  = 400 + N
+        rc.N    = 600 + N
+        stable  = 999
+  N is 0-198. Any other pre-release label fails the build.
+  Build metadata after "+" stays in versionName but does not affect
+  versionCode. The maximum valid versionCode is 2,099,999,999.
 EOF
 }
 
@@ -40,39 +44,28 @@ check_range() {
 
 pre_rank() {
     local pre=$1 stage num base
-    if [[ $pre =~ ^(alpha|beta|rc)(\.(0|[1-9][0-9]*))?$ ]]; then
+    if [[ $pre == dev ]]; then
+        printf '100\n'
+        return 0
+    fi
+    if [[ $pre =~ ^(alpha|beta|rc)\.(0|[1-9][0-9]*)$ ]]; then
         stage=${BASH_REMATCH[1]}
-        num=${BASH_REMATCH[3]:-}
+        num=${BASH_REMATCH[2]}
         case $stage in
-            alpha) base=1000 ;;
-            beta) base=2000 ;;
-            rc) base=3000 ;;
+            alpha) base=200 ;;
+            beta) base=400 ;;
+            rc) base=600 ;;
         esac
-        if [[ -z $num ]]; then
-            printf '%d\n' "$base"
-        else
-            check_range "$stage pre-release number" "$num" 998
-            printf '%d\n' $(( base + 1 + 10#$num ))
-        fi
+        check_range "$stage pre-release number" "$num" 198
+        printf '%d\n' $(( base + 10#$num ))
         return 0
     fi
-    if [[ $pre =~ ^(0|[1-9][0-9]*)$ ]]; then
-        check_range "numeric pre-release identifier" "$pre" 998
-        printf '%d\n' $(( 10#$pre + 1 ))
-        return 0
-    fi
-
-    # Deterministic fallback for other valid SemVer pre-release strings.
-    local h=2166136261 i char_code
-    for (( i = 0; i < ${#pre}; i++ )); do
-        printf -v char_code '%d' "'${pre:i:1}"
-        h=$(( ((h ^ char_code) * 16777619) & 0xffffffff ))
-    done
-    printf '%d\n' $(( 4000 + (h % 4999) ))
+    fail "unsupported pre-release label '$pre' (allowed: dev, alpha.N, beta.N, rc.N with N 0-198)"
 }
 
 version_file="$ROOT_DIR/VERSION"
 tag=
+tag_given=false
 while (( $# > 0 )); do
     case $1 in
         --version-file)
@@ -90,6 +83,7 @@ while (( $# > 0 )); do
         *)
             [[ -z $tag ]] || fail "expected only one tag argument"
             tag=$1
+            tag_given=true
             shift
             ;;
     esac
@@ -125,19 +119,23 @@ else
 fi
 IFS=. read -r major minor patch <<<"$core"
 
-check_range "major version" "$major" 20
+if [[ $tag_given == true && $prerelease_text == dev ]]; then
+    fail "tag builds require a VERSION without the -dev suffix: $tag"
+fi
+
+check_range "major version" "$major" 39
 check_range "minor version" "$minor" 99
 check_range "patch version" "$patch" 99
 
 if [[ $prerelease == true ]]; then
     rank=$(pre_rank "$prerelease_text")
 else
-    rank=9999
+    rank=999
 fi
 
-version_code=$(( 10#$major * 100000000 + 10#$minor * 1000000 + 10#$patch * 10000 + rank ))
-(( version_code > 0 && version_code <= 2100000000 )) ||
-    fail "derived versionCode $version_code is outside the valid range"
+version_code=$(( 1700000000 + 10#$major * 10000000 + 10#$minor * 100000 + 10#$patch * 1000 + rank ))
+(( version_code >= 1700000000 && version_code < 2100000000 )) ||
+    fail "derived versionCode $version_code is outside the valid range (1700000000-2099999999)"
 
 say "tag=$tag"
 say "version_name=$version"
