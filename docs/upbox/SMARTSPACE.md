@@ -150,9 +150,11 @@ overlay + marked-patch model:
      neither dropped nor overlapped.
    - `SmartspacePreferences.kt`: add the "bitweather view" switch (default off)
      and runtime `READ_WEATHER` permission request.
-   - `lawnchair/AndroidManifest.xml`: add the `READ_WEATHER` permission and
-     `<queries>` for bitweather/Breezy and the clock/calendar intents.
-3. The the bitweather view keeps the existing container id
+   - `lawnchair/AndroidManifest.xml`: add the `READ_WEATHER` permission,
+     `com.android.alarm.permission.SET_ALARM` (needed by AOSP DeskClock for
+     `SHOW_ALARMS`) and `<queries>` for bitweather/Breezy and the
+     clock/calendar intents.
+3. The bitweather view keeps the existing container id
    `R.id.search_container_workspace`, long-press options and workspace
    touch/drag behavior continue to work through `SmartspaceViewContainer` and
    `Workspace`.
@@ -181,7 +183,7 @@ overlay + marked-patch model:
   before item views are bound. The ordered screen list passed to `bindScreens`
   includes any newly created screen id.
 
-## Files that will be added / changed
+## Files added / changed
 
 Overlay (new files only):
 
@@ -201,7 +203,53 @@ Overlay (new files only):
   — labels, TalkBack text, localized "veraltet".
 - `overlay/upbox/tests/src/test/kotlin/app/upbox/weather/*Test.kt` — JVM tests
   for snapshot parsing, text-size selection and row migration.
-- `docs/upbox/screenshots/` — emulator screenshots.
+- `docs/upbox/screenshots/` — emulator screenshots:
+  - `01-bitweather-view.png` — active view on the first page (2 rows; Settings
+    icon migrated to the first free cell below it).
+  - `02-smartspace-permission-revoked.png` — original 1-row Smartspace after
+    `pm revoke ... READ_WEATHER`; no crash.
+  - `03-bitweather-time-changed.png` — view after changing the emulator clock
+    via `cmd alarm set-time`: clock/date/forecast labels updated and the stale
+    marker appeared (English locale).
+  - `04-bitweather-german.png` — German app locale: `Di., 15. Dez.`,
+    `Heute`, `Mi.`, `Do.`, … with the provider font.
+  - `05-bitweather-german-time-changed.png` — German stale marker `veraltet`
+    and `Heute` on the new day after the time change.
 
-Patches (marked `upbox:` lines): `1300-bitweather-smartspace.patch` (or split
-into `1300`/`1301` if needed) with a new budget range in `patches/BUDGETS`.
+Patch (marked `upbox:` lines): `patches/1300-bitweather-smartspace.patch`
+(54 changed lines; budget `1300 1399 smartspace 150` in `patches/BUDGETS`).
+
+## Verification and remaining limits
+
+Verified on the `upbox-nogms` AVD (Android 16, API 36, swiftshader, user-local
+SDK) with the debug APK and bitweather 0.3.0:
+
+- `scripts/apply.sh` applies the full stack including `1300` cleanly;
+  `scripts/patch-stats.sh` passes all budgets.
+- `scripts/test.sh` passes all JVM tests including the new
+  `WeatherSnapshotParserTest`, `WeatherTextSizingTest` and
+  `WeatherRowMigrationTest`.
+- `assembleLawnWithQuickstepGithubDebug` builds the debug APK.
+- With bitweather installed, `READ_WEATHER` granted via
+  `adb shell pm grant app.lawnchair.upbox.debug
+  org.upbox.weatherwidget.permission.READ_WEATHER`, a real bitweather cache
+  snapshot and the setting enabled through the At a Glance UI, the bitweather
+  view renders on the home screen in 2 rows.
+- Taps on the AOSP emulator opened DeskClock (`SHOW_ALARMS`, after adding
+  `SET_ALARM`), Calendar (`content://com.android.calendar/time/...`) and
+  bitweather (Breezy not installed).
+- A real model migration was exercised by placing Settings at `(0, 1)` in the
+  first-page DB before launch: the launcher moved it to `(0, 2)` below the
+  bitweather rows, persisted the move through `ModelWriter`, and the rendered
+  bounds no longer overlap the view.
+- `ContentObserver` reload was observed when bitweather's cache changed while
+  the view was attached; `cmd alarm set-time` updated the clock/date/day labels
+  and stale marker without restarting the launcher.
+- `cmd locale set-app-locales app.lawnchair.upbox.debug --locales de-DE`
+  produced the German date/forecast labels and stale marker `veraltet`.
+
+Not verified on a real device: OEM clock/calendar/Breezy weather apps and their
+intent resolution, the real Android permission dialog and denial flow (adb
+grant/revoke was used), real-device font rasterization/TalkBack focus order,
+and widgets/folders spanning larger areas on other grid sizes beyond the unit
+tests (the planner does not shrink or drop them).

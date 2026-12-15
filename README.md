@@ -61,7 +61,7 @@ adb install -r out/upbox-<shortsha>.apk
 
 `build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. Every build reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`; Gradle fails if those values are missing, so there is no upstream versionCode fallback. This applies to local builds, `workflow_dispatch` runs and tag builds alike. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
 
-`test.sh` first runs `scripts/test-release-version.sh` (versionCode formula table, limits, ordering, invalid pre-release labels, tag matching and the `-dev` rule), then the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens; data: automatic backup debounce, content hash, naming and retention with manual backups untouched, settings JSON stable export, round trip, diff, unknown-key warning, validation errors, and hidden-app privacy filtering/secret entry rules). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model`, `upbox/src/app/upbox/data/model`, `upbox/src/app/upbox/privacy/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
+`test.sh` first runs `scripts/test-release-version.sh` (versionCode formula table, limits, ordering, invalid pre-release labels, tag matching and the `-dev` rule), then the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens; data: automatic backup debounce, content hash, naming and retention with manual backups untouched, settings JSON stable export, round trip, diff, unknown-key warning, validation errors, and hidden-app privacy filtering/secret entry rules). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model`, `upbox/src/app/upbox/data/model`, `upbox/src/app/upbox/privacy/model`, `upbox/src/app/upbox/weather/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required. The weather model tests cover provider snapshot parsing, integer `nativePx` text-size selection and the occupied-row migration planner.
 
 The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent` objects) runs in the app module because it needs Android classes:
 
@@ -469,6 +469,63 @@ Logic lives under `upbox/src/app/upbox/fonts/`; upstream changes are only the ho
 | `FontPreference.kt` | 29–36 | description of selected font uses Fontsource preview |
 | `FontSelectionPreference.kt` | 224–230, 326–332 | picker preview with loading, error and missing states |
 
+## bitweather view
+
+**Settings > At a Glance > bitweather view** (default off, backed-up key
+`upbox_bitweather_view_enabled`) replaces the Lawnchair Smartspace with a
+native-View bitweather clock, date, current weather and 5-day forecast. The
+app declares `org.upbox.weatherwidget.permission.READ_WEATHER`, requests it at
+runtime when switched on, and declares `<queries>` for bitweather, Breezy
+Weather and the alarm-clock/calendar intents. If the setting is off, bitweather
+is missing, the permission is denied, or the provider snapshot is empty/invalid,
+the original Smartspace stays unchanged and the launcher does not crash.
+The implementation is in `overlay/upbox/src/app/upbox/weather/`; see
+[`docs/upbox/SMARTSPACE.md`](docs/upbox/SMARTSPACE.md) for the full upstream
+investigation and integration details.
+
+- **Native view:** real `TextView`s in three rows (row 1: `HH:mm` clock left and
+  current icon right; row 2: locale-aware date left and `<place> <temp>°` right;
+  row 3: five forecast columns with today/short weekday, day icon and
+  `max°/min°`). Text uses the provider TTF loaded with `Typeface.Builder` from
+  the provider's file descriptor and cached; every text size is an integer
+  multiple of the snapshot's `font.nativePx`. Icons are 16×16 provider PNGs
+  drawn at integer scale with filtering and antialiasing off (nearest neighbour).
+- **Live updates:** clock updates from `ACTION_TIME_TICK`, `TIME_SET` and
+  `TIMEZONE_CHANGED` (receiver registered on attach, unregistered on detach; no
+  alarms), and weather data reloads from a `ContentObserver` on
+  `content://org.upbox.weatherwidget.data/v1`. The stale marker is localized
+  (`veraltet` in German) and the root has a full TalkBack `contentDescription`.
+- **Taps:** clock opens `AlarmClock.ACTION_SHOW_ALARMS`, date opens
+  `ACTION_VIEW content://com.android.calendar/time/<epoch ms>`, weather opens
+  Breezy Weather if installed, otherwise bitweather. Unresolvable intents do
+  nothing; no crash.
+- **Height and migration:** when active, the pinned item spans 2 grid rows on the
+  first page. Before workspace items are bound, items intersecting those two
+  rows are moved (keeping their span) to the first free cells below the reserved
+  rows on the first page, then later pages, creating a new page via the launcher
+  model if needed. Moves are persisted with `ModelWriter.moveItemInDatabase`
+  (`UpboxBitweatherMigration`), so user items are never dropped or overlapped.
+- **Tests and evidence:** `scripts/test.sh` runs `WeatherSnapshotParserTest`,
+  `WeatherTextSizingTest` and `WeatherRowMigrationTest`. Emulator screenshots
+  are in [`docs/upbox/screenshots/`](docs/upbox/screenshots/): active view,
+  original Smartspace after permission revoke, view after a system time change
+  (including the stale marker), and German locale examples. The emulator also
+  verified taps, a real row-2 item migration through the launcher model and the
+  ContentObserver live update. Real-device behaviour (OEM clock/calendar/Breezy
+  apps, permission dialogs, font rendering and TalkBack) is not verified.
+
+### Upstream hooks
+
+| File | Lines | Content |
+| --- | --- | --- |
+| `Workspace.java` | 693–699, 716–717 | inflate bitweather container when active; use 2-row span |
+| `ModelCallbacks.kt` | 505–511 | run occupied-row migration before binding |
+| `SmartspaceViewContainer.kt` | 32–42 | choose native bitweather view or original Smartspace |
+| `SmartspacePreferences.kt` | 98–102 | bitweather view setting + runtime permission request |
+| `AndroidManifest.xml` | 30–47 | `READ_WEATHER`, `SET_ALARM`, bitweather/Breezy/clock/calendar `<queries>` |
+
+Together 54 changed lines (budget 150).
+
 ## Patch stack
 
 Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is authoritative; they are applied lexicographically. One topic may have multiple patches (`0010-badge-drawable`, `0011-badge-...`). Each patch may change any upstream file, even if other patches already touched the same file.
@@ -489,6 +546,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `1000`–`1099` | search | 150 |
 | `1100`–`1199` | fallbackicons | 80 |
 | `1200`–`1299` | data | 150 |
+| `1300`–`1399` | smartspace | 150 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 
