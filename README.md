@@ -1,180 +1,107 @@
-# upbox-launcher
+# Wobblechair
 
-Persönlicher Lawnchair-Build als Overlay – ohne Fork der Lawnchair-Historie.
-Upstream bleibt unangetastet; eigene Änderungen liegen als neue Dateien und als
-minimale, markierte Hooks auf einem gepinnten Commit.
+A mostly vibe-coded Lawnchair fork. It works, mostly.
 
-## Konzept
+Most of the code is AI-generated; changes are reviewed and tested on a real device before release.
 
-Dieses Repo enthält keinen Launcher-Code. `upstream.lock` pinnt einen Commit aus
+Wobblechair is based on [Lawnchair](https://github.com/LawnchairLauncher/lawnchair), which in turn is based on Android's Launcher3. This repository (`upbox-launcher`) keeps Lawnchair upstream untouched and carries our changes as a new-file overlay plus small, marked hooks on a pinned commit. The package name, repo name and `upbox:` patch marker are kept for continuity.
+
+German version (supplementary): [README.de.md](README.de.md).
+
+## Concept
+
+This repo does not contain launcher source code of its own. `upstream.lock` pins a commit from
 [LawnchairLauncher/lawnchair](https://github.com/LawnchairLauncher/lawnchair)
-(Branch `16-dev`). Darüber liegen:
+(branch `16-dev`). On top of it sit:
 
-| Pfad | Inhalt |
+| Path | Content |
 | --- | --- |
-| `overlay/` | Ausschließlich neue Dateien: `upbox/src` (Launcher-Code), `upbox/res` (Ressourcen), `upbox/tests` (JVM-Tests), `upbox/third_party` (Herkunft und Lizenz der Pixelarticons) und die Brücke `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` im iconloaderlib-Submodul. |
-| `patches/` | Geordneter Patch-Stack `NNNN-thema.patch`, angewendet in Namensreihenfolge. Jede geänderte Zeile trägt `upbox:` oder liegt in einem markierten Block. `patches/BUDGETS` begrenzt Nummernkreise und Zeilenbudgets. Ein Patch darf Dateien im Submodul `platform_frameworks_libs_systemui` ändern; er wird dort mit `git apply -pN --3way` angewendet und als eigener Commit abgelegt. |
-| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `emu.sh` und gemeinsame Helfer. |
-| `.github/workflows/` | Seltener Release-Build und wöchentlicher Upstream-Check. |
-| `work/` | Wegwerf-Checkout des Lock-Commits (gitignored). Wird nie committet. |
+| `overlay/` | New files only: `upbox/src` (launcher code), `upbox/res` (resources), `upbox/tests` (JVM tests), `upbox/third_party` (origin and license of Pixelarticons) and the bridge `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` in the iconloaderlib submodule. |
+| `patches/` | Ordered patch stack `NNNN-topic.patch`, applied in filename order. Every changed line carries `upbox:` or sits inside a marked block. `patches/BUDGETS` limits number ranges and changed-line budgets. A patch may touch files in the `platform_frameworks_libs_systemui` submodule; it is applied there with `git apply -pN --3way` and stored as its own commit. |
+| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `emu.sh` and shared helpers. |
+| `.github/workflows/` | Rare release build and weekly upstream check. |
+| `work/` | Throwaway checkout of the locked commit (gitignored). Never committed. |
 
-Neue Upstream-Commits werden per `update.sh` getestet und erst nach vollem PASS
-gepinnt. Das erste eigene Feature ist das konfigurierbare Arbeitsprofil-Badge.
+New upstream commits are tested via `update.sh` and pinned only after a full PASS. Project rule: every feature must work on devices without Google services, including de-Googled ROMs and microG.
 
-## Voraussetzungen
+## No Google by default
 
-- JDK 21 (von Lawnchair 16-dev erwartet)
-- Android SDK mit Platform 37.2 und Build-Tools 37.0.0,
-  erreichbar über `ANDROID_HOME` oder `ANDROID_SDK_ROOT`
-- Signing-Datei `~/.config/upbox-launcher/keystore.properties` mit den Keys
-  `storeFile`, `storePassword`, `keyAlias`, `keyPassword`; `storeFile` darf
-  absolut sein. Standardpfad, überschreibbar mit `UPBOX_KEYSTORE_PROPERTIES`.
-- Erreichbares `github.com/LawnchairLauncher/lawnchair` (HTTPS oder
-  `UPSTREAM_URL`); Submodule werden automatisch initialisiert.
+Wobblechair works without Google services and removes dead ends:
 
-## Lokaler Ablauf
+- **Search:** the QSB and the drawer web search default to Brave Search (`https://search.brave.com/search?q=...`). Remote live-information defaults cannot switch a fresh install to Google; existing user choices are kept, and Google remains selectable.
+- **Store links:** Play Store web URLs and intents are gone. Download actions use `market://details?id=<package>` and are handled by any installed store (for example Aurora Store or F-Droid). If no app handles `market://`, the action is hidden instead of opening a browser.
+- **Google modes:** At a Glance modes (`Google`, `Google Search`), the hotseat `Google search bar` mode and Lens are hidden when their required Google app is not installed; no disabled dead entries remain.
+- **Default workspace:** fresh installs use a neutral layout without a Google folder or Play Store items. Existing installations are unchanged.
+- **Cleanup:** unused GMS font certificates (`res/values/font_certs.xml`) are removed. The global ASI search entry checks for `SearchUiManager` and catches compatibility failures so it cannot crash on ROMs where Lawnchair is the recents provider but Android System Intelligence is missing.
+- **Remaining:** the Google feed / minus-one integration (G1 in `docs/google-dependency-audit.md`) is intentionally unchanged and open.
+
+## Requirements
+
+- JDK 21 (required by Lawnchair 16-dev)
+- Android SDK with platform 37.2 and build-tools 37.0.0, reachable via `ANDROID_HOME` or `ANDROID_SDK_ROOT`
+- Signing file `~/.config/upbox-launcher/keystore.properties` with keys `storeFile`, `storePassword`, `keyAlias`, `keyPassword`; `storeFile` may be absolute. Default path can be overridden with `UPBOX_KEYSTORE_PROPERTIES`.
+- Reachable `github.com/LawnchairLauncher/lawnchair` (HTTPS or `UPSTREAM_URL`); submodules are initialized automatically.
+
+## Local workflow
 
 ```bash
-# optional: neuen Upstream-Stand testen und pinnen
+# optional: test and pin a new upstream state
 ./scripts/update.sh                 # default: 16-dev HEAD
 ./scripts/update.sh <sha|branch|tag>
 
-./scripts/apply.sh                  # work/ frisch aus upstream.lock + overlay + Patch-Stack
-./scripts/apply.sh --upto 0001      # nur bis einschließlich Patch 0001
-./scripts/build.sh                  # signierte Release-APK -> out/upbox-<shortsha>.apk
+./scripts/apply.sh                  # fresh work/ from upstream.lock + overlay + patch stack
+./scripts/apply.sh --upto 0001      # only through patch 0001
+./scripts/build.sh                  # signed release APK -> out/upbox-<shortsha>.apk
 adb install -r out/upbox-<shortsha>.apk
 ```
 
-`apply.sh` setzt `work/` hart auf den Lock-Commit zurück, initialisiert die
-Upstream-Submodule, kopiert `overlay/` (verweigert das Überschreiben von
-Upstream-Dateien), verlinkt `keystore.properties` und wendet die Patches in
-Namensreihenfolge mit `git apply --3way` an. Nach jedem Patch entsteht in
-`work/` ein lokaler Commit `upbox-patch: <datei>`; Overlay-Dateien bleiben
-unversioniert. Ausgabe ist `PASS`/`FAIL` pro Patch. Bei einem Fehler stoppt der
-Lauf, `work/` bleibt mit Konfliktmarkern liegen, `work/.upbox-state` nennt den
-fehlgeschlagenen Patch, und das Skript endet mit Exit 1. Ignorierte Build-Caches
-in `work/` bleiben erhalten.
+`apply.sh` hard-resets `work/` to the locked commit, initializes upstream submodules, copies `overlay/` (refusing to overwrite upstream files), links `keystore.properties` and applies patches in filename order with `git apply --3way`. After each patch a local commit `upbox-patch: <file>` is created in `work/`; overlay files stay untracked. Output is `PASS`/`FAIL` per patch. On error the run stops, `work/` is kept with conflict markers, `work/.upbox-state` names the failing patch, and the script exits 1. Ignored build caches in `work/` are preserved.
 
-`build.sh` baut `assembleLawnWithQuickstepGithubRelease` (der offizielle
-GitHub-Release-Task, ermittelt über `./gradlew tasks --all`) mit
-`--max-workers=2`, kopiert das APK nach `out/upbox-<shortsha>.apk` und prüft die
-Signatur mit `apksigner`. Ausgegeben wird nur der Zertifikat-SHA-256.
+`build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2`, copies the APK to `out/upbox-<shortsha>.apk` and verifies the signature with `apksigner`. Only the certificate SHA-256 is printed.
 
-`test.sh` führt die JVM-Tests in `work/upbox/tests` aus (Badge: Standardwerte
-bei leeren Preferences, Roundtrip, Reset, Migration der alten Stile,
-Unbekannt-Fallback, Symbolsuche, zuletzt verwendete Symbole,
-Bild-Verkleinerung, ARGB-Parsing;
-Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
-Gruppen- und Sprachtest; Drawer: dreizehn Layout-/Tab-Tests, sieben Tests für die
-Präferenz-Migration und ein Port-Wächter; Schriften: ID-Abbildung,
-URL-Auswahl aus einer Fontsource-API-Antwort, Cache-Treffer/-Fehltreffer und
-Ablehnung kaputter TTF-Dateien; Popup: elf Platzierungs- und
-Scroll-Entscheidungstests für Bildschirmhöhen, Insets und Eintragszahlen). Der
-Test-Build kompiliert nur die Android-freien Dateien aus
-`upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/gestures/engine`,
-`upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`,
-`upbox/src/app/upbox/popup/model` und
-`upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
-ist nötig.
+`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; drawer: thirteen layout/tab tests, seven preference migration tests and one port guard; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
 
-Der Robolectric-Test des `MotionEventAdapter` (vier Tests mit echten
-`MotionEvent`-Objekten) läuft im App-Modul, weil er Android-Klassen braucht:
+The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent` objects) runs in the app module because it needs Android classes:
 
 ```bash
 cd work && ./gradlew testLawnWithQuickstepGithubDebugUnitTest --tests 'app.upbox.gestures.*'
 ```
 
+## Gestures
 
-## Gesten
+All home-screen gestures were ported from [Fugueti Launcher](https://github.com/fugueti/launcher) (`upstream-fugueti.lock` pins `c08f34d` "Fugueti 16.0.8", GPL-3.0-or-later). The code lives in the overlay under `upbox/src/app/upbox/gestures`; only the unavoidable call sites are patches. The gestures themselves contain no drawer/search ordering, no pull-to-search, no feed bridge, no Nova import and no backup changes. The optional search bar position is its own topic, see [App drawer search bar](#app-drawer-search-bar).
 
-Alle Home-Screen-Gesten wurden aus [Fugueti
-Launcher](https://github.com/fugueti/launcher) portiert (`upstream-fugueti.lock`
-pinnt `c08f34d` „Fugueti 16.0.8“, GPL-3.0-or-later). Der Code liegt als Overlay
-unter `upbox/src/app/upbox/gestures`; nur die unvermeidbaren Aufrufstellen sind
-Patches. Die Gesten selbst enthalten keine Drawer-/Suchanordnung, kein
-Pull-to-Search, keine Feed-Brücke, kein Nova-Import und keine
-Backup-Änderungen. Die optionale Suchleisten-Position ist ein eigenes Thema,
-siehe [App-Drawer-Suchleiste](#app-drawer-suchleiste).
+**13 gestures:** swipe up/down/left/right, double tap, double tap + swipe up/down, two-finger swipe up/down, pinch in, pinch out, rotate clockwise and counterclockwise.
 
-**13 Gesten:** Wischen nach oben/unten/links/rechts, Doppeltipp, Doppeltipp +
-Wischen nach oben/unten, Zwei-Finger-Wischen nach oben/unten, Zusammenziehen,
-Auseinanderziehen, Drehen im und gegen den Uhrzeigersinn.
+Each gesture can: do nothing, open the app drawer, app search, search, assistant, notifications, quick settings, lock the screen, recents, an app, an **app shortcut**, an **activity** or an **intent** (URI, e.g. `https://example.com` or `intent:#Intent;action=android.settings.WIFI_SETTINGS;end`). The last three actions are new; Lawnchair left the shortcut target empty before.
 
-Jede Geste kann: nichts tun, App-Drawer, App-Suche, Suche, Assistant,
-Benachrichtigungen, Quick Settings, Bildschirm sperren, Recents, eine App,
-eine **App-Verknüpfung**, eine **Activity** oder einen **Intent** (URI, z. B.
-`https://example.com` oder `intent:#Intent;action=android.settings.WIFI_SETTINGS;end`)
-öffnen. Die drei letzten Aktionen sind neu; Lawnchair ließ das Shortcut-Ziel
-bisher leer.
+**Settings:** long-press home screen > home screen settings > gestures. The page is grouped by one-finger, double-tap, two-finger and button gestures. Under **Options** are vibrate on gesture, gesture sensitivity (low/medium/high) and **Test gestures**, a test surface that only recognizes the movement and displays it.
 
-**Einstellungen:** Startseite lange drücken > Startseiten-Einstellungen >
-Gesten. Die Seite ist nach Ein-Finger-, Doppeltipp-, Zwei-Finger- und
-Tasten-Gesten gruppiert. Unter **Optionen** liegen Vibration bei Geste,
-Gestenempfindlichkeit (niedrig/mittel/hoch) und **Gesten testen**, eine
-Testfläche, die die Bewegung nur erkennt und mit Aktion anzeigt.
+**Keys:** the eight new gestures use Fugueti's keys `fg_swipe_left`, `fg_swipe_right`, `fg_double_tap_swipe_up`, `fg_double_tap_swipe_down`, `fg_pinch_in`, `fg_pinch_out`, `fg_rotate_cw`, `fg_rotate_ccw`; plus `fg_gesture_haptics` and `fg_gesture_sensitivity`. Swipe up/down, double tap and two-finger swipe up/down keep Lawnchair's existing keys. All values live in the DataStore of `PreferenceManager2` and are therefore included in Lawnchair backups.
 
-**Schlüssel:** Die acht neuen Gesten nutzen Fuguetis Schlüssel
-`fg_swipe_left`, `fg_swipe_right`, `fg_double_tap_swipe_up`,
-`fg_double_tap_swipe_down`, `fg_pinch_in`, `fg_pinch_out`, `fg_rotate_cw`,
-`fg_rotate_ccw`; dazu `fg_gesture_haptics` und `fg_gesture_sensitivity`.
-Wischen oben/unten, Doppeltipp und Zwei-Finger-Wischen oben/unten behalten
-Lawnchairs bestehende Schlüssel. Alle Werte liegen im DataStore von
-`PreferenceManager2` und sind damit im Lawnchair-Backup enthalten.
+### Upstream hooks
 
-### Upstream-Hooks
-
-| Datei | Zeilen | Inhalt |
+| File | Lines | Content |
 | --- | --- | --- |
-| `LawnchairLauncher.kt` | 311–314 | Gesten-Controller ersetzt `VerticalSwipeTouchController` an erster Stelle |
-| `WorkspaceTouchListener.java` | 103–105 | merkt sich ACTION_DOWNs auf leerer Fläche |
-| `WorkspaceTouchListener.java` | 264–266 | Doppeltipp-Aktion kommt aus dem Gesten-Controller |
-| `PreferenceManager2.kt` | 890–936 | acht `fg_*`-Einstellungen, Vibration, Empfindlichkeit |
-| `OpenAppGestureHandler.kt` | 33–46 | App-Verknüpfungen starten (`LauncherApps.startShortcut`) |
-| `GesturePreferences.kt` | 5–13 | Einstellungsseite ruft das Overlay auf |
-| `PreferenceRoutes.kt` | 90–96 | Route für die Testfläche |
-| `PreferenceNavigation.kt` | 42, 208–212 | Testfläche im Navigationsgraphen |
-| `build.gradle` | 291–295, 310–316, 492–497, 522–525 | Robolectric-Testquellen und -Abhängigkeiten, `upbox/unit-tests.gradle` |
+| `LawnchairLauncher.kt` | 311–314 | gesture controller replaces `VerticalSwipeTouchController` first |
+| `WorkspaceTouchListener.java` | 103–105 | remembers ACTION_DOWNs on empty workspace |
+| `WorkspaceTouchListener.java` | 264–266 | double-tap action comes from the gesture controller |
+| `PreferenceManager2.kt` | 890–936 | eight `fg_*` settings, haptics, sensitivity |
+| `OpenAppGestureHandler.kt` | 33–46 | launch app shortcuts (`LauncherApps.startShortcut`) |
+| `GesturePreferences.kt` | 5–13 | settings page invokes the overlay |
+| `PreferenceRoutes.kt` | 90–96 | route for the test surface |
+| `PreferenceNavigation.kt` | 42, 208–212 | test surface in the navigation graph |
+| `build.gradle` | 291–295, 310–316, 492–497, 522–525 | Robolectric test sources and dependencies, `upbox/unit-tests.gradle` |
 
-Zusammen 169 geänderte Zeilen (Budget 450). Die Gesten-Unit-Tests laufen mit
-`./scripts/test.sh` (Engine) und dem Gradle-Befehl oben (MotionEvent-Adapter).
-Was nur ein Gerät prüfen kann, steht im Abschnitt [Emulator](#emulator).
+Together 169 changed lines (budget 450). The gesture unit tests run with `./scripts/test.sh` (engine) and the Gradle command above (MotionEvent adapter). What only a device can check is in the [Emulator](#emulator) section.
 
-## App-Drawer-Suchleiste
+## App drawer search bar
 
-Die Suchleiste des App-Drawers lässt sich wie bei Fugueti unten anzeigen:
-**App-Drawer-Einstellungen > Suchleiste**. Der Schalter liegt neben
-„Suchleiste anzeigen“. Gespeichert wird er **nicht** in `PreferenceManager2`,
-sondern in den normalen Launcher-Preferences
-(`com.android.launcher3.prefs`, Schlüssel `upbox_drawer_search_bar_at_bottom`,
-Standard `false`) und ist damit im Lawnchair-Backup enthalten. Jede Änderung
-startet den Launcher neu. Ein vorhandener Wert aus der früheren Datei
-`upbox_drawer.xml` (`search_bar_at_bottom`) wird beim ersten Zugriff einmal
-übernommen; danach wird die alte Datei gelöscht.
+The app drawer search bar can be shown at the bottom like in Fugueti: **App drawer settings > Search bar**. The switch sits next to "Show search bar". It is stored **not** in `PreferenceManager2` but in normal launcher preferences (`com.android.launcher3.prefs`, key `upbox_drawer_search_bar_at_bottom`, default `false`) and is therefore included in Lawnchair backups. Every change restarts the launcher. An existing value from the earlier file `upbox_drawer.xml` (`search_bar_at_bottom`) is migrated once on first access; the old file is deleted afterwards.
 
-Bei „Suchleiste unten“ sitzt die Leiste über der Navigationsleiste und weicht
-der Tastatur aus; auch mit offener Tastatur behält sie ihre Pillenfläche. Bei
-„Suchleiste oben“ sitzt sie oben unter dem Statusleisten-Inset. In beiden
-Fällen bleiben die Personal/Work-Tabs direkt unter der Suchleiste an einer
-festen Position, unabhängig vom Scrollen, und die Vorschlagszeile klappt
-darunter wie im Original nach oben weg, ohne eine App-Reihe zu überdecken;
-bei der Suchleiste oben rastet die erste sichtbare App-Reihe beim Ausrollen
-bündig unter den Tabs ein. Der Fast-Scroller endet oberhalb der unteren
-Suchleiste. Der „Pause work apps“-Knopf behält seinen normalen Abstand über
-der unteren Leiste, auch bei offener Tastatur. Die IME-Insets werden
-unverändert an Geschwister-Views weitergereicht, damit Bottom-Sheets mit
-Textfeld (App- oder Ordner umbenennen) der Tastatur genauso ausweichen wie
-bei der Suchleiste oben.
+With "Search bar at bottom" the bar sits above the navigation bar and avoids the keyboard; even with the keyboard open it keeps its pill surface. With "Search bar at top" it sits at the top below the status bar inset. In both cases the Personal/Work tabs stay directly below the search bar at a fixed position regardless of scrolling, and the suggestion row collapses upward below them as in the original without overlapping an app row; with the search bar at the top, the first visible app row snaps flush below the tabs when scrolling out. The fast scroller ends above the bottom search bar. The "Pause work apps" button keeps its normal gap above the bottom bar even with the keyboard open. IME insets are passed unchanged to sibling views so bottom sheets with a text field (rename app or folder) avoid the keyboard just like with the search bar at top.
 
-Die Rechenlogik für Kopfzeile, Tab-Transformation, Listen-Padding und
-Knopfabstand liegt in `upbox/src/app/upbox/drawer/DrawerGeometry.java` (reines
-Java, dreizehn JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
-`DrawerSearchBarPreferences.kt`. Die Präferenz-Migration testet
-`DrawerSearchBarStoreTest` (sieben JVM-Tests). Pull-to-Search, das Entfernen
-des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
-**nicht** portiert. Der Test `DrawerPortGuardTest` (Teil von
-`./scripts/test.sh`) lässt nur `isSearchBarAtBottom` und
-`drawerSearchBarAtBottom` aus Fuguetis Drawer zu und schlägt bei
-`PullToSearch` oder `NovaSettingsImporter` fehl. Manuell:
+The calculation logic for header, tab transformation, list padding and button spacing lives in `upbox/src/app/upbox/drawer/DrawerGeometry.java` (pure Java, thirteen JVM tests); the Android binding in `DrawerLayoutHooks.java` and `DrawerSearchBarPreferences.kt`. The preference migration is tested by `DrawerSearchBarStoreTest` (seven JVM tests). Pull-to-search, removing the drag handle, scrim opacity, status bar and list top gap were **not** ported. The `DrawerPortGuardTest` (part of `./scripts/test.sh`) allows only `isSearchBarAtBottom` and `drawerSearchBarAtBottom` from Fugueti's drawer and fails on `PullToSearch` or `NovaSettingsImporter`. Manual check:
 
 ```bash
 ! grep -RInE 'PullToSearch|NovaSettingsImporter' \
@@ -182,202 +109,98 @@ des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
     work/src/com/android/launcher3/allapps
 ```
 
-### Upstream-Hooks
+### Upstream hooks
 
-| Datei | Zeilen | Inhalt |
+| File | Lines | Content |
 | --- | --- | --- |
-| `AppDrawerPreferences.kt` | 55, 93 | Schalter ruft das Overlay auf |
-| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 881, 915, 1081–1098, 1415, 1458–1462, 1490, 1499–1502 | Position, Kopfzeile oben, Tabs fixiert, Listen-Padding, Sichtbarkeit, Insets an Geschwister |
-| `AllAppsSearchInput.kt` | 18, 34–35, 130–133, 202–205, 443, 543–614 | unterer Rand, Tastatur-Offset, Pillenfläche, Insets weitergereicht |
-| `AllAppsRecyclerView.java` | 176 | oberste App-Reihe beim Ausrollen bündig rasten |
-| `FloatingHeaderView.java` | 80–82, 120–124, 146–150, 274–278, 378–412 | Tab-Transformation und Vorschlagszeile |
-| `WorkUtilityView.java` | 193–198 | Knopfabstand über der unteren Leiste |
+| `AppDrawerPreferences.kt` | 55, 93 | switch calls the overlay |
+| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 881, 915, 1081–1098, 1415, 1458–1462, 1490, 1499–1502 | position, top header, pinned tabs, list padding, visibility, insets to siblings |
+| `AllAppsSearchInput.kt` | 18, 34–35, 130–133, 202–205, 443, 543–614 | bottom margin, keyboard offset, pill surface, passed-through insets |
+| `AllAppsRecyclerView.java` | 176 | first app row snaps flush when scrolling out |
+| `FloatingHeaderView.java` | 80–82, 120–124, 146–150, 274–278, 378–412 | tab transformation and suggestion row |
+| `WorkUtilityView.java` | 193–198 | button spacing above the bottom bar |
 
-Zusammen 171 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
-Arbeitsprofil: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png`
-und `out/screens/sheet-rename-{top,bottom}-keyboard.png`.
+Together 171 changed lines (budget 250). Emulator screenshots with work profile: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png` and `out/screens/sheet-rename-{top,bottom}-keyboard.png`.
 
-## Popup-Menüs
+## Popup menus
 
-Die Longpress-Menüs auf leerer Startseite und an App-Symbolen bleiben immer
-vollständig nutzbar. Die Platzierung hält den Popup innerhalb des Drag Layers
-abzüglich Status- und Navigationsleisten-Insets: bevorzugt oberhalb, sonst
-unterhalb des Ziels, sonst zentriert im nutzbaren Bereich (ohne Pfeil). Ist das
-Menü trotzdem höher als die verfügbare Höhe, kommen die Einträge in einen
-Scrollbereich mit dauerhaft sichtbarem Scrollbar, Fade-Kanten an den
-abgeschnittenen Seiten und einem nur teilweise sichtbaren letzten Eintrag.
-Menüs, die hineinpassen, bleiben unverändert und scrollen nicht. Die
-Stock-Öffnungs-/Schließanimationen bleiben erhalten, die
-Barrierefreiheits-Reihenfolge beginnt beim ersten Eintrag und TalkBack erhält
-die Scroll-Aktionen des Scrollbereichs.
+Long-press menus on empty home screen and on app icons always remain fully usable. Placement keeps the popup inside the drag layer minus status and navigation bar insets: preferably above, otherwise below the target, otherwise centered in the usable area (without arrow). If the menu is still taller than the available height, the entries go into a scroll area with an always-visible scrollbar, fade edges at the clipped sides and a last entry that is only partly visible. Menus that fit stay unchanged and do not scroll. Stock open/close animations are preserved, accessibility order starts at the first entry, and TalkBack gets the scroll area's scroll actions.
 
-Die Entscheidungslogik liegt in `upbox/src/app/upbox/popup/model/PopupFit.java`
-(elf JVM-Tests), der Scrollbereich in `PopupScrollView.java` und die
-Android-Anbindung in `UpboxPopupHooks.java`. Upstream-Änderungen sind nur die
-Aufruf-Hooks in `ArrowPopup.java` und `PopupContainerWithArrow.java`.
+The decision logic lives in `upbox/src/app/upbox/popup/model/PopupFit.java` (eleven JVM tests), the scroll area in `PopupScrollView.java` and the Android binding in `UpboxPopupHooks.java`. Upstream changes are only the call hooks in `ArrowPopup.java` and `PopupContainerWithArrow.java`.
 
-### Upstream-Hooks
+### Upstream hooks
 
-| Datei | Zeilen | Inhalt |
+| File | Lines | Content |
 | --- | --- | --- |
-| `ArrowPopup.java` | 330, 559 | Einpassen/Scrollen vor dem Pfeil, erster TalkBack-Fokus |
-| `PopupContainerWithArrow.java` | 144 | Scrollgeste an den Scrollbereich durchlassen |
+| `ArrowPopup.java` | 330, 559 | fit/scroll before the arrow, first TalkBack focus |
+| `PopupContainerWithArrow.java` | 144 | pass scroll gesture through to the scroll area |
 
-Zusammen 6 geänderte Zeilen (Budget 60).
+Together 6 changed lines (budget 60).
 
-## Arbeitsprofil-Badge
+## Work profile badge
 
-Der Work-Badge ist konfigurierbar unter **Einstellungen > Allgemein > Symbole >
-Erweiterte Icon-Einstellungen > Arbeitsprofil-Badge**. Die Oberfläche zeigt
-eine Live-Vorschau auf hellem und dunklem Hintergrund und bietet:
+The work badge is configurable under **Settings > General > Icons > Advanced icon settings > Work profile badge**. The UI shows a live preview on light and dark backgrounds and offers:
 
-- **Stil:** Original, Symbol (Pixelarticons), Punkt, Ring oder eigenes Bild.
-- **Symbol:** Durchsuchbares Raster mit allen 1036 freien Pixelarticons;
-  zuletzt verwendete Symbole stehen oben. Der Name wird in
-  `upbox_badge_icon` gespeichert; verschwindet ein Symbol in einer neueren
-  Fassung, fällt das Badge auf das Original zurück. Vorschlag ist die
-  Pixelarticons-Aktentasche (`briefcase`).
-- **Eigenes Bild:** Auswahl per Storage Access Framework (PNG/WebP). Das Bild
-  wird in `filesDir/upbox_badge_custom.png` kopiert und auf maximal 128 px auf
-  der längeren Seite verkleinert; das Seitenverhältnis bleibt erhalten.
-  Unlesbare Dateien erzeugen eine Fehlermeldung statt eines kaputten Badges.
-- **Einfärben:** Das eigene Bild kann mit der Vordergrundfarbe eingefärbt
-  werden; ohne Tint bleiben die Originalfarben erhalten.
-- **Farben:** Vordergrund und Hintergrund mit Alpha (Hex-Feld, Deckkraft-
-  Regler und Vorlagen inklusive Transparent) gelten für jeden Stil, auch für
-  Original. Dessen Vorgabefarben ergeben exakt das Original-Badge; das
-  Original-Symbol wird dabei aus derselben Vorlage neu eingefärbt.
-- **Hintergrundkreis:** Ein- und ausschaltbar.
-- **Auf Original zurücksetzen:** Stellt alle Felder zurück (inklusive Symbol
-  und Verlaufsliste) und löscht das eigene Bild.
+- **Style:** Stock, icon (Pixelarticons), dot, ring or own image.
+- **Icon:** searchable grid with all 1036 free Pixelarticons; recently used icons appear at the top. The name is stored in `upbox_badge_icon`; if an icon disappears in a newer version, the badge falls back to stock. The suggested default is the Pixelarticons briefcase (`briefcase`).
+- **Own image:** picked via Storage Access Framework (PNG/WebP). The image is copied to `filesDir/upbox_badge_custom.png` and downscaled to at most 128 px on the longer side; aspect ratio is preserved. Unreadable files produce an error message instead of a broken badge.
+- **Tint:** the own image can be tinted with the foreground color; without tint the original colors are kept.
+- **Colors:** foreground and background with alpha (hex field, opacity slider and presets including transparent) apply to every style, including stock. Its default colors produce exactly the stock badge; the stock icon is recolored from the same template.
+- **Background circle:** can be toggled.
+- **Reset to stock:** resets all fields (including icon and history list) and deletes the own image.
 
-Die Einstellungen liegen in den normalen Launcher-SharedPreferences
-(`com.android.launcher3.prefs`) unter den Schlüsseln `upbox_badge_style`,
-`upbox_badge_fg_color`, `upbox_badge_bg_color`, `upbox_badge_bg_enabled`,
-`upbox_badge_tint_custom`, `upbox_badge_custom_path`, `upbox_badge_icon` und
-`upbox_badge_icon_recent`. Damit sind sie in Lawnchairs App-Backup enthalten.
-Die Bilddatei in `filesDir` ist **nicht** Teil des Backups; nach einer
-Wiederherstellung muss sie neu ausgewählt werden.
+Settings live in normal launcher SharedPreferences (`com.android.launcher3.prefs`) under keys `upbox_badge_style`, `upbox_badge_fg_color`, `upbox_badge_bg_color`, `upbox_badge_bg_enabled`, `upbox_badge_tint_custom`, `upbox_badge_custom_path`, `upbox_badge_icon` and `upbox_badge_icon_recent`, so they are included in Lawnchair app backup. The image file in `filesDir` is **not** part of backup; it must be selected again after restore.
 
-Alte Werte werden beim Lesen einmalig migriert und zurückgeschrieben:
-`case_pixel` wird zu Stil Symbol mit `briefcase`, `letter_w` zu Stil Symbol mit
-`letter-w` (dem nächstliegenden Pixelarticons-Buchstaben; fehlt er, bleibt
-Original).
+Old values are migrated once on read and written back: `case_pixel` becomes style icon with `briefcase`, `letter_w` becomes style icon with `letter-w` (the closest Pixelarticons letter; if missing, stock remains).
 
 ### Pixelarticons
 
-Die Symbole stammen aus dem kostenlosen Satz von
-[Pixelarticons](https://github.com/halfmage/pixelarticons) (npm-Paket
-`pixelarticons`, Version **2.4.2**, MIT). Die Pro-Symbole sind nicht enthalten.
-Herkunft, Prüfsumme und vollständiger Lizenztext stehen in
-`upbox/third_party/pixelarticons/README.md`. `scripts/import-pixelarticons.sh`
-lädt die gepinnte Fassung, prüft SHA-256, MIT-Lizenz und die Anzahl von 1036
-freien Symbolen und erzeugt daraus die committed VectorDrawables
-`upbox/res/drawable/pixelart_*.xml` (24×24-Viewport, keine Glättung) sowie die
-Kataloge `PixelArtIconNames.kt` und `PixelArtResources.kt`. Normale Builds
-brauchen kein Netzwerk; `--check` prüft, ob die committed Dateien zur gepinnten
-Fassung passen.
+The icons come from the free set by [Pixelarticons](https://github.com/halfmage/pixelarticons) (npm package `pixelarticons`, version **2.4.2**, MIT). Pro icons are not included. Origin, checksum and the full license text are in `upbox/third_party/pixelarticons/README.md`. `scripts/import-pixelarticons.sh` downloads the pinned version, verifies SHA-256, MIT license and the count of 1036 free icons, and generates the committed VectorDrawables `upbox/res/drawable/pixelart_*.xml` (24×24 viewport, no smoothing) plus the catalogs `PixelArtIconNames.kt` and `PixelArtResources.kt`. Normal builds need no network; `--check` verifies whether committed files match the pinned version.
 
-Jede Änderung leert den Icon-Speichercache und lädt das aktive Modell neu
-(gleicher Pfad wie `ReloadHelper.reloadIcons()`), ein Neustart ist nicht nötig.
-Das Override gilt nur für das Arbeitsprofil. Klon- und Private-Space-Badges
-behalten ihr Original-Symbol. Der Work-Tab des App-Drawers blendet
-Profil-Badges bewusst aus (upstream `BaseAllAppsAdapter`); sichtbar sind sie auf
-dem Home-Bildschirm, in der Zeile zuletzt verwendeter Apps und in
-Suchergebnissen.
+Every change clears the icon memory cache and reloads the active model (same path as `ReloadHelper.reloadIcons()`); no restart needed. The override applies only to the work profile. Clone and private-space badges keep their stock icon. The app drawer's Work tab deliberately hides profile badges (upstream `BaseAllAppsAdapter`); they are visible on the home screen, in the recently used row and in search results.
 
-## Backup und Wiederherstellung
+## Backup and restore
 
-Die Backup- und Restore-Logik ist aus [Fugueti
-Launcher](https://github.com/fugueti/launcher) (`upstream-fugueti.lock`, GPL-3.0-or-later)
-übernommen und liegt als Overlay unter `upbox/src/app/upbox/backup/`. Gelesen werden
-Lawnchair-Backups im Format 1 und Fugueti-Backups im Format 2 (`files/` mit eigenen
-Schriften, gespeicherten Hintergrundbildern und eigenen App-Symbolen). Neue Backups
-werden als Format 2 geschrieben.
+Backup and restore logic is ported from [Fugueti Launcher](https://github.com/fugueti/launcher) (`upstream-fugueti.lock`, GPL-3.0-or-later) and lives in the overlay under `upbox/src/app/upbox/backup/`. It reads Lawnchair backups in format 1 and Fugueti backups in format 2 (`files/` with custom fonts, saved wallpapers and custom app icons). New backups are written as format 2.
 
-Die Robustheit kommt aus drei Teilen:
+Robustness comes from three parts:
 
-- **Sichern:** Vor dem Kopieren werden die Preferences per `commit()` geschrieben und
-  die `-wal`-Dateien von Launcher- und Room-Datenbank per `PRAGMA wal_checkpoint(FULL)`
-  in die Hauptdatei gefaltet; danach werden die Datenbankdateien kopiert.
-- **Wiederherstellen:** Die ZIP-Einträge werden zuerst in einen Cache-Staging-Ordner
-  entpackt. Preferences, DataStore und die Room-Datenbank werden über die laufenden
-  APIs der App ersetzt/importiert, `launcher.db` wird als `restored.db` mit
-  Besitzer-PID abgelegt. Der nächste Prozess (`LawnchairApp`/`ModelDbController`)
-  übernimmt `restored.db` vor dem Laden des Modells, löscht Journal-/WAL-Reste der
-  alten Datei und führt `RestoreDbTask` aus. Ein Fehler räumt `restored.db*` wieder auf.
-- **Profile:** Bei manuellen Restores ordnet `RestoreDbTask` jeden Work-Profil-Eintrag
-  einem vorhandenen Profil zu: gleiche Serial, sonst das einzige verwaltete Profil,
-  sonst löschen mit Logeintrag. Dieselbe Zuordnung wird auf Symbol-Overrides
-  (`IconOverride.target` mit `#serial`) und die Schlüssel von `pref_appNameMap`
-  angewendet; nicht zuordenbare Einträge werden entfernt und gezählt.
+- **Backup:** before copying, preferences are flushed with `commit()` and the `-wal` files of launcher and Room databases are folded into the main file via `PRAGMA wal_checkpoint(FULL)`; then the database files are copied.
+- **Restore:** ZIP entries are first extracted into a cache staging folder. Preferences, DataStore and the Room database are replaced/imported through the app's running APIs, and `launcher.db` is stored as `restored.db` with the owner PID. The next process (`LawnchairApp`/`ModelDbController`) takes over `restored.db` before loading the model, deletes journal/WAL remnants of the old file and runs `RestoreDbTask`. On failure `restored.db*` is cleaned up again.
+- **Profiles:** during manual restores `RestoreDbTask` maps each work-profile entry to an existing profile: same serial, otherwise the single managed profile, otherwise delete with a log message. The same mapping is applied to icon overrides (`IconOverride.target` with `#serial`) and the keys of `pref_appNameMap`; unmappable entries are removed and counted.
 
-Die JVM-Tests unter `upbox/tests` prüfen mit synthetischen Fixtures die Profilzuordnung
-(gleiche Serial, einziges verwaltetes Profil, keins), das Umschreiben von
-IconOverride-/appNameMap-Schlüsseln, `-wal`-Falten sowie das Parsen von Format 1 und 2.
+JVM tests under `upbox/tests` check with synthetic fixtures the profile mapping (same serial, single managed profile, none), rewriting of IconOverride/appNameMap keys, `-wal` folding, and parsing of formats 1 and 2.
 
-## Schriften
+## Fonts
 
-Google-Schriften werden nicht über den Font-Provider der Google Play-Dienste
-geladen, sondern von [Fontsource](https://fontsource.org). Das gilt auch auf
-Geräten mit GMS, damit sich der Launcher überall gleich verhält. Der
-Schrift-Picker bleibt experimentell (**Einstellungen > Allgemein > Schriften**,
-vorher unter **Experimentelle Funktionen** einschalten).
+Google fonts are not loaded through the Google Play services font provider but from [Fontsource](https://fontsource.org). This also applies on devices with GMS so the launcher behaves the same everywhere. The font picker stays experimental (**Settings > General > Fonts**, enable it first under **Experimental features**).
 
-Ablauf:
+Process:
 
-1. Der Familienname aus `assets/google_fonts.json` wird auf die Fontsource-ID
-   abgebildet (Kleinschreibung, Leerzeichen zu Bindestrichen, zum Beispiel
-   `JetBrains Mono` → `jetbrains-mono`).
-2. `GET https://api.fontsource.org/v1/fonts/<id>` prüft die Familie und liefert
-   die TTF-URLs der benötigten Gewichte und Schnitte. Fehlt die Familie
-   (HTTP 404), bleibt sie im Picker sichtbar und wird mit „nicht auf
-   Fontsource“ markiert.
-3. Geladen werden nur TrueType-Dateien (kein WOFF/WOFF2, das kann Android
-   nicht über `Typeface` lesen), für `latin` und `latin-ext`. Die URL enthält
-   die von der API gemeldete Paketversion (`@5.3.2`); ein Fontsource-Update
-   wirkt damit als Cache-Miss.
-4. Jede Datei wird als `.part` geschrieben, strukturell geprüft, mit
-   `Typeface.createFromFile` geladen und erst dann atomar umbenannt. Kaputte
-   oder abgeschnittene Dateien werden verworfen und neu geladen.
+1. The family name from `assets/google_fonts.json` is mapped to the Fontsource ID (lowercase, spaces to hyphens, e.g. `JetBrains Mono` → `jetbrains-mono`).
+2. `GET https://api.fontsource.org/v1/fonts/<id>` checks the family and returns the TTF URLs of the required weights and styles. If the family is missing (HTTP 404), it stays visible in the picker and is marked "not on Fontsource".
+3. Only TrueType files are loaded (no WOFF/WOFF2, Android cannot read those via `Typeface`), for `latin` and `latin-ext`. The URL contains the package version reported by the API (`@5.3.2`); a Fontsource update therefore causes a cache miss.
+4. Each file is written as `.part`, structurally validated, loaded with `Typeface.createFromFile` and only then atomically renamed. Corrupt or truncated files are discarded and downloaded again.
 
-**Hosts:** `api.fontsource.org` (Metadaten) und `cdn.jsdelivr.net`
-(TTF-Dateien). Nur HTTPS, Timeouts 10 s/20 s, keine Telemetrie und keine neuen
-Bibliotheken (vorhandener HTTP-Stack: `HttpURLConnection`).
+**Hosts:** `api.fontsource.org` (metadata) and `cdn.jsdelivr.net` (TTF files). HTTPS only, timeouts 10 s/20 s, no telemetry and no new libraries (existing HTTP stack: `HttpURLConnection`).
 
-**Cache:** `filesDir/upbox_fonts/` (nicht `cacheDir`), damit die Schriften
-einen Neustart und den Offline-Betrieb überstehen. `meta/` enthält die
-API-Antworten (30 Tage frisch, danach wird im Hintergrund erneuert; offline
-wird die alte Antwort weiterverwendet). Dateinamen lauten
-`<id>-<gewicht>-<stil>-<subset>@<version>.ttf`. Die Gesamtgröße ist auf 32 MiB
-begrenzt; die ältesten nicht zuletzt verwendeten Dateien werden gelöscht, die
-24 neuesten bleiben. Vorschauen im Picker und in den Allgemein-Einstellungen
-nutzen denselben Downloader, starten erst beim Sichtbarwerden und zeigen
-Lade- und Fehlerzustand.
+**Cache:** `filesDir/upbox_fonts/` (not `cacheDir`) so fonts survive a restart and offline use. `meta/` holds API responses (fresh for 30 days, then renewed in the background; offline the old response stays in use). File names are `<id>-<weight>-<style>-<subset>@<version>.ttf`. Total size is limited to 32 MiB; the oldest files not used recently are deleted, the 24 newest stay. Preview in the picker and in General settings use the same downloader, start only when visible and show loading and error states.
 
-Die Logik liegt unter `upbox/src/app/upbox/fonts/`; Upstream-Änderungen sind
-nur die Hooks in `FontCache.kt`, `FontSelectionPreference.kt` und
-`FontPreference.kt`. Zusammen 89 geänderte Zeilen (Budget 120). Für Inter,
-Lora und JetBrains Mono (regular, `latin` + `latin-ext`) belegen die sechs
-TTF-Dateien zusammen 311.564 Bytes (rund 304 KiB).
+Logic lives under `upbox/src/app/upbox/fonts/`; upstream changes are only the hooks in `FontCache.kt`, `FontSelectionPreference.kt` and `FontPreference.kt`. Together 89 changed lines (budget 120). For Inter, Lora and JetBrains Mono (regular, `latin` + `latin-ext`) the six TTF files total 311,564 bytes (about 304 KiB).
 
-### Upstream-Hooks
+### Upstream hooks
 
-| Datei | Zeilen | Inhalt |
+| File | Lines | Content |
 | --- | --- | --- |
-| `FontCache.kt` | 33–35, 500–508, 520–524 | `GoogleFont.load` lädt über Fontsource; Vorschau-Family ohne GMS-Provider |
-| `FontPreference.kt` | 29–36 | Beschreibung der gewählten Schrift nutzt die Fontsource-Vorschau |
-| `FontSelectionPreference.kt` | 224–230, 326–332 | Picker-Vorschau mit Lade-, Fehler- und Fehlt-Zustand |
+| `FontCache.kt` | 33–35, 500–508, 520–524 | `GoogleFont.load` loads via Fontsource; preview family without GMS provider |
+| `FontPreference.kt` | 29–36 | description of selected font uses Fontsource preview |
+| `FontSelectionPreference.kt` | 224–230, 326–332 | picker preview with loading, error and missing states |
 
-## Patch-Stack
+## Patch stack
 
-Die Patches bilden einen geordneten Stapel. Maßgeblich ist der Dateiname
-`patches/NNNN-thema.patch`; angewendet wird lexikografisch. Ein Thema darf
-mehrere Patches haben (`0010-badge-drawable`, `0011-badge-...`). Jeder Patch
-darf jede Upstream-Datei ändern, auch wenn andere Patches dieselbe Datei
-bereits angefasst haben.
+Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is authoritative; they are applied lexicographically. One topic may have multiple patches (`0010-badge-drawable`, `0011-badge-...`). Each patch may change any upstream file, even if other patches already touched the same file.
 
-| Nummern | Thema | Budget (geänderte Zeilen) |
+| Numbers | Topic | Budget (changed lines) |
 | --- | --- | --- |
 | `0001`–`0009` | build | 15 |
 | `0010`–`0099` | badge | 100 |
@@ -386,89 +209,61 @@ bereits angefasst haben.
 | `0300`–`0399` | fonts | 120 |
 | `0400`–`0499` | popup | 60 |
 | `0500`–`0599` | backup | 200 |
+| `0600`–`0699` | nogoogle | 150 |
 
-`patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
-der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.
+`patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 
-**Markerregel:** Jede hinzugefügte Zeile enthält `upbox:`. Zusammenhängende
-Blöcke dürfen stattdessen zwischen Blockmarkern stehen:
+**Marker rule:** every added line contains `upbox:`. Contiguous blocks may instead sit between block markers:
 
 ```java
 // upbox: begin
-... beliebiger Code ohne Einzelmarker ...
+... arbitrary code without individual markers ...
 // upbox: end
 ```
 
-In XML entsprechend `<!-- upbox: begin -->` und `<!-- upbox: end -->`. Entfernte
-Zeilen brauchen keinen Marker. `mkpatch.sh` prüft jeden erzeugten Patch und
-bricht bei einer unmarkierten Zeile ab.
+In XML use `<!-- upbox: begin -->` and `<!-- upbox: end -->`. Removed lines need no marker. `mkpatch.sh` checks every generated patch and aborts on an unmarked line.
 
-Patches im Submodul `platform_frameworks_libs_systemui` tragen im Diff die
-vollständigen Pfade (zum Beispiel
-`platform_frameworks_libs_systemui/iconloaderlib/src/...`). `apply.sh` erkennt
-das Submodul, wendet den Patch dort mit `-pN --3way` an und legt im Submodul
-einen Commit `upbox-patch: <datei>` ab; im Superprojekt entsteht zusätzlich ein
-leerer Marker-Commit, damit die Patch-Reihenfolge in `work/` sichtbar bleibt.
-Der Gitlink im Superprojekt wird dabei nicht verändert. Neue Dateien im
-Submodul liegen unter dem gespiegelten `overlay/`-Pfad und bleiben wie alle
-Overlay-Dateien unversioniert.
+Patches in the `platform_frameworks_libs_systemui` submodule carry full paths in the diff (for example `platform_frameworks_libs_systemui/iconloaderlib/src/...`). `apply.sh` detects the submodule, applies the patch there with `-pN --3way` and creates a commit `upbox-patch: <file>` in the submodule; an empty marker commit is also created in the superproject so patch order stays visible in `work/`. The superproject gitlink is not changed. New files in the submodule live under the mirrored `overlay/` path and stay untracked like all overlay files.
 
-### Neues Thema anlegen
+### Creating a new topic
 
 ```bash
 ./scripts/apply.sh
-# Dateien in work/ bearbeiten, Marker setzen
+# edit files in work/, set markers
 ./scripts/mkpatch.sh 0010-badge-drawable
-./scripts/apply.sh                  # kompletten Stack erneut prüfen
+./scripts/apply.sh                  # re-check the complete stack
 ```
 
-Soll ein Patch zwischen vorhandene Patches einsortiert werden, vorher nur bis
-zum Vorgänger anwenden, zum Beispiel `./scripts/apply.sh --upto 0009`, dann
-`mkpatch.sh 0010-...`, danach wieder der vollständige `apply.sh`.
+If a patch needs to be inserted between existing patches, first apply only through its predecessor, for example `./scripts/apply.sh --upto 0009`, then `mkpatch.sh 0010-...`, then the full `apply.sh` again.
 
-### Älteren Patch ändern
+### Changing an older patch
 
 ```bash
 ./scripts/apply.sh --upto 0001
-# work/ bearbeiten
-./scripts/mkpatch.sh 0001           # oder eindeutig: mkpatch.sh 0001-...
-./scripts/apply.sh                  # alle späteren Patches erneut prüfen
+# edit work/
+./scripts/mkpatch.sh 0001           # or unambiguous: mkpatch.sh 0001-...
+./scripts/apply.sh                  # re-check all later patches
 ```
 
-`mkpatch.sh` verlangt, dass der Patch der oberste Commit in `work/` ist, und
-schreibt ihn als Diff gegen den Commit darunter neu; den `work/`-Commit amendet
-es. Ändert sich dadurch Kontext eines späteren Patches, muss dieser wie oben
-neu erzeugt werden.
+`mkpatch.sh` requires the patch to be the top commit in `work/` and rewrites it as a diff against the commit below; it amends the `work/` commit. If this changes the context of a later patch, that patch must be regenerated as above.
 
-### Budgets prüfen
+### Checking budgets
 
 ```bash
 ./scripts/patch-stats.sh
 ```
 
-Das Skript nennt geänderte Zeilen pro Patch und Datei, summiert pro
-`BUDGETS`-Bereich und gibt `PASS`/`FAIL` aus. Der Exit-Code ist 1, sobald ein
-Patch oder eine Summe das Budget überschreitet.
+The script prints changed lines per patch and file, sums per `BUDGETS` range and outputs `PASS`/`FAIL`. Exit code is 1 as soon as a patch or a sum exceeds its budget.
 
 ## Emulator
 
-Headless-Emulator (Android 16, API 36) für visuelle Prüfungen: Screenshots vom
-Startbildschirm, vom App-Drawer mit Personal/Work-Tabs und von den
-Launcher-Einstellungen. Alles läuft im Benutzerkontext (`~/.android`,
-`~/.android/avd`, SDK unter `$ANDROID_SDK_ROOT`); kein `sudo`, keine
-systemweiten Installationen.
+Headless emulator (Android 16, API 36) for visual checks: screenshots of the home screen, the app drawer with Personal/Work tabs and launcher settings. Everything runs in user context (`~/.android`, `~/.android/avd`, SDK under `$ANDROID_SDK_ROOT`); no `sudo`, no system-wide installations.
 
-### Voraussetzungen
+### Requirements
 
-- `/dev/kvm` muss für den Benutzer les- und schreibbar sein (Gruppe `kvm`).
-  Einmalig durch den Eigentümer der VM: `sudo usermod -aG kvm "$USER"`, danach
-  neu anmelden. Prüfen:
-  `test -r /dev/kvm && test -w /dev/kvm && echo ok` sowie
-  `emulator -accel-check` („KVM … is installed and usable“). Ohne KVM startet
-  das x86_64-Image nicht.
-- Mindestens 6 GB verfügbares RAM (`MemAvailable` in `/proc/meminfo`, nicht die
-  `free`-Spalte) und 15 GB freier Plattenplatz.
-- JDK 21 und Android SDK wie unter „Voraussetzungen“ beschrieben, zusätzlich:
+- `/dev/kvm` must be readable and writable for the user (group `kvm`). One-time setup by the VM owner: `sudo usermod -aG kvm "$USER"`, then log in again. Check: `test -r /dev/kvm && test -w /dev/kvm && echo ok` and `emulator -accel-check` ("KVM … is installed and usable"). Without KVM the x86_64 image does not start.
+- At least 6 GB available RAM (`MemAvailable` in `/proc/meminfo`, not the `free` column) and 15 GB free disk space.
+- JDK 21 and Android SDK as described in "Requirements", plus:
 
   ```bash
   export ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-$HOME/opt/android-sdk}
@@ -476,21 +271,16 @@ systemweiten Installationen.
       emulator platform-tools "system-images;android-36;google_apis;x86_64"
   ```
 
-### Image und AVD
+### Image and AVD
 
-Standardmäßig wird `system-images;android-36;google_apis;x86_64` (Android 16,
-x86_64, ohne Google Play) verwendet. Play-Images sind gesperrt (kein `adb root`,
-keine freie Profilverwaltung) und brauchen mehr Ressourcen. Für Prüfungen ohne
-Google-Dienste – etwa das Verhalten auf einem de-Googled Gerät mit microG –
-gibt es zusätzlich das AOSP-`default`-Image ohne GMS:
+By default `system-images;android-36;google_apis;x86_64` (Android 16, x86_64, without Google Play) is used. Play images are locked down (no `adb root`, no free profile management) and need more resources. For checks without Google services — for example behaviour on a de-Googled device with microG — there is also the AOSP `default` image without GMS:
 
 ```bash
 "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
     "system-images;android-36;default;x86_64"
 ```
 
-AVD `upbox-test` (Pixel-7-Profil) und `upbox-nogms` (AOSP, gleiches Profil)
-legt `emu.sh create-avd` an; das Skript schreibt auch die Test-Einstellungen:
+The AVDs `upbox-test` (Pixel 7 profile) and `upbox-nogms` (AOSP, same profile) are created by `emu.sh create-avd`; the script also writes the test settings:
 
 ```bash
 ./scripts/emu.sh create-avd upbox-test \
@@ -499,34 +289,26 @@ UPBOX_AVD=upbox-nogms ./scripts/emu.sh create-avd upbox-nogms \
     "system-images;android-36;default;x86_64"
 ```
 
-Ohne Argumente nimmt `create-avd` `UPBOX_AVD` (Default `upbox-test`) und
-`UPBOX_SYSTEM_IMAGE` (Default `system-images;android-36;google_apis;x86_64`).
-Ein vorhandenes AVD wird nicht überschrieben.
+Without arguments `create-avd` uses `UPBOX_AVD` (default `upbox-test`) and `UPBOX_SYSTEM_IMAGE` (default `system-images;android-36;google_apis;x86_64`). An existing AVD is not overwritten.
 
-| Eigenschaft | Wert |
+| Property | Value |
 | --- | --- |
-| Auflösung / Dichte | 1080 × 2400, 420 dpi |
+| Resolution / density | 1080 × 2400, 420 dpi |
 | RAM | 4 GB (`hw.ramSize=4096M`) |
-| Kerne | 2 (`hw.cpu.ncore=2`) |
-| GPU | `swiftshader_indirect` (Software-Rendering, headless) |
+| Cores | 2 (`hw.cpu.ncore=2`) |
+| GPU | `swiftshader_indirect` (software rendering, headless) |
 | Userdata | 6 GB (`disk.dataPartition.size=6G`) |
-| Start | Kaltstart, keine Snapshots |
+| Boot | cold boot, no snapshots |
 
-Beide AVDs können parallel laufen, wenn sie verschiedene Ports nutzen:
+Both AVDs can run in parallel when they use different ports:
 
 ```bash
 UPBOX_AVD=upbox-nogms UPBOX_AVD_PORT=5556 ./scripts/emu.sh start
 ```
 
-Die drei-Tasten-Navigation ist bewusst eingestellt (`settings put secure
-navigation_mode 0` bzw. `cmd overlay enable-exclusive --category
-com.android.internal.systemui.navbar.threebutton`): Bei Gestennavigation
-übernimmt SystemUI den Wisch von der Unterkante und leitet ihn als
-Home-Geste um; per `adb input` ist der Drawer dann nicht reproduzierbar zu
-öffnen.
+Three-button navigation is intentionally configured (`settings put secure navigation_mode 0` or `cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton`): with gesture navigation SystemUI takes over the swipe from the bottom edge and converts it into a home gesture; the drawer is then not reliably reproducible via `adb input`.
 
-Für die Drawer-Prüfung mit Gestennavigation (insbesondere der unteren
-Suchleiste) lässt sich das AVD umstellen:
+For drawer checks with gesture navigation (especially the bottom search bar), the AVD can be switched:
 
 ```bash
 adb shell cmd overlay enable-exclusive --category \
@@ -536,32 +318,29 @@ adb shell am start -a android.intent.action.ALL_APPS \
     -n app.lawnchair.upbox.debug/app.lawnchair.LawnchairLauncher
 ```
 
-`dummyapps` erzeugt die dafür nötigen vielen Einträge:
-`./scripts/emu.sh dummyapps 100 --work 20`.
+`dummyapps` creates the many entries needed for this: `./scripts/emu.sh dummyapps 100 --work 20`.
 
-### Befehle
+### Commands
 
-`scripts/emu.sh` gibt für jeden Unterbefehl `PASS` oder `FAIL` aus.
+`scripts/emu.sh` prints `PASS` or `FAIL` for every subcommand.
 
-| Befehl | Wirkung |
+| Command | Effect |
 | --- | --- |
-| `create-avd [name] [image]` | Legt ein AVD mit Pixel-7-Profil an und schreibt die Test-Einstellungen (`hw.ramSize`, GPU, Kaltstart, Datenpartition). Vorhandene AVDs werden nicht überschrieben. |
-| `start` | Startet `-no-window -no-audio -no-boot-anim -no-snapshot-save -no-metrics`, wartet auf `sys.boot_completed` (Timeout 300 s, `UPBOX_BOOT_TIMEOUT`), meldet Bootzeit und wartet, bis der Startbildschirm den Fokus hat. |
-| `stop` | `adb emu kill`, wartet auf das Prozessende, beendet Reste dieses AVD per TERM/KILL und entfernt AVD-Locks. |
-| `install <apk>` | `adb install -r`, deaktiviert den Pixel Launcher des Images, setzt `cmd package set-home-activity` und prüft die HOME-Rolle, drückt HOME. |
-| `workprofile [apk]` | Legt bei Bedarf ein verwaltetes Profil an (`pm create-user --profileOf 0 --managed work`), startet es, installiert ein Test-APK (`adb install --user <id>`, Standard: neuestes `out/*.apk`) und prüft die Tabs im Drawer. |
-| `dummyapps <n> [--work <m>]` | Baut `n` minimale Launcher-APKs mit eigenen Namen/Farben lokal mit `aapt2`/`d8`/`apksigner` (kein Netzwerk) nach `out/dummyapps/` und installiert sie in user 0; mit `--work <m>` zusätzlich `m` weitere ins Arbeitsprofil. |
-| `shot <name>` | `adb exec-out screencap -p` nach `out/screens/<name>.png`, prüft PNG-Signatur. |
-| `drawer` | Öffnet den App-Drawer (mehrstufige Geste, siehe Grenzen) und prüft die Tabs per `uiautomator`. |
-| `home` | Drückt HOME. |
-| `settings` | Öffnet `app.lawnchair.ui.preferences.PreferenceActivity`. |
-| `status` | Emulator läuft ja/nein, gebootet ja/nein, Launcher-Paket und -Version, HOME-Komponente, Nutzerprofile. |
+| `create-avd [name] [image]` | Creates an AVD with a Pixel 7 profile and writes test settings (`hw.ramSize`, GPU, cold boot, data partition). Existing AVDs are not overwritten. |
+| `start` | Starts `-no-window -no-audio -no-boot-anim -no-snapshot-save -no-metrics`, waits for `sys.boot_completed` (timeout 300 s, `UPBOX_BOOT_TIMEOUT`), reports boot time and waits until the home screen has focus. |
+| `stop` | `adb emu kill`, waits for process exit, terminates leftovers of this AVD via TERM/KILL and removes AVD locks. |
+| `install <apk>` | `adb install -r`, disables the image's Pixel Launcher, sets `cmd package set-home-activity` and checks the HOME role, presses HOME. |
+| `workprofile [apk]` | Creates a managed profile if needed (`pm create-user --profileOf 0 --managed work`), starts it, installs a test APK (`adb install --user <id>`, default latest `out/*.apk`) and checks the drawer tabs. |
+| `dummyapps <n> [--work <m>]` | Builds `n` minimal launcher APKs with own names/colors locally using `aapt2`/`d8`/`apksigner` (no network) into `out/dummyapps/` and installs them in user 0; with `--work <m>` additionally `m` more into the work profile. |
+| `shot <name>` | `adb exec-out screencap -p` to `out/screens/<name>.png`, checks PNG signature. |
+| `drawer` | Opens the app drawer (multi-step gesture, see limits) and checks the tabs via `uiautomator`. |
+| `home` | Presses HOME. |
+| `settings` | Opens `app.lawnchair.ui.preferences.PreferenceActivity`. |
+| `status` | Emulator running yes/no, booted yes/no, launcher package and version, HOME component, user profiles. |
 
-Variablen: `UPBOX_AVD` (Default `upbox-test`), `UPBOX_AVD_PORT` (Default
-`5554`), `UPBOX_BOOT_TIMEOUT` (Default `300`), `UPBOX_SYSTEM_IMAGE` (Default
-`system-images;android-36;google_apis;x86_64`).
+Variables: `UPBOX_AVD` (default `upbox-test`), `UPBOX_AVD_PORT` (default `5554`), `UPBOX_BOOT_TIMEOUT` (default `300`), `UPBOX_SYSTEM_IMAGE` (default `system-images;android-36;google_apis;x86_64`).
 
-Typischer Ablauf:
+Typical flow:
 
 ```bash
 ./scripts/emu.sh start
@@ -574,109 +353,75 @@ Typischer Ablauf:
 ./scripts/emu.sh stop
 ```
 
-Zustand (installierte APK, Arbeitsprofil, HOME-Rolle) bleibt in der Userdata
-über `stop`/`start` erhalten. `out/` ist gitignored; Screenshots werden nicht
-committet.
+State (installed APK, work profile, HOME role) survives `stop`/`start` in userdata. `out/` is gitignored; screenshots are not committed.
 
-### RAM- und Plattenverbrauch
+### RAM and disk usage
 
-- Gast: 4 GB (AVD-Einstellung).
-- Host: rund 5,3 GB RSS für `qemu-system-x86_64-headless`, gemessen mit
-  `ps -o rss= -p $(pgrep -f 'qemu-system.*upbox-test')`. `MemAvailable` fiel
-  mit laufendem Emulator von 35,8 GB auf 28,8 GB.
-- Platte: System-Image 4,3 GB, Emulator 0,9 GB, Userdata des AVD rund 2 GB.
-- Gemessene Bootzeiten (Kaltstart, KVM): erster Start 74 s, weitere Starts
-  43–50 s; das Erscheinen des Startbildschirms nach `boot_completed` dauerte
-  zwischen 0 und rund 20 s.
+- Guest: 4 GB (AVD setting).
+- Host: about 5.3 GB RSS for `qemu-system-x86_64-headless`, measured with `ps -o rss= -p $(pgrep -f 'qemu-system.*upbox-test')`. `MemAvailable` dropped from 35.8 GB to 28.8 GB with the emulator running.
+- Disk: system image 4.3 GB, emulator 0.9 GB, AVD userdata about 2 GB.
+- Measured boot times (cold boot, KVM): first start 74 s, later starts 43–50 s; home screen appearing after `boot_completed` took between 0 and about 20 s.
 
-### Bekannte Grenzen
+### Known limits
 
-- Keine echten Gerätesensoren: Beschleunigung, Gyroskop, Licht und GPS werden
-  emuliert bzw. liefern feste Werte; die Kamera ist deaktiviert. Sensor- und
-  Kamera-UI lässt sich damit nur eingeschränkt prüfen.
-- Gesten per `adb shell input` sind keine echten Multi-Touch-Ereignisse:
-  Geschwindigkeit, Dauer und Anzahl der Move-Events weichen ab, Flings
-  entscheidet der Launcher anders als bei einem echten Finger. `drawer`
-  zieht deshalb in mehreren Schritten (`input motionevent`) mit kurzer
-  Haltephase und prüft das Ergebnis per `uiautomator`, statt blind zu warten.
-- Pinch, Zwei-Finger-Gesten und Drag mit mehreren Zeigern sind über `adb`
-  nicht zuverlässig nachbildbar; solche Gesten am Ende manuell prüfen.
-- Kein Audio, kein Fenster, kein Snapshot: jeder `start` ist ein Kaltstart.
-  Über dem Tab-Balken zeigt der Drawer eine Zeile zuletzt verwendeter Apps,
-  deren Inhalt je nach Nutzung wechselt.
-- In `google_apis`-Images beansprucht der Pixel Launcher die HOME-Rolle nach
-  einem Kaltstart neu; `install` deaktiviert ihn deshalb im Test-AVD.
+- No real device sensors: accelerometer, gyroscope, light and GPS are emulated or return fixed values; the camera is disabled. Sensor and camera UI can only be checked in a limited way.
+- Gestures via `adb shell input` are not real multi-touch events: speed, duration and number of move events differ; the launcher decides flings differently than with a real finger. `drawer` therefore drags in several steps (`input motionevent`) with a short hold phase and checks the result via `uiautomator` instead of waiting blindly.
+- Pinch, two-finger gestures and multi-pointer drag cannot be reproduced reliably via `adb`; check such gestures manually at the end.
+- No audio, no window, no snapshot: every `start` is a cold boot. Above the tab bar the drawer shows a row of recently used apps whose content varies with usage.
+- In `google_apis` images the Pixel Launcher reclaims the HOME role after a cold boot; `install` therefore disables it in the test AVD.
 
-## Patch-Konflikt lösen
+## Resolving patch conflicts
 
-Wenn `update.sh` mit `FAIL` endet:
+If `update.sh` ends with `FAIL`:
 
-1. `upstream.lock` bleibt unverändert; `work/` bleibt auf dem neuen Commit
-   liegen. `work/.upbox-state` nennt den fehlgeschlagenen Patch, zum Beispiel
-   `0099-selftest.patch`.
-2. Konfliktmarker in den betroffenen Dateien in `work/` beheben. Die
-   Markerregel gilt auch für die Auflösung: neue Zeilen brauchen `upbox:` oder
-   müssen zwischen `upbox: begin`/`upbox: end` liegen.
-3. `./scripts/update.sh --continue` prüft, dass keine Konfliktmarker mehr
-   vorhanden sind, erzeugt den fehlgeschlagenen Patch neu (gleiche
-   Markerprüfung wie `mkpatch.sh`), wendet den kompletten Stack erneut an und
-   schreibt `upstream.lock` nur bei vollständigem PASS.
-4. Bricht der erneute Lauf wieder ab, bleibt der neue Stand in `work/` und
-   `--continue` kann erneut ausgeführt werden.
-5. Zum Verwerfen genügt `./scripts/apply.sh`: Es setzt `work/` auf den alten
-   Lock-Commit zurück; die Patchdateien bleiben unverändert.
+1. `upstream.lock` stays unchanged; `work/` remains on the new commit. `work/.upbox-state` names the failed patch, for example `0099-selftest.patch`.
+2. Resolve conflict markers in the affected files in `work/`. The marker rule also applies to the resolution: new lines need `upbox:` or must sit between `upbox: begin`/`upbox: end`.
+3. `./scripts/update.sh --continue` checks that no conflict markers remain, regenerates the failed patch (same marker check as `mkpatch.sh`), re-applies the complete stack and writes `upstream.lock` only on a full PASS.
+4. If the rerun aborts again, the new state remains in `work/` and `--continue` can be run again.
+5. To discard, `./scripts/apply.sh` is enough: it resets `work/` to the old locked commit; patch files stay unchanged.
 
-`mkpatch.sh` erzeugt den Patch als Diff vom Commit unter dem Zielpatch auf den
-Arbeitsbaum, damit auch von `git apply --3way` gestagte Änderungen enthalten
-sind.
+`mkpatch.sh` creates the patch as a diff from the commit below the target patch to the working tree, so changes staged by `git apply --3way` are included too.
 
 ## CI
 
-Beide Workflows laufen auf `ubuntu-latest`. Das Repo ist öffentlich, daher
-kostenlos; die Zeiten sind Wandzeit pro Lauf.
+Both workflows run on `ubuntu-latest`. The repo is public, so it is free; times are wall clock per run.
 
 ### `build.yml`
 
-- Trigger: **nur** `workflow_dispatch` und Tags `v*.*.*` – kein Build pro Push.
-- JDK 21, Gradle-Cache, Android SDK 37.2, Timeout 60 Minuten, Concurrency mit
-  `cancel-in-progress`.
-- Signiert mit den Repo-Secrets. Ein manueller Lauf lädt die APK 7 Tage als
-  Artifact hoch. Ein Tag-Lauf erstellt einen **Draft**-Release; veröffentlicht
-  wird ausschließlich manuell.
-- Laufzeit: ca. 15–25 Minuten voll, mit warmem Cache deutlich kürzer.
+- Trigger: **only** `workflow_dispatch` and tags `v*.*.*` — no build per push.
+- JDK 21, Gradle cache, Android SDK 37.2, timeout 60 minutes, concurrency with `cancel-in-progress`.
+- Signed with repo secrets. A manual run uploads the APK as an artifact for 7 days. A tag run creates a **draft** release; publishing is manual only.
+- Runtime: about 15–25 minutes full, much shorter with a warm cache.
 
 ### `upstream-sync.yml`
 
-- Trigger: wöchentlich (Montag 03:17 UTC) plus `workflow_dispatch`; führt nur
-  `scripts/update.sh` aus, keinen Gradle-Build.
-- PASS und neuer SHA: Branch `upstream/<shortsha>` mit Lock-Bump, Commit als
-  `upbox-org`, Pull Request gegen `dev`.
-- FAIL: öffnet oder aktualisiert ein offenes Issue „Upstream patch conflict“
-  mit den fehlgeschlagenen Patches; der Lauf wird rot.
-- Laufzeit: ca. 1–3 Minuten, also rund 4–12 Minuten pro Monat.
-- Minimale Rechte: `contents`, `pull-requests` und `issues` jeweils `write`.
+- Trigger: weekly (Monday 03:17 UTC) plus `workflow_dispatch`; runs only `scripts/update.sh`, no Gradle build.
+- PASS and new SHA: branch `upstream/<shortsha>` with lock bump, commit as `upbox-org`, pull request against `dev`.
+- FAIL: opens or updates an open issue "Upstream patch conflict" with the failed patches; the run turns red.
+- Runtime: about 1–3 minutes, so about 4–12 minutes per month.
+- Minimal permissions: `contents`, `pull-requests` and `issues` each `write`.
 
-Der Default-Branch ist `dev`, weil GitHub `schedule` und den ersten
-`workflow_dispatch` nur für Workflows auf dem Default-Branch ausführt. `main`
-bleibt unberührt.
+The default branch is `dev` because GitHub only runs `schedule` and the first `workflow_dispatch` for workflows on the default branch. `main` stays untouched.
 
 ## Secrets
 
-| Secret | Inhalt |
+| Secret | Content |
 | --- | --- |
-| `UPBOX_KEYSTORE_B64` | Base64 des Release-JKS, z. B. `base64 -w0 ~/.config/upbox-launcher/upbox-release.jks` |
-| `UPBOX_KEYSTORE_PASSWORD` | Passwort des Keystores |
-| `UPBOX_KEY_ALIAS` | Key-Alias |
-| `UPBOX_KEY_PASSWORD` | Passwort des Keys |
+| `UPBOX_KEYSTORE_B64` | Base64 of the release JKS, e.g. `base64 -w0 ~/.config/upbox-launcher/upbox-release.jks` |
+| `UPBOX_KEYSTORE_PASSWORD` | Keystore password |
+| `UPBOX_KEY_ALIAS` | Key alias |
+| `UPBOX_KEY_PASSWORD` | Key password |
 
-Die Werte niemals ausgeben, in Dateien im Repo schreiben oder committen. Der
-Workflow legt sie nur temporär unter `$RUNNER_TEMP` ab.
+Never print these values, write them to files in the repo, or commit them. The workflow only stores them temporarily under `$RUNNER_TEMP`.
 
-## Keystore-Backup
+## Keystore backup
 
-**Wichtig:** Das JKS und die Passwörter getrennt und sicher aufbewahren (z. B.
-Passwortmanager plus Offline-Backup). Android akzeptiert Updates nur mit
-demselben Signaturschlüssel. Ohne Backup ist nach einem Verlust des Keystores
-kein Update der installierten App mehr möglich – nur Deinstallation und
-Neuinstallation, mit Datenverlust. Keystore-Dateien und Passwörter gehören
-niemals ins Repository oder in ein CI-Artefakt.
+**Important:** keep the JKS and the passwords separately and safely backed up (for example a password manager plus an offline backup). Android only accepts updates signed with the same key. Without a backup, losing the keystore means no further update of the installed app is possible — only uninstalling and reinstalling, with data loss. Keystore files and passwords must never enter the repository or a CI artifact.
+
+## License
+
+Wobblechair is based on [Lawnchair](https://github.com/LawnchairLauncher/lawnchair), which is based on Android's Launcher3 and licensed under the Apache License 2.0 (see the upstream `LICENSE.txt` in the Lawnchair checkout in `work/`). Our overlay and patches are provided under the same terms unless a file says otherwise.
+
+Portions ported from [Fugueti Launcher](https://github.com/fugueti/launcher) (home-screen gestures and backup/restore) are licensed under GPL-3.0-or-later. The Pixelarticons set used by the work-profile badge is MIT-licensed; origin and full license text are in `overlay/upbox/third_party/pixelarticons/README.md`. Fonts downloaded through Fontsource remain under their respective upstream licenses, mostly SIL OFL 1.1.
+
+This is an independent community fork and is not affiliated with or endorsed by the Lawnchair or Android projects.

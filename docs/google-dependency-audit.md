@@ -2,6 +2,7 @@
 
 Stand: 2026-12-14, Branch `dev`, Commit `1766cb491a8aded6a417b61690d72b1c0929d000`
 („fonts: load Google fonts from Fontsource“), Upstream-Pin `0437e04`.
+Statusstand: 2026-12-15 (Spalte `Status`: `fixed` / `open`).
 
 Ziel dieses Audits ist eine Bestandsaufnahme, keine Änderung am Launcher. Es
 beantwortet für jede gefundene Google-Abhängigkeit:
@@ -152,20 +153,27 @@ Aufwand: `S` ≈ bis 0,5 Tag und bis ~30 Patchzeilen, `M` ≈ 1–2 Tage und
 ~30–120 Zeilen, `L` > 2 Tage bzw. > 120 Zeilen. „Patchzeilen“ sind
 geschätzte geänderte Zeilen im Upbox-Patchstack, keine Produktionszeilen.
 
-| ID | Feature | Google-Abhängigkeit | Datei:Zeile (Auswahl) | Verhalten ohne Google | Vorschlag | Aufwand |
-| --- | --- | --- | --- | --- | --- | --- |
-| G1 | Google-Feed / Minus One | GSA/Pixel-Launcher-Overlay (`WINDOW_OVERLAY`) | `FeedBridge.kt:39,49–57,182`; `LauncherClient.java:425`; `OverlayCallbackImpl.kt:149–154`; `HomeScreenPreferences.kt:147–158` | Schalter „Show feed“ ist aktiv, obwohl kein Provider existiert; Einschalten bewirkt nichts, keine Feed-Seite | Behalten, aber nur bei tatsächlich vorhandenem Bridge anbieten; FOSS-Provider (HomeFeeder GPL-3.0, Smartspacer GPL-3.0) dokumentieren | S, ~10 Zeilen |
-| G2 | At a Glance / Smartspace | GSA-Widget und -Settings-Intent | `SmartspaceMode.kt:50,59`; `SmartspaceQsb.kt:43,57,59`; `SmartSpaceHostView.kt:108`; `SmartspaceWidgetReader.kt:151,162–164` | Lawnchair-Modus funktioniert; Google/Google Search sind sichtbar, aber deaktiviert; Wetterquelle fehlt | Google-Modi ohne GSA ausblenden statt nur deaktivieren; Lawnchair/Smartspacer behalten | S, ~10 Zeilen |
-| G3 | Hotseat-Suchleiste | GSA-Paket | `HotseatMode.kt:47` | „Google search bar“ deaktiviert; Lawnchair-Leiste funktioniert | Eintrag ohne GSA ausblenden | S, ~5 Zeilen |
-| G4 | QSB-Suchanbieter | Google App, Google Go, YouTube | `Google.kt:27,30`; `GoogleGo.kt:12,15`; `Youtube.kt:13`; `PreferenceManager2.kt:323–325` | Standard kippt nach Live-Info auf Google; Tippen öffnet `google.com` im Browser; Google Go/YouTube nur mit Play Store | Remote-Defaults validieren; Standard App Search oder DuckDuckGo; Google-Einträge ohne App ausblenden | M, ~35 Zeilen |
-| G5 | Web-Suchvorschläge | Google Suggest (`google.com/complete/search`) | `BuiltInWebSearchProviders.kt:39,86`; `config.xml:103`; `PreferenceManager2.kt:642–643` | Funktioniert online, sendet aber alle Suchanfragen an Google | Standard auf DuckDuckGo/Startpage; Google nur bewusst wählbar; Remote-Default filtern | S, ~10 Zeilen |
-| G6 | Lens-Aktionen | `com.google.ar.lens` | `QuickstepPreferences.kt:41`; `LawnchairOverviewActionsView.kt:86`; `ImageActionUtils.java:335`; `LawnQsbLayout.kt:224` | Auf AVD vollständig versteckt; keine Crashs | Behalten, keine Änderung | S, 0 |
-| G7 | Standard-Workspace | Google-Apps und Play Store in Layouts | `default_workspace_5x5.xml:82–118`; `default_workspace_splitdisplay_4x6.xml:4–69`; `default_workspace_7x3.xml:27–62` | Fehlende Apps werden übersprungen; Home wirkt leer, Google-Ordner/Play-Store-Icons fehlen | Überspringen behalten; optional neutralen Ordner statt Google-Ordner anlegen | M, ~120 Zeilen (optional) |
-| G8 | Play-Store-Aktionen | Play Store / `market://` | `QsbSearchProvider.kt:99,107`; `IconPackPreferences.kt:198,207`; `config.xml:38`; `default_workspace_*.xml` | Download-Symbol öffnet Play-Store-Webseite; im AOSP-Browser `ERR_UNKNOWN_URL_SCHEME`; Icon-Pack-Link tot | Play-only-Aktionen ohne Store ausblenden; F-Droid/Aurora oder offizielle Webseite anbieten | M, ~30 Zeilen |
-| G9 | Schriften | GMS-Font-Provider (entfernt), Restzertifikate | `FontCache.kt:33–35,500–508,520–524`; `font_certs.xml:3–12`; `UpboxFontsource.kt:49–51,298–300` | Funktioniert vollständig über Fontsource; frische TTFs wurden ohne GMS geladen | Behalten; `font_certs.xml` löschen | S, ~14 Zeilen |
-| G10 | ASI-Suche („Global search via ASI“) | `android.app.search.SearchUiManager` (Android System Intelligence) | `LawnchairSearchAlgorithm.kt:227–235`; `LawnchairASISearchAlgorithm.kt:97,131–133` | Auf AVD versteckt (Recents deaktiviert); auf Geräten mit Lawnchair als Recents-Provider und ohne ASI droht `checkNotNull`-Abbruch | Systemdienst und Kompatibilitätsergebnis prüfen; Eintrag sonst ausblenden | S, ~20 Zeilen |
-| G11 | System-Predictions | `AppPredictionManager` (ASI) | `PredictionMode.kt:37` | „System“ wird nicht angeboten; Standard Lawnchair funktioniert | Behalten | S, 0 |
-| G12 | Contextual Search / Assistant | `ContextualSearchManager`, `ACTION_ASSIST` | `ContextualSearchInvoker.kt:69,167`; `OpenAssistantHandler.kt:15–44` | Kein Contextual-Search-Feature; Fallback auf Assistant bzw. Spracheingabe-Einstellungen | Behalten | S, 0 |
+| ID | Feature | Google-Abhängigkeit | Datei:Zeile (Auswahl) | Verhalten ohne Google | Vorschlag | Aufwand | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| G1 | Google-Feed / Minus One | GSA/Pixel-Launcher-Overlay (`WINDOW_OVERLAY`) | `FeedBridge.kt:39,49–57,182`; `LauncherClient.java:425`; `OverlayCallbackImpl.kt:149–154`; `HomeScreenPreferences.kt:147–158` | Schalter „Show feed“ ist aktiv, obwohl kein Provider existiert; Einschalten bewirkt nichts, keine Feed-Seite | Behalten, aber nur bei tatsächlich vorhandenem Bridge anbieten; FOSS-Provider (HomeFeeder GPL-3.0, Smartspacer GPL-3.0) dokumentieren | S, ~10 Zeilen | open |
+| G2 | At a Glance / Smartspace | GSA-Widget und -Settings-Intent | `SmartspaceMode.kt:50,59`; `SmartspaceQsb.kt:43,57,59`; `SmartSpaceHostView.kt:108`; `SmartspaceWidgetReader.kt:151,162–164` | Lawnchair-Modus funktioniert; Google/Google Search sind sichtbar, aber deaktiviert; Wetterquelle fehlt | Google-Modi ohne GSA ausblenden statt nur deaktivieren; Lawnchair/Smartspacer behalten | S, ~10 Zeilen | fixed |
+| G3 | Hotseat-Suchleiste | GSA-Paket | `HotseatMode.kt:47` | „Google search bar“ deaktiviert; Lawnchair-Leiste funktioniert | Eintrag ohne GSA ausblenden | S, ~5 Zeilen | fixed |
+| G4 | QSB-Suchanbieter | Google App, Google Go, YouTube | `Google.kt:27,30`; `GoogleGo.kt:12,15`; `Youtube.kt:13`; `PreferenceManager2.kt:323–325` | Standard kippt nach Live-Info auf Google; Tippen öffnet `google.com` im Browser; Google Go/YouTube nur mit Play Store | Remote-Defaults validieren; Standard App Search oder DuckDuckGo; Google-Einträge ohne App ausblenden | M, ~35 Zeilen | fixed |
+| G5 | Web-Suchvorschläge | Google Suggest (`google.com/complete/search`) | `BuiltInWebSearchProviders.kt:39,86`; `config.xml:103`; `PreferenceManager2.kt:642–643` | Funktioniert online, sendet aber alle Suchanfragen an Google | Standard auf DuckDuckGo/Startpage; Google nur bewusst wählbar; Remote-Default filtern | S, ~10 Zeilen | fixed |
+| G6 | Lens-Aktionen | `com.google.ar.lens` | `QuickstepPreferences.kt:41`; `LawnchairOverviewActionsView.kt:86`; `ImageActionUtils.java:335`; `LawnQsbLayout.kt:224` | Auf AVD vollständig versteckt; keine Crashs | Behalten, keine Änderung | S, 0 | fixed |
+| G7 | Standard-Workspace | Google-Apps und Play Store in Layouts | `default_workspace_5x5.xml:82–118`; `default_workspace_splitdisplay_4x6.xml:4–69`; `default_workspace_7x3.xml:27–62` | Fehlende Apps werden übersprungen; Home wirkt leer, Google-Ordner/Play-Store-Icons fehlen | Überspringen behalten; optional neutralen Ordner statt Google-Ordner anlegen | M, ~120 Zeilen (optional) | fixed |
+| G8 | Play-Store-Aktionen | Play Store / `market://` | `QsbSearchProvider.kt:99,107`; `IconPackPreferences.kt:198,207`; `config.xml:38`; `default_workspace_*.xml` | Download-Symbol öffnet Play-Store-Webseite; im AOSP-Browser `ERR_UNKNOWN_URL_SCHEME`; Icon-Pack-Link tot | Play-only-Aktionen ohne Store ausblenden; F-Droid/Aurora oder offizielle Webseite anbieten | M, ~30 Zeilen | fixed |
+| G9 | Schriften | GMS-Font-Provider (entfernt), Restzertifikate | `FontCache.kt:33–35,500–508,520–524`; `font_certs.xml:3–12`; `UpboxFontsource.kt:49–51,298–300` | Funktioniert vollständig über Fontsource; frische TTFs wurden ohne GMS geladen | Behalten; `font_certs.xml` löschen | S, ~14 Zeilen | fixed |
+| G10 | ASI-Suche („Global search via ASI“) | `android.app.search.SearchUiManager` (Android System Intelligence) | `LawnchairSearchAlgorithm.kt:227–235`; `LawnchairASISearchAlgorithm.kt:97,131–133` | Auf AVD versteckt (Recents deaktiviert); auf Geräten mit Lawnchair als Recents-Provider und ohne ASI droht `checkNotNull`-Abbruch | Systemdienst und Kompatibilitätsergebnis prüfen; Eintrag sonst ausblenden | S, ~20 Zeilen | fixed |
+| G11 | System-Predictions | `AppPredictionManager` (ASI) | `PredictionMode.kt:37` | „System“ wird nicht angeboten; Standard Lawnchair funktioniert | Behalten | S, 0 | open |
+| G12 | Contextual Search / Assistant | `ContextualSearchManager`, `ACTION_ASSIST` | `ContextualSearchInvoker.kt:69,167`; `OpenAssistantHandler.kt:15–44` | Kein Contextual-Search-Feature; Fallback auf Assistant bzw. Spracheingabe-Einstellungen | Behalten | S, 0 | open |
+
+Hinweise zur Umsetzung: G4/G5 nutzen Brave Search als Default (Remote-`google` wird ignoriert, bestehende
+Nutzerauswahl bleibt, Google bleibt wählbar). G8 nutzt ausschließlich `market://details?id=<pkg>` und blendet
+Aktionen ohne Handler aus. G7 verweist über die Device-Profile auf das neutrale `default_workspace_upbox.xml`.
+G9 löscht die ungenutzte `font_certs.xml`. G10 prüft `SearchUiManager` und fängt Kompatibilitätsfehler ab.
+G1 bleibt bewusst offen (Feed ist nicht Teil dieser Aufgabe); G11/G12 bleiben unverändert und funktionieren
+ohne Google-Dienste.
 
 ## Details
 
