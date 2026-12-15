@@ -1,0 +1,173 @@
+diff --git a/lawnchair/res/xml/device_profiles.xml b/lawnchair/res/xml/device_profiles.xml
+index f5a27bc..4a13065 100644
+--- a/lawnchair/res/xml/device_profiles.xml
++++ b/lawnchair/res/xml/device_profiles.xml
+@@ -16,6 +16,7 @@
+ -->
+ 
+ <profiles xmlns:launcher="http://schemas.android.com/apk/res-auto" >
++    <!-- upbox: begin - neutral no-Google default workspace -->
+ 
+     <grid-option
+         launcher:name="3_by_3"
+@@ -25,7 +26,7 @@
+         launcher:numFolderColumns="3"
+         launcher:numHotseatIcons="3"
+         launcher:dbFile="launcher_3_by_3.db"
+-        launcher:defaultLayoutId="@xml/default_workspace_3x3"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:deviceCategory="phone" >
+ 
+         <display-option
+@@ -60,7 +61,7 @@
+         launcher:numExtendedHotseatIcons="6"
+         launcher:devicePaddingId="@xml/paddings_4x5"
+         launcher:inlineNavButtonsEndSpacing="@dimen/taskbar_button_margin_split"
+-        launcher:defaultLayoutId="@xml/default_workspace_4x5"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:deviceCategory="phone|multi_display" >
+ 
+         <display-option
+@@ -128,7 +129,7 @@
+         launcher:inlineNavButtonsEndSpacing="@dimen/taskbar_button_margin_6_5"
+         launcher:devicePaddingId="@xml/paddings_6x5"
+         launcher:dbFile="launcher_6_by_5.db"
+-        launcher:defaultLayoutId="@xml/default_workspace_6x5"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:inlineQsb="landscape"
+         launcher:deviceCategory="tablet|desktop" >
+ 
+@@ -170,7 +171,7 @@
+         launcher:allAppsSpecsTwoPanelId="@xml/spec_foldable_all_apps_4x5_unfolded"
+         launcher:allAppsStyle="@style/AllAppsStyle4x5Fold"
+         launcher:cellStyle="@style/CellStyle4x5Fold"
+-        launcher:defaultLayoutId="@xml/default_workspace_splitdisplay_4x6"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:deviceCategory="multi_display"
+         launcher:devicePaddingId="@xml/paddings_split_4x5"
+         launcher:folderSpecsId="@xml/spec_handheld_folder_4x5"
+@@ -397,4 +398,5 @@
+             launcher:transientTaskbarIconSize="52.8"/>
+     </grid-option>
+ 
++    <!-- upbox: end -->
+ </profiles>
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/components/search/DockSearchPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/components/search/DockSearchPreferences.kt
+index 42481fa..9bcb1a4 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/components/search/DockSearchPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/components/search/DockSearchPreferences.kt
+@@ -238,7 +238,7 @@ private fun HotseatModePreference(
+     val context = LocalContext.current
+ 
+     val entries = remember {
+-        HotseatMode.values().map { mode ->
++        HotseatMode.values().filter { app.upbox.nogoogle.model.NoGoogleModes.showGoogleMode(it.isAvailable(context)) }.map { mode -> // upbox: hide unavailable Google modes
+             ListPreferenceEntry(
+                 value = mode,
+                 label = { stringResource(id = mode.nameResourceId) },
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
+index bb4ef7a..5472b15 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
+@@ -153,7 +153,7 @@ fun SmartspaceProviderPreference(
+     val context = LocalContext.current
+ 
+     val entries = remember {
+-        SmartspaceMode.values().map { mode ->
++        SmartspaceMode.values().filter { app.upbox.nogoogle.model.NoGoogleModes.showGoogleMode(it.isAvailable(context)) }.map { mode -> // upbox: hide unavailable Google modes
+             ListPreferenceEntry(
+                 value = mode,
+                 label = { stringResource(id = mode.nameResourceId) },
+diff --git a/res/xml/device_profiles.xml b/res/xml/device_profiles.xml
+index 2a26aed..3293522 100644
+--- a/res/xml/device_profiles.xml
++++ b/res/xml/device_profiles.xml
+@@ -16,6 +16,7 @@
+ -->
+ 
+ <profiles xmlns:launcher="http://schemas.android.com/apk/res-auto" >
++    <!-- upbox: begin - neutral no-Google default workspace -->
+ 
+     <grid-option
+         launcher:name="3_by_3"
+@@ -25,7 +26,7 @@
+         launcher:numFolderColumns="3"
+         launcher:numHotseatIcons="3"
+         launcher:dbFile="launcher_3_by_3.db"
+-        launcher:defaultLayoutId="@xml/default_workspace_3x3"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:deviceCategory="phone" >
+ 
+         <display-option
+@@ -60,7 +61,7 @@
+         launcher:numExtendedHotseatIcons="6"
+         launcher:dbFile="launcher_4_by_4.db"
+         launcher:inlineNavButtonsEndSpacing="@dimen/taskbar_button_margin_split"
+-        launcher:defaultLayoutId="@xml/default_workspace_4x4"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:deviceCategory="phone|multi_display" >
+ 
+         <display-option
+@@ -125,7 +126,7 @@
+         launcher:numExtendedHotseatIcons="6"
+         launcher:dbFile="launcher.db"
+         launcher:inlineNavButtonsEndSpacing="@dimen/taskbar_button_margin_split"
+-        launcher:defaultLayoutId="@xml/default_workspace_5x5"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:deviceCategory="phone|multi_display" >
+ 
+         <display-option
+@@ -173,7 +174,7 @@
+         launcher:inlineNavButtonsEndSpacing="@dimen/taskbar_button_margin_6_5"
+         launcher:devicePaddingId="@xml/paddings_6x5"
+         launcher:dbFile="launcher_6_by_5.db"
+-        launcher:defaultLayoutId="@xml/default_workspace_6x5"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:deviceCategory="tablet|desktop" >
+ 
+         <display-option
+@@ -228,7 +229,7 @@
+         launcher:devicePaddingId="@xml/paddings_3_row"
+         launcher:gridSizeSpecsId="@xml/spec_col_count_3_row"
+         launcher:isFixedLandscape="true"
+-        launcher:defaultLayoutId="@xml/default_workspace_8x3"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:deviceCategory="phone">
+ 
+         <display-option
+@@ -248,4 +249,5 @@
+ 
+     </grid-option>
+ 
++    <!-- upbox: end -->
+ </profiles>
+diff --git a/res/xml/spec_col_count_3_row.xml b/res/xml/spec_col_count_3_row.xml
+index bbde542..d335301 100644
+--- a/res/xml/spec_col_count_3_row.xml
++++ b/res/xml/spec_col_count_3_row.xml
+@@ -14,11 +14,12 @@
+   ~ limitations under the License.
+   -->
+ <GridSizeSpecs xmlns:launcher="http://schemas.android.com/apk/res-auto">
++    <!-- upbox: begin - neutral no-Google default workspace -->
+     <GridSize
+         launcher:numGridColumns="7"
+         launcher:numGridRows="3"
+         launcher:dbFile="launcher_7_by_3.db"
+-        launcher:defaultLayoutId="@xml/default_workspace_7x3"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:minDeviceWidthPx="0"
+         launcher:minDeviceHeightPx="0"
+         />
+@@ -26,8 +27,9 @@
+         launcher:numGridColumns="8"
+         launcher:numGridRows="3"
+         launcher:dbFile="launcher_8_by_3.db"
+-        launcher:defaultLayoutId="@xml/default_workspace_8x3"
++        launcher:defaultLayoutId="@xml/default_workspace_upbox"
+         launcher:minDeviceWidthPx="0"
+         launcher:minDeviceHeightPx="2093"
+         />
++    <!-- upbox: end -->
+ </GridSizeSpecs>
+\ No newline at end of file

@@ -1,0 +1,176 @@
+diff --git a/lawnchair/src/app/lawnchair/qsb/providers/Firefox.kt b/lawnchair/src/app/lawnchair/qsb/providers/Firefox.kt
+index 0cbaa99..b8877f9 100644
+--- a/lawnchair/src/app/lawnchair/qsb/providers/Firefox.kt
++++ b/lawnchair/src/app/lawnchair/qsb/providers/Firefox.kt
+@@ -13,7 +13,7 @@ data object Firefox : QsbSearchProvider(
+     packageName = "org.mozilla.firefox",
+     action = "org.mozilla.fenix.OPEN_TAB",
+     className = "org.mozilla.fenix.IntentReceiverActivity",
+-    website = "https://play.google.com/store/apps/details?id=org.mozilla.firefox",
++    website = "market://details?id=org.mozilla.firefox", // upbox: store link via market://
+     type = QsbSearchProviderType.APP,
+     supportVoiceIntent = false,
+ ) {
+diff --git a/lawnchair/src/app/lawnchair/qsb/providers/FirefoxBeta.kt b/lawnchair/src/app/lawnchair/qsb/providers/FirefoxBeta.kt
+index 97073dc..d6ea042 100644
+--- a/lawnchair/src/app/lawnchair/qsb/providers/FirefoxBeta.kt
++++ b/lawnchair/src/app/lawnchair/qsb/providers/FirefoxBeta.kt
+@@ -13,7 +13,7 @@ data object FirefoxBeta : QsbSearchProvider(
+     packageName = "org.mozilla.firefox_beta",
+     action = "org.mozilla.fenix.OPEN_TAB",
+     className = "org.mozilla.fenix.IntentReceiverActivity",
+-    website = "https://play.google.com/store/apps/details?id=org.mozilla.firefox_beta",
++    website = "market://details?id=org.mozilla.firefox_beta", // upbox: store link via market://
+     type = QsbSearchProviderType.APP,
+     supportVoiceIntent = false,
+ ) {
+diff --git a/lawnchair/src/app/lawnchair/qsb/providers/FirefoxNightly.kt b/lawnchair/src/app/lawnchair/qsb/providers/FirefoxNightly.kt
+index 97f00b6..dbf934f 100644
+--- a/lawnchair/src/app/lawnchair/qsb/providers/FirefoxNightly.kt
++++ b/lawnchair/src/app/lawnchair/qsb/providers/FirefoxNightly.kt
+@@ -13,7 +13,7 @@ data object FirefoxNightly : QsbSearchProvider(
+     packageName = "org.mozilla.fenix",
+     action = "org.mozilla.fenix.OPEN_TAB",
+     className = "org.mozilla.fenix.IntentReceiverActivity",
+-    website = "https://play.google.com/store/apps/details?id=org.mozilla.fenix",
++    website = "market://details?id=org.mozilla.fenix", // upbox: store link via market://
+     type = QsbSearchProviderType.APP,
+     supportVoiceIntent = false,
+ ) {
+diff --git a/lawnchair/src/app/lawnchair/qsb/providers/PixelSearch.kt b/lawnchair/src/app/lawnchair/qsb/providers/PixelSearch.kt
+index 7df7281..e6fef5a 100644
+--- a/lawnchair/src/app/lawnchair/qsb/providers/PixelSearch.kt
++++ b/lawnchair/src/app/lawnchair/qsb/providers/PixelSearch.kt
+@@ -11,7 +11,7 @@ data object PixelSearch : QsbSearchProvider(
+     icon = R.drawable.ic_super_g_color,
+     themingMethod = ThemingMethod.THEME_BY_LAYER_ID,
+     packageName = "rk.android.app.pixelsearch",
+-    website = "https://play.google.com/store/apps/details?id=rk.android.app.pixelsearch",
++    website = "market://details?id=rk.android.app.pixelsearch", // upbox: store link via market://
+     type = QsbSearchProviderType.APP,
+     supportVoiceIntent = true,
+ ) {
+diff --git a/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt b/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
+index a870a08..3c3d952 100644
+--- a/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
++++ b/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
+@@ -86,35 +86,13 @@ sealed class QsbSearchProvider(
+     fun isDownloaded(context: Context) = context.packageManager.isPackageInstalled(packageName)
+ 
+     /**
+-     * Launches the search provider's page on an app market.
+-     * If no app market is installed, it tries to launch the provider's page on Google Play Store.
++     * Launches the search provider's page on any installed app market. upbox: market:// only.
++     * upbox: hidden by the preferences UI if no app handles market://details.
+      *
+      * Should only be used for [QsbSearchProviderType]s that are downloadable.
+      */
+-    fun launchOnAppMarket(context: Context) {
+-        try {
+-            context.startActivity(
+-                Intent(
+-                    Intent.ACTION_VIEW,
+-                    Uri.parse("market://details?id=$packageName"),
+-                ),
+-            )
+-        } catch (_: ActivityNotFoundException) {
+-            try {
+-                context.startActivity(
+-                    Intent(
+-                        Intent.ACTION_VIEW,
+-                        Uri.parse("https://play.google.com/store/apps/details?id=$packageName"),
+-                    ),
+-                )
+-            } catch (_: Exception) {
+-                Toast.makeText(
+-                    context,
+-                    context.getString(R.string.error_no_market_or_browser_installed),
+-                    Toast.LENGTH_SHORT,
+-                ).show()
+-            }
+-        }
++    fun launchOnAppMarket(context: Context) { // upbox: market:// only, handled by any installed store
++        app.upbox.nogoogle.StoreLinks.openMarket(context, packageName) // upbox: no Play Store website fallback
+     }
+ 
+     companion object {
+diff --git a/lawnchair/src/app/lawnchair/qsb/providers/Sesame.kt b/lawnchair/src/app/lawnchair/qsb/providers/Sesame.kt
+index ca8a5e4..043bc06 100644
+--- a/lawnchair/src/app/lawnchair/qsb/providers/Sesame.kt
++++ b/lawnchair/src/app/lawnchair/qsb/providers/Sesame.kt
+@@ -10,6 +10,6 @@ data object Sesame : QsbSearchProvider(
+     themingMethod = ThemingMethod.TINT,
+     packageName = "ninja.sesame.app.edge",
+     className = "ninja.sesame.app.edge.omni.OmniActivity",
+-    website = "https://play.google.com/store/apps/details?id=ninja.sesame.app.edge",
++    website = "market://details?id=ninja.sesame.app.edge", // upbox: store link via market://
+     type = QsbSearchProviderType.APP,
+ )
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SearchProviderPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SearchProviderPreferences.kt
+index b357c21..d717f94 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SearchProviderPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SearchProviderPreferences.kt
+@@ -43,6 +43,7 @@ fun SearchProviderPreferences(
+     val bottomSheetHandler = LocalBottomSheetHandler.current
+     val adapter = preferenceManager2().hotseatQsbProvider.getAdapter()
+     val forceWebsiteAdapter = preferenceManager2().hotseatQsbForceWebsite.getAdapter()
++    val marketAvailable = app.upbox.nogoogle.StoreLinks.canOpenMarket(context) // upbox: show store actions only with a market:// handler
+ 
+     PreferenceLayout(
+         label = stringResource(R.string.search_provider),
+@@ -55,7 +56,8 @@ fun SearchProviderPreferences(
+                 val appInstalled = qsbSearchProvider.isDownloaded(context)
+                 val selected = adapter.state.value == qsbSearchProvider
+                 val hasAppAndWebsite = qsbSearchProvider.type == QsbSearchProviderType.APP_AND_WEBSITE
+-                val showDownloadButton = qsbSearchProvider.type == QsbSearchProviderType.APP && !appInstalled
++                if (!app.upbox.nogoogle.model.NoGoogleStore.showProvider(qsbSearchProvider.type == QsbSearchProviderType.APP, appInstalled, marketAvailable)) return@forEach // upbox: hide dead app-only entries
++                val showDownloadButton = app.upbox.nogoogle.model.NoGoogleStore.showDownloadAction(qsbSearchProvider.type == QsbSearchProviderType.APP, appInstalled, marketAvailable) // upbox: hide download without market
+                 Column {
+                     val title = stringResource(id = qsbSearchProvider.name)
+                     ListItem(
+@@ -85,7 +87,7 @@ fun SearchProviderPreferences(
+                             onAppClick = { forceWebsiteAdapter.onChange(newValue = false) },
+                             onAppDownloadClick = { qsbSearchProvider.launchOnAppMarket(context = context) },
+                             onWebsiteClick = { forceWebsiteAdapter.onChange(newValue = true) },
+-                            showAppDownloadButton = !appInstalled,
++                            showAppDownloadButton = !appInstalled && marketAvailable, // upbox: hide download without market
+                         )
+                     }
+                     Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/IconPackPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/IconPackPreferences.kt
+index 4c65bc2..771eea3 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/IconPackPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/IconPackPreferences.kt
+@@ -133,6 +133,7 @@ fun IconPackGrid(
+     modifier: Modifier = Modifier,
+ ) {
+     val context = LocalContext.current
++    val canOpenMarket = app.upbox.nogoogle.StoreLinks.canOpenMarket(context) // upbox: hide store entry without market:// handler
+     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(context)
+     val preferenceInteractor = LocalPreferenceInteractor.current
+ 
+@@ -176,6 +177,7 @@ fun IconPackGrid(
+                         adapter.onChange(item.packageName)
+                     }
+                 }
++                if (canOpenMarket) { // upbox: hide "Get more icons" without a store
+                 item {
+                     val toastMessage = stringResource(R.string.error_no_market_or_browser_installed)
+                     IconPackItem(
+@@ -204,7 +206,7 @@ fun IconPackGrid(
+                                     context.startActivity(
+                                         Intent(
+                                             Intent.ACTION_VIEW,
+-                                            "https://play.google.com/store/search?q=icon+pack&c=apps".toUri(),
++                                            "market://search?q=icon+pack&c=apps".toUri(), // upbox: no Play Store website
+                                         ),
+                                     )
+                                 } catch (_: Exception) {
+@@ -214,6 +216,7 @@ fun IconPackGrid(
+                         },
+                     )
+                 }
++                } // upbox: end hide "Get more icons" without a store
+             }
+         }
+     }
