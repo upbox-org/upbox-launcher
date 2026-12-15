@@ -1,0 +1,213 @@
+diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
+index f93bdde..ce7ba63 100644
+--- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
++++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
+@@ -74,6 +74,7 @@ class LawnchairApp : LauncherApplication() {
+         instance = this
+         app.upbox.badge.UpboxBadgeController.install(this) // upbox: custom work badge
+         app.upbox.style.StyleHooks.install(this) // upbox: folder and badge styling
++        com.android.launcher3.allapps.UpboxDrawerOrgHooks.install(this) // upbox: drawer organization prefs
+         QuickStepContract.sRecentsDisabled = !recentsEnabled
+         Flowerpot.Manager.getInstance(this)
+         registerActivityLifecycleCallbacks(activityHandler)
+diff --git a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
+index 4a18e66..8094cf9 100644
+--- a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
++++ b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
+@@ -474,6 +474,7 @@ class LawnchairLauncher : QuickstepLauncher() {
+         super.onResume()
+         restartIfPending()
+         refreshPredictionContainersFromModel()
++        com.android.launcher3.allapps.UpboxDrawerOrgHooks.onLauncherResume(this) // upbox: refresh custom drawer tabs
+ 
+         dragLayer.viewTreeObserver.addOnDrawListener(
+             object : ViewTreeObserver.OnDrawListener {
+diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
+index c40ae59..e13e587 100644
+--- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
++++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
+@@ -200,6 +200,9 @@ fun CustomizeAppDialog(
+                     adapter.onChange(newSet)
+                 },
+             )
++            // upbox: begin - app tags in the customize sheet
++            app.upbox.drawer.ui.UpboxAppTagsSection(componentKey)
++            // upbox: end
+         }
+         if (context.launcher.stateManager.state != LauncherState.ALL_APPS) {
+             PreferenceGroup(heading = stringResource(R.string.gestures_label)) {
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
+index bb2e4be..738bfdc 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
+@@ -91,6 +91,13 @@ fun AppDrawerPreferences(
+             )
+             SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
+             DrawerSearchBarBottomPreference() // upbox: search bar position, ported from Fugueti
++            // upbox: begin - drawer organization (tags, custom tabs, mixed list)
++            NavigationActionPreference(
++                label = stringResource(id = R.string.upbox_drawer_org_title),
++                destination = app.lawnchair.ui.preferences.navigation.UpboxDrawerOrg,
++                subtitle = stringResource(id = R.string.upbox_drawer_org_subtitle),
++            )
++            // upbox: end
+             NavigationActionPreference(
+                 label = stringResource(R.string.suggestion_pref_screen_title),
+                 destination = Predictions,
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+index d100233..7fd5504 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+@@ -189,6 +189,11 @@ fun PreferenceNavigation(
+         composable<AppDrawerFolder>(
+             deepLinks = getDeepLink(AppDrawerFolder),
+         ) { AppDrawerFoldersPreference() }
++        // upbox: begin
++        composable<UpboxDrawerOrg>(
++            deepLinks = getDeepLink(UpboxDrawerOrg),
++        ) { app.upbox.drawer.ui.UpboxDrawerOrgPreferences() }
++        // upbox: end
+ 
+         composable<Search>(
+             deepLinks = getDeepLink(Search()),
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+index 3b6e66a..50413aa 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+@@ -197,6 +197,12 @@ data object AppDrawerFolder : PreferenceRoute, PreferenceDeepLink {
+     override val deepLink = "$URI/app-drawer-folder"
+ }
+ 
++// upbox: begin
++@Serializable
++data object UpboxDrawerOrg : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/upbox-drawer-org"
++}
++// upbox: end
+ @Serializable
+ data class AppDrawerAppListToFolder(val id: Int) : PreferenceRoute
+ 
+diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
+index a05e97a..e0c3839 100644
+--- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
++++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
+@@ -677,6 +677,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+         reset(true /* animate */, !isSearching() && !keepSearchFocus /* exitSearch */);
+ 
+         mWorkManager.onActivePageChanged(currentActivePage);
++        UpboxDrawerOrgHooks.onActivePageChanged(this, currentActivePage); // upbox: custom drawer tabs
+     }
+ 
+     protected void rebindAdapters() {
+@@ -765,6 +766,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.MAIN).mRecyclerView);
+         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.WORK).mRecyclerView);
+         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.SEARCH).mRecyclerView);
++        UpboxDrawerOrgHooks.onTabsBound(this); // upbox: configure custom drawer tabs
+     }
+ 
+     /**
+@@ -1285,6 +1287,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+         if (mHasPrivateApps) {
+             mPrivateProfileManager.reset();
+         }
++        UpboxDrawerOrgHooks.onAppsUpdated(this); // upbox: refresh custom drawer filters
+ 
+         mActivityContext.getStatsLogManager().logger()
+                 .withCardinality(mAllAppsStore.getApps().length)
+@@ -1511,15 +1514,21 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+ 
+     private void setDeviceManagementResources() {
+         if (mActivityContext.getStringCache() != null) {
++            // upbox: begin - custom/mixed tab strips may not contain the stock tab ids
+             Button personalTab = findViewById(R.id.tab_personal);
+-            personalTab.setText(R.string.all_apps_personal_tab);
+-            personalTab.setAllCaps(false);
+-            FontManager.INSTANCE.get(getContext()).setCustomFont(personalTab, R.id.font_button);
++            if (personalTab != null) {
++                personalTab.setText(R.string.all_apps_personal_tab);
++                personalTab.setAllCaps(false);
++                FontManager.INSTANCE.get(getContext()).setCustomFont(personalTab, R.id.font_button);
++            }
+ 
+             Button workTab = findViewById(R.id.tab_work);
+-            workTab.setText(R.string.all_apps_work_tab);
+-            workTab.setAllCaps(false);
+-            FontManager.INSTANCE.get(getContext()).setCustomFont(workTab, R.id.font_button);
++            if (workTab != null) {
++                workTab.setText(R.string.all_apps_work_tab);
++                workTab.setAllCaps(false);
++                FontManager.INSTANCE.get(getContext()).setCustomFont(workTab, R.id.font_button);
++            }
++            // upbox: end
+         }
+     }
+ 
+@@ -1527,6 +1536,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+      * Returns true if the container has work apps.
+      */
+     public boolean shouldShowTabs() {
++        // upbox: begin - custom tabs and the mixed list can show tabs without work apps
++        if (UpboxDrawerOrgHooks.shouldShowTabs(this, mHasWorkApps)) {
++            return true;
++        }
++        // upbox: end
+         return mHasWorkApps;
+     }
+ 
+@@ -1912,8 +1926,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+         void applyPadding() {
+             if (mRecyclerView != null) {
+                 int bottomOffset = 0;
+-                if (isWork() && mWorkManager.getWorkUtilityView() != null) {
++                // upbox: begin - work FAB also reserves space in mixed/custom lists
++                boolean upboxWorkUtility = isWork()
++                        || UpboxDrawerOrgHooks.usesWorkUtility(
++                                ActivityAllAppsContainerView.this, this);
++                if (upboxWorkUtility && mWorkManager.getWorkUtilityView() != null) {
+                     bottomOffset = mInsets.bottom + mWorkManager.getWorkUtilityView().getHeight();
++                // upbox: end
+                 } else if (isMain() && mPrivateProfileManager != null) {
+                     Optional<AdapterItem> privateSpaceHeaderItem = mAppsList.getAdapterItems()
+                             .stream()
+diff --git a/src/com/android/launcher3/allapps/WorkProfileManager.java b/src/com/android/launcher3/allapps/WorkProfileManager.java
+index aaffb08..fceb25b 100644
+--- a/src/com/android/launcher3/allapps/WorkProfileManager.java
++++ b/src/com/android/launcher3/allapps/WorkProfileManager.java
+@@ -119,11 +119,17 @@ public class WorkProfileManager extends UserProfileManager
+         if (mWorkUtilityView != null) {
+             updateWorkUtilityViews(mAllApps.getCurrentPage());
+         }
+-        if (getCurrentState() == STATE_ENABLED) {
++        // upbox: begin - defer work button inflation until the launcher container is attached
++        if (getCurrentState() == STATE_ENABLED
++                && UpboxDrawerOrgHooks.canAttachWorkUtility(mAllApps)) {
+             attachWorkUtilityViews();
+         } else if (getCurrentState() == STATE_DISABLED) {
+             detachWorkUtilityViews();
+         }
++        // upbox: end
++        // upbox: begin - keep the work button reachable in mixed/custom lists
++        UpboxDrawerOrgHooks.onWorkStateChanged(mAllApps);
++        // upbox: end
+     }
+ 
+     /**
+diff --git a/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java b/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
+index 534157f..5fd98d8 100644
+--- a/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
++++ b/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
+@@ -74,6 +74,13 @@ public class PersonalWorkSlidingTabStrip extends LinearLayout implements PageInd
+      * Highlights tab with index pos
+      */
+     public void updateTabTextColor(int pos) {
++        // upbox: begin - custom tab strips keep the selected tab, not the pager page index
++        int upboxPos = com.android.launcher3.allapps.UpboxDrawerOrgHooks.tabIndexForSelection(
++                this, pos);
++        if (upboxPos >= 0) {
++            pos = upboxPos;
++        }
++        // upbox: end
+         for (int i = 0; i < getChildCount(); i++) {
+             Button tab = (Button) getChildAt(i);
+             tab.setSelected(i == pos);

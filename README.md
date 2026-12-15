@@ -61,7 +61,7 @@ adb install -r out/upbox-<shortsha>.apk
 
 `build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. It reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
 
-`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
+`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
 
 The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent` objects) runs in the app module because it needs Android classes:
 
@@ -214,6 +214,36 @@ The calculation logic for header, tab transformation, settled row state, list pa
 
 Together 233 changed lines (budget 250). Emulator screenshots with work profile: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png` and `out/screens/sheet-rename-{top,bottom}-keyboard.png`.
 
+## App drawer organization
+
+**Existing Lawnchair features reused:** Lawnchair already provides app drawer folders (stored in its Room database), hidden apps, the Personal/Work tabs and the work-profile badge. This feature does not duplicate the folder database or hidden apps: tags and tabs are assignments independent of folders, hidden apps stay filtered out, and the existing tab strip, `AllAppsPagedView`, work-profile filter, work badge and `WorkUtilityView` are reused. The stock Personal/Work tabs remain unchanged when neither custom tabs nor the mixed list is enabled.
+
+- **Tags:** long-press an app > **Customize** shows a **Tags** section with every existing tag as a toggle and a field to add a new tag. An app can have any number of tags. Keys are full `ComponentKey` strings (`component#userSerial`), so a work-profile copy of an app has separate tags from the personal copy. Tags work for both profiles.
+- **Tag management:** **App drawer settings > Drawer organization** lists tags with their app count. Tapping a tag allows **Rename**, **Merge into another tag** and **Delete**; renaming, merging and deleting also update the tags referenced by custom tabs.
+- **Custom tabs:** the same screen lists custom tabs with a visibility switch; tapping a tab edits its name, filter mode (**any selected tag**, **all selected tags** or **manual app list**) and tags or apps (the app picker lists both personal and work apps, with work apps labelled **(work)**). Tabs can be reordered with **Move up/Move down** and deleted. The **All** tab is always present whenever custom/mixed tabs are active and cannot be hidden.
+- **Combination with Personal/Work:** without a work profile only **All** and enabled custom tabs appear. With a work profile and the mixed list off, the tabs are **All / Personal / Work / custom tabs**; custom tabs filter apps from both profiles and show the work badge on work apps. The **Work** tab keeps its stock behaviour and hides the profile badge.
+- **Mixed list:** **Mixed personal and work list** (default off) replaces the separate Personal/Work tabs with one mixed **All** list (plus custom tabs if configured). Work apps keep their work badge, and the **Pause work apps** button is shown on mixed/custom lists as well. While paused, work apps are hidden from those lists and the button becomes **Unpause**, so it stays reachable without a separate Work tab.
+- **Pinned tabs:** custom and mixed tabs use the same `PersonalWorkSlidingTabStrip` inside `FloatingHeaderView` and the existing pinned-tab geometry. They keep working in both search-bar positions, including the recents row, scrolling snap and bottom-search-bar pause button spacing.
+- **Backup:** all settings live in the backed-up main launcher preferences (`com.android.launcher3.prefs`) under `upbox_drawer_tags` (tag catalog and app assignments JSON), `upbox_drawer_tabs` (tab definitions JSON) and `upbox_drawer_mixed_list` (boolean). Work-profile keys in tags and manual tab app lists are remapped during backup restore like `IconOverride` and `pref_appNameMap`; `PreferenceManager2.kt` is untouched. Missing keys mean stock behaviour.
+
+The Android-free model is in `upbox/src/app/upbox/drawer/model/` (`DrawerTags.kt`, `DrawerTabs.kt`, `DrawerOrgStore.kt`); the Android binding is `UpboxDrawerOrgHooks.java` and the Compose UI is `DrawerOrgUi.kt`. Tests cover the tag model (assignments, work keys, rename/delete/merge, JSON), tab filtering (tags any/all, manual lists, profiles, work badges), mixed list tabs and the backup round trip through the preferences XML (`DrawerTagsTest`, `DrawerTabsTest`, `DrawerBackupRoundTripTest`).
+
+### Upstream hooks
+
+| File | Lines | Content |
+| --- | --- | --- |
+| `LawnchairApp.kt` | 77 | installs the `upbox_drawer_*` preferences listener |
+| `LawnchairLauncher.kt` | 477 | refreshes the open drawer after settings changes |
+| `CustomizeDialog.kt` | 203–205 | app tags section in the customize sheet |
+| `AppDrawerPreferences.kt` | 94–100 | **Drawer organization** settings entry |
+| `PreferenceRoutes.kt` | 200–205 | route for the settings screen |
+| `PreferenceNavigation.kt` | 192–196 | registers the settings screen |
+| `ActivityAllAppsContainerView.java` | 680, 769, 1290, 1517–1531, 1539–1543, 1929–1935 | page changes, tab binding, list updates, null-safe stock tab ids, tab bar visibility, work FAB padding |
+| `WorkProfileManager.java` | 122–132 | defers work-button inflation until attached and keeps the button reachable in mixed/custom lists |
+| `PersonalWorkSlidingTabStrip.java` | 77–83 | selects the active custom tab instead of the pager page index |
+
+Together 71 changed lines (budget 200).
+
 ## Popup menus
 
 Long-press menus on empty home screen and on app icons always remain fully usable. Placement keeps the popup inside the drag layer minus status and navigation bar insets: preferably above, otherwise below the target, otherwise centered in the usable area (without arrow). If the menu is still taller than the available height, the entries go into a scroll area with an always-visible scrollbar, fade edges at the clipped sides and a last entry that is only partly visible. Menus that fit stay unchanged and do not scroll. Stock open/close animations are preserved, accessibility order starts at the first entry, and TalkBack gets the scroll area's scroll actions.
@@ -353,6 +383,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `0600`–`0699` | nogoogle | 150 |
 | `0700`–`0799` | styling | 120 |
 | `0800`–`0899` | actions | 120 |
+| `0900`–`0999` | drawerorg | 200 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 

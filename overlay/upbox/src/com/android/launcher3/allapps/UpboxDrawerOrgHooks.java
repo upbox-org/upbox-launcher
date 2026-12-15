@@ -1,0 +1,581 @@
+// upbox: Android binding for app tags, custom drawer tabs and the mixed personal/work list.
+// Lives in the launcher3 allapps package so the upstream hooks stay one line each.
+package com.android.launcher3.allapps;
+
+import static com.android.launcher3.allapps.ActivityAllAppsContainerView.AdapterHolder.MAIN;
+import static com.android.launcher3.allapps.ActivityAllAppsContainerView.AdapterHolder.SEARCH;
+import static com.android.launcher3.allapps.ActivityAllAppsContainerView.AdapterHolder.WORK;
+
+import android.content.Context;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.Nullable;
+
+import app.lawnchair.LawnchairLauncher;
+import app.lawnchair.font.FontManager;
+import app.lawnchair.theme.color.tokens.ColorStateListTokens;
+import app.lawnchair.theme.drawable.DrawableTokens;
+import app.upbox.drawer.UpboxDrawerOrgPrefs;
+import app.upbox.drawer.model.CustomTab;
+import app.upbox.drawer.model.DrawerApp;
+import app.upbox.drawer.model.DrawerOrgConfig;
+import app.upbox.drawer.model.DrawerTab;
+import app.upbox.drawer.model.DrawerTabFilter;
+import app.upbox.drawer.model.DrawerTabKind;
+import app.upbox.drawer.model.DrawerTabs;
+import app.upbox.drawer.model.DrawerTabsConfig;
+import com.android.launcher3.LauncherFiles;
+import com.android.launcher3.R;
+import com.android.launcher3.model.data.AppInfo;
+import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.workprofile.PersonalWorkSlidingTabStrip;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.function.Predicate;
+
+public final class UpboxDrawerOrgHooks {
+    private static final String TAG = "UpboxDrawerOrg";
+
+    private static final Map<ActivityAllAppsContainerView<?>, State> STATES = new WeakHashMap<>();
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static volatile long sRevision = 0;
+    private static volatile boolean sInstalled = false;
+    private static boolean sRefreshPosted = false;
+
+    private static final class State {
+        boolean dynamic = false;
+        long boundRevision = -1;
+        String selectedTabId = DrawerTabs.ID_ALL;
+        String lastNonWorkTabId = DrawerTabs.ID_ALL;
+        String tabsSignature = "";
+        List<DrawerTab> tabs = Collections.emptyList();
+    }
+
+    private UpboxDrawerOrgHooks() {
+    }
+
+    private static State state(ActivityAllAppsContainerView<?> container) {
+        State state = STATES.get(container);
+        if (state == null) {
+            state = new State();
+            STATES.put(container, state);
+        }
+        return state;
+    }
+
+    public static void install(Context context) {
+        if (sInstalled) {
+            return;
+        }
+        sInstalled = true;
+        Context appContext = context.getApplicationContext();
+        appContext.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY,
+                Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener((prefs, key) -> {
+            if (key == null || key.startsWith("upbox_drawer_")) {
+                requestRefresh();
+            }
+        });
+    }
+
+    public static void onPreferencesChanged(Context context) {
+        requestRefresh();
+    }
+
+    private static void requestRefresh() {
+        sRevision++;
+        if (!sInstalled || sRefreshPosted) {
+            return;
+        }
+        sRefreshPosted = true;
+        MAIN_HANDLER.post(() -> {
+            sRefreshPosted = false;
+            LawnchairLauncher launcher = LawnchairLauncher.Companion.getInstance();
+            if (launcher != null) {
+                onLauncherResume(launcher);
+            }
+        });
+    }
+
+    /** Refreshes the open drawer after settings/tags/tabs changed, without restarting. */
+    public static void onLauncherResume(LawnchairLauncher launcher) {
+        ActivityAllAppsContainerView<?> container = launcher.getAppsView();
+        if (container == null) {
+            return;
+        }
+        State state = state(container);
+        if (state.boundRevision == sRevision) {
+            return;
+        }
+        if (container.isSearching()) {
+            return;
+        }
+        state.boundRevision = sRevision;
+        container.rebindAdapters(true);
+    }
+
+    /** Whether the tab bar must be shown (stock work tabs, custom tabs or mixed mode). */
+    public static boolean shouldShowTabs(
+            ActivityAllAppsContainerView<?> container, boolean hasWorkApps) {
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        return DrawerTabs.INSTANCE.isDynamicMode(
+                config.getTabs(), hasWorkProfile(container, hasWorkApps));
+    }
+
+    /** Called after the stock adapters/pages are set up in rebindAdapters(). */
+    public static void onTabsBound(ActivityAllAppsContainerView<?> container) {
+        State state = state(container);
+        state.boundRevision = sRevision;
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        DrawerTabsConfig tabsConfig = config.getTabs();
+        boolean hasWork = hasWorkProfile(container, container.getWorkManager().hasWorkApps());
+        if (!DrawerTabs.INSTANCE.isDynamicMode(tabsConfig, hasWork)) {
+            state.dynamic = false;
+            state.tabs = Collections.emptyList();
+            state.tabsSignature = "";
+            AllAppsRecyclerView workRv = container.mAH.get(WORK).mRecyclerView;
+            if (workRv != null) {
+                workRv.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
+        state.dynamic = true;
+        state.tabsSignature = tabsSignature(tabsConfig);
+        List<DrawerTab> tabs = DrawerTabs.INSTANCE.activeTabs(tabsConfig, hasWork);
+        state.tabs = tabs;
+        if (DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId) == null) {
+            String fallback = DrawerTabs.INSTANCE.findTab(tabs, state.lastNonWorkTabId) != null
+                    && !DrawerTabs.ID_WORK.equals(state.lastNonWorkTabId)
+                    ? state.lastNonWorkTabId : firstNonWorkTabId(tabs);
+            state.selectedTabId = fallback != null ? fallback : DrawerTabs.ID_ALL;
+        }
+        if (!DrawerTabs.ID_WORK.equals(state.selectedTabId)) {
+            state.lastNonWorkTabId = state.selectedTabId;
+        }
+        buildTabStrip(container, state, tabs);
+        applyState(container, state, tabs, config, hasWork, false);
+        Log.d(TAG, "configured tabs=" + tabs.size() + " selected=" + state.selectedTabId
+                + " hasWork=" + hasWork + " mixed=" + tabsConfig.getMixedList());
+    }
+
+    public static void onTabsUnbound(ActivityAllAppsContainerView<?> container) {
+        State state = STATES.get(container);
+        if (state != null) {
+            state.dynamic = false;
+            state.tabs = Collections.emptyList();
+            state.tabsSignature = "";
+            state.boundRevision = sRevision;
+        }
+    }
+
+    /** Called after the PagedView/WorkProfileManager handled a page change. */
+    public static void onActivePageChanged(
+            ActivityAllAppsContainerView<?> container, int currentActivePage) {
+        State state = STATES.get(container);
+        if (state == null || !state.dynamic) {
+            return;
+        }
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        boolean hasWork = hasWorkProfile(container, container.getWorkManager().hasWorkApps());
+        List<DrawerTab> tabs = DrawerTabs.INSTANCE.activeTabs(config.getTabs(), hasWork);
+        if (tabs.isEmpty()) {
+            return;
+        }
+        state.tabs = tabs;
+        if (currentActivePage == SEARCH) {
+            syncWorkUtility(container, state, tabs, hasWork);
+            return;
+        }
+        if (currentActivePage == WORK
+                && DrawerTabs.INSTANCE.findTab(tabs, DrawerTabs.ID_WORK) != null) {
+            state.selectedTabId = DrawerTabs.ID_WORK;
+            applyState(container, state, tabs, config, hasWork, false);
+            return;
+        }
+        if (currentActivePage == MAIN) {
+            DrawerTab selected = DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId);
+            if (selected == null || selected.getKind() == DrawerTabKind.WORK) {
+                String target = state.lastNonWorkTabId;
+                DrawerTab candidate = DrawerTabs.INSTANCE.findTab(tabs, target);
+                if (candidate == null || candidate.getKind() == DrawerTabKind.WORK) {
+                    target = firstNonWorkTabId(tabs);
+                }
+                if (target != null) {
+                    state.selectedTabId = target;
+                    state.lastNonWorkTabId = target;
+                }
+            }
+            applyState(container, state, tabs, config, hasWork, false);
+        }
+    }
+
+    /** Called from ActivityAllAppsContainerView.onAppsUpdated after the lists updated. */
+    public static void onAppsUpdated(ActivityAllAppsContainerView<?> container) {
+        State state = STATES.get(container);
+        if (state == null) {
+            return;
+        }
+        if (!state.dynamic) {
+            state.boundRevision = sRevision;
+            return;
+        }
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        DrawerTabsConfig tabsConfig = config.getTabs();
+        String signature = tabsSignature(tabsConfig);
+        if (!signature.equals(state.tabsSignature)) {
+            state.boundRevision = -1;
+            MAIN_HANDLER.post(() -> {
+                State current = STATES.get(container);
+                if (current != null && current.boundRevision != sRevision && !container.isSearching()) {
+                    current.boundRevision = sRevision;
+                    container.rebindAdapters(true);
+                }
+            });
+            return;
+        }
+        boolean hasWork = hasWorkProfile(container, container.getWorkManager().hasWorkApps());
+        List<DrawerTab> tabs = DrawerTabs.INSTANCE.activeTabs(tabsConfig, hasWork);
+        if (tabs.isEmpty()) {
+            return;
+        }
+        state.tabs = tabs;
+        if (DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId) == null) {
+            String fallback = firstNonWorkTabId(tabs);
+            state.selectedTabId = fallback != null ? fallback : DrawerTabs.ID_ALL;
+        }
+        applyState(container, state, tabs, config, hasWork, false);
+    }
+
+    /** Called after WorkProfileManager changed its state (pause/resume/transition). */
+    public static void onWorkStateChanged(ActivityAllAppsContainerView<?> container) {
+        State state = STATES.get(container);
+        if (state == null || !state.dynamic) {
+            return;
+        }
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        boolean hasWork = hasWorkProfile(container, container.getWorkManager().hasWorkApps());
+        List<DrawerTab> tabs = DrawerTabs.INSTANCE.activeTabs(config.getTabs(), hasWork);
+        if (tabs.isEmpty()) {
+            return;
+        }
+        state.tabs = tabs;
+        applyState(container, state, tabs, config, hasWork, false);
+    }
+
+    /** Defer inflating the work utility button until the launcher container is attached. */
+    public static boolean canAttachWorkUtility(ActivityAllAppsContainerView<?> container) {
+        return container.isAttachedToWindow();
+    }
+
+    /** True when the mixed/custom list shows work apps and needs bottom padding for the button. */
+    public static boolean usesWorkUtility(
+            ActivityAllAppsContainerView<?> container,
+            ActivityAllAppsContainerView<?>.AdapterHolder holder) {
+        State state = STATES.get(container);
+        if (state == null || !state.dynamic) {
+            return false;
+        }
+        if (holder != container.mAH.get(MAIN)) {
+            return false;
+        }
+        WorkProfileManager work = container.getWorkManager();
+        if (work == null || work.getWorkUtilityView() == null) {
+            return false;
+        }
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        boolean hasWork = hasWorkProfile(container, work.hasWorkApps());
+        if (!hasWork) {
+            return false;
+        }
+        List<DrawerTab> tabs = DrawerTabs.INSTANCE.activeTabs(config.getTabs(), hasWork);
+        DrawerTab selected = DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId);
+        return DrawerTabs.INSTANCE.showsWorkUtility(selected, hasWork);
+    }
+
+    private static void buildTabStrip(
+            ActivityAllAppsContainerView<?> container, State state, List<DrawerTab> tabs) {
+        PersonalWorkSlidingTabStrip strip = container.findViewById(R.id.tabs);
+        if (strip == null) {
+            return;
+        }
+        strip.removeAllViews();
+        Context context = container.getContext();
+        int margin = dp(context, 4);
+        FontManager fontManager = FontManager.INSTANCE.get(context);
+        for (DrawerTab tab : tabs) {
+            Button button = new Button(context);
+            button.setAllCaps(false);
+            button.setText(titleForTab(context, tab));
+            button.setContentDescription(titleForTab(context, tab));
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            button.setGravity(Gravity.CENTER);
+            button.setSingleLine(true);
+            button.setEllipsize(TextUtils.TruncateAt.END);
+            button.setIncludeFontPadding(false);
+            button.setMinimumWidth(0);
+            button.setMinimumHeight(0);
+            button.setPadding(0, 0, 0, 0);
+            button.setStateListAnimator(null);
+            button.setBackground(DrawableTokens.AllAppsTabsBackground.resolve(context));
+            button.setTextColor(ColorStateListTokens.AllAppsTabText.resolve(context));
+            fontManager.setCustomFont(button, R.id.font_body_medium);
+            button.setTag(tab.getId());
+            if (DrawerTabKind.PERSONAL == tab.getKind()) {
+                button.setId(R.id.tab_personal);
+            } else if (DrawerTabKind.WORK == tab.getKind()) {
+                button.setId(R.id.tab_work);
+            } else {
+                button.setId(View.generateViewId());
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+            lp.setMarginStart(margin);
+            lp.setMarginEnd(margin);
+            button.setOnClickListener(v -> onTabClicked(container, state, tab.getId()));
+            strip.addView(button, lp);
+        }
+        strip.setVisibility(View.VISIBLE);
+    }
+
+    private static String titleForTab(Context context, DrawerTab tab) {
+        switch (tab.getKind()) {
+            case ALL:
+                return context.getString(R.string.upbox_drawer_all_tab);
+            case PERSONAL:
+                return context.getString(R.string.all_apps_personal_tab);
+            case WORK:
+                return context.getString(R.string.all_apps_work_tab);
+            case CUSTOM:
+            default:
+                CustomTab custom = tab.getCustom();
+                return custom != null && !custom.getTitle().isEmpty()
+                        ? custom.getTitle() : tab.getTitle();
+        }
+    }
+
+    private static void onTabClicked(
+            ActivityAllAppsContainerView<?> container, State state, String tabId) {
+        if (!state.dynamic) {
+            return;
+        }
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        boolean hasWork = hasWorkProfile(container, container.getWorkManager().hasWorkApps());
+        List<DrawerTab> tabs = DrawerTabs.INSTANCE.activeTabs(config.getTabs(), hasWork);
+        DrawerTab tab = DrawerTabs.INSTANCE.findTab(tabs, tabId);
+        if (tab == null) {
+            return;
+        }
+        state.tabs = tabs;
+        if (tab.getKind() == DrawerTabKind.WORK) {
+            state.selectedTabId = DrawerTabs.ID_WORK;
+            updateSelection(container, state);
+            if (container.mViewPager != null) {
+                container.mViewPager.snapToPage(WORK);
+            }
+            if (container.mViewPager == null || container.mViewPager.getNextPage() != WORK) {
+                applyState(container, state, tabs, config, hasWork, false);
+            } else {
+                syncWorkUtility(container, state, tabs, hasWork);
+                applyPadding(container);
+            }
+            return;
+        }
+        state.lastNonWorkTabId = tabId;
+        state.selectedTabId = tabId;
+        boolean onWorkPage = container.getCurrentPage() == WORK;
+        applyState(container, state, tabs, config, hasWork, !onWorkPage);
+        if (onWorkPage && container.mViewPager != null) {
+            container.mViewPager.snapToPage(MAIN);
+        }
+    }
+
+    private static void applyState(
+            ActivityAllAppsContainerView<?> container,
+            State state,
+            List<DrawerTab> tabs,
+            DrawerOrgConfig config,
+            boolean hasWork,
+            boolean resetList) {
+        DrawerTab selected = DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId);
+        if (selected == null) {
+            String fallback = firstNonWorkTabId(tabs);
+            state.selectedTabId = fallback != null ? fallback : DrawerTabs.ID_ALL;
+            selected = DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId);
+        }
+        if (selected == null) {
+            return;
+        }
+        boolean hasWorkTab = DrawerTabs.INSTANCE.findTab(tabs, DrawerTabs.ID_WORK) != null;
+        AllAppsRecyclerView workRv = container.mAH.get(WORK).mRecyclerView;
+        if (workRv != null) {
+            workRv.setVisibility(hasWorkTab ? View.VISIBLE : View.GONE);
+        }
+        if (!hasWorkTab && container.mViewPager != null
+                && container.mViewPager.getNextPage() != MAIN) {
+            container.mViewPager.setCurrentPage(MAIN);
+        }
+        if (selected.getKind() != DrawerTabKind.WORK) {
+            updateMainFilter(container, selected, config, hasWork);
+        }
+        updateSelection(container, state);
+        syncWorkUtility(container, state, tabs, hasWork);
+        applyPadding(container);
+        if (resetList && !container.isSearching()) {
+            container.reset(true);
+        }
+    }
+
+    private static void updateMainFilter(
+            ActivityAllAppsContainerView<?> container,
+            DrawerTab tab,
+            DrawerOrgConfig config,
+            boolean hasWork) {
+        WorkProfileManager work = container.getWorkManager();
+        PrivateProfileManager privateManager = container.getPrivateProfileManager();
+        Predicate<ItemInfo> workMatcher = work.getItemInfoMatcher();
+        Predicate<ItemInfo> privateMatcher = privateManager != null
+                ? privateManager.getItemInfoMatcher() : null;
+        boolean workVisible = work.shouldShowWorkApps();
+        Predicate<ItemInfo> filter = info -> {
+            if (!(info instanceof AppInfo app)) {
+                return false;
+            }
+            if (privateMatcher != null && privateMatcher.test(info)) {
+                return false;
+            }
+            boolean isWork = workMatcher.test(info);
+            String key = app.toComponentKey().toString();
+            DrawerApp appDesc = new DrawerApp(key, isWork, false);
+            return DrawerTabFilter.INSTANCE.matches(
+                    tab, appDesc, config.getTags(), hasWork, workVisible);
+        };
+        container.mAH.get(MAIN).mAppsList.updateItemFilter(filter);
+    }
+
+    private static void updateSelection(
+            ActivityAllAppsContainerView<?> container, State state) {
+        PersonalWorkSlidingTabStrip strip = container.findViewById(R.id.tabs);
+        if (strip == null) {
+            return;
+        }
+        strip.setTag(state.selectedTabId);
+        for (int i = 0; i < strip.getChildCount(); i++) {
+            View child = strip.getChildAt(i);
+            Object tag = child.getTag();
+            child.setSelected(tag != null && tag.equals(state.selectedTabId));
+        }
+    }
+
+    /** Custom tab strips select by tab id instead of the pager's page index. */
+    public static int tabIndexForSelection(View strip, int fallback) {
+        if (!(strip instanceof android.view.ViewGroup group)) {
+            return -1;
+        }
+        Object selected = strip.getTag();
+        if (!(selected instanceof String)) {
+            return -1;
+        }
+        for (int i = 0; i < group.getChildCount(); i++) {
+            Object tag = group.getChildAt(i).getTag();
+            if (selected.equals(tag)) {
+                return i;
+            }
+        }
+        return fallback;
+    }
+
+    private static void syncWorkUtility(
+            ActivityAllAppsContainerView<?> container,
+            State state,
+            List<DrawerTab> tabs,
+            boolean hasWork) {
+        WorkProfileManager work = container.getWorkManager();
+        if (work == null) {
+            return;
+        }
+        if (!hasWork) {
+            if (work.getWorkUtilityView() != null) {
+                work.detachWorkUtilityViews();
+            }
+            return;
+        }
+        DrawerTab selected = DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId);
+        boolean searching = container.isSearching();
+        boolean show = !searching && DrawerTabs.INSTANCE.showsWorkUtility(selected, hasWork);
+        if (show && work.getWorkUtilityView() == null) {
+            if (!container.isAttachedToWindow()) {
+                return;
+            }
+            work.attachWorkUtilityViews();
+        }
+        WorkUtilityView view = work.getWorkUtilityView();
+        if (view == null) {
+            return;
+        }
+        boolean paused = work.getCurrentState() == UserProfileManager.STATE_DISABLED;
+        Context context = container.getContext();
+        TextView pauseText = view.findViewById(R.id.pause_text);
+        String label = context.getString(
+                paused ? R.string.work_apps_enable_btn_text : R.string.work_apps_pause_btn_text);
+        if (pauseText != null) {
+            pauseText.setText(label);
+        }
+        view.getWorkFAB().setContentDescription(label);
+        view.getWorkFAB().setOnClickListener(v -> work.setWorkProfileEnabled(paused));
+        if (show) {
+            view.animateVisibility(true);
+        } else {
+            view.animateVisibility(false);
+        }
+        view.post(() -> applyPadding(container));
+    }
+
+    private static void applyPadding(ActivityAllAppsContainerView<?> container) {
+        if (container.mAH.get(MAIN) != null) {
+            container.mAH.get(MAIN).applyPadding();
+        }
+        if (container.mAH.get(WORK) != null) {
+            container.mAH.get(WORK).applyPadding();
+        }
+    }
+
+    @Nullable
+    private static String firstNonWorkTabId(List<DrawerTab> tabs) {
+        for (DrawerTab tab : tabs) {
+            if (tab.getKind() != DrawerTabKind.WORK) {
+                return tab.getId();
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasWorkProfile(
+            ActivityAllAppsContainerView<?> container, boolean hasWorkApps) {
+        WorkProfileManager work = container.getWorkManager();
+        if (work == null) {
+            return hasWorkApps;
+        }
+        return hasWorkApps || work.hasWorkApps() || work.getProfileUser() != null;
+    }
+
+    private static String tabsSignature(DrawerTabsConfig config) {
+        return config.toJson() + "|" + config.getMixedList();
+    }
+
+    private static int dp(Context context, int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+}

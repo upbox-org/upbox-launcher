@@ -23,6 +23,9 @@ import app.upbox.backup.model.KeyProfileRemap
 import app.upbox.backup.model.ProfileMapping
 import app.upbox.backup.model.SafeXml
 import app.upbox.backup.model.WalFolding
+import app.upbox.drawer.model.DrawerOrgStore
+import app.upbox.drawer.model.DrawerTagCatalog
+import app.upbox.drawer.model.DrawerTabsConfig
 import com.android.launcher3.LauncherPrefs
 import java.io.File
 import java.io.InputStream
@@ -117,17 +120,23 @@ object BackupStore {
         runCatching {
             when (node.tagName) {
                 "string" -> {
+                    val text = node.textContent ?: ""
                     if (name == KeyProfileRemap.APP_NAME_MAP_KEY) {
-                        val result = KeyProfileRemap.remapAppNameMapJson(
-                            node.textContent ?: "",
-                            mapping,
-                        )
+                        val result = KeyProfileRemap.remapAppNameMapJson(text, mapping)
                         if (result.dropped > 0) {
                             Log.w(TAG, "Dropped ${result.dropped} app label(s) for unmatched profiles")
                         }
                         editor.putString(name, result.json)
+                    } else if (name == DrawerOrgStore.KEY_TAGS) {
+                        val remapped = DrawerTagCatalog.fromJson(text)
+                            .remapAppKeys { KeyProfileRemap.remapComponentKey(it, mapping) }
+                        editor.putString(name, remapped.toJson())
+                    } else if (name == DrawerOrgStore.KEY_TABS) {
+                        val remapped = DrawerTabsConfig.fromJson(text)
+                            .remapAppKeys { KeyProfileRemap.remapComponentKey(it, mapping) }
+                        editor.putString(name, remapped.toJson())
                     } else {
-                        editor.putString(name, node.textContent ?: "")
+                        editor.putString(name, text)
                     }
                 }
                 "int" -> editor.putInt(name, value.toInt())

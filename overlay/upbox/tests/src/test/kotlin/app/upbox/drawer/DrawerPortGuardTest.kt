@@ -38,7 +38,11 @@ class DrawerPortGuardTest {
     private fun workRoot(): File {
         var current = File(System.getProperty("user.dir")).absoluteFile
         while (current.parentFile != null) {
-            if (current.resolve("src/com/android/launcher3/allapps").isDirectory) {
+            // The applied work/ root has both the upstream allapps sources and upbox/src; the
+            // overlay's mirrored package directory alone must not stop the search early.
+            if (current.resolve("src/com/android/launcher3/allapps").isDirectory &&
+                current.resolve("upbox/src").isDirectory
+            ) {
                 return current
             }
             current = current.parentFile

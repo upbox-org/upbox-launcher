@@ -291,6 +291,60 @@ Zusammen 233 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
 Arbeitsprofil: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png`
 und `out/screens/sheet-rename-{top,bottom}-keyboard.png`.
 
+## App-Drawer-Organisation
+
+**Vorhandene Lawnchair-Funktionen werden wiederverwendet:** Lawnchair hat
+bereits Drawer-Ordner (in der Room-Datenbank), ausgeblendete Apps, die
+Personal/Work-Tabs und das Arbeitsprofil-Badge. Tags und Tabs sind unabhängig
+von Ordnern und ersetzen weder Ordner noch ausgeblendete Apps; Tabs nutzen die
+vorhandene Tab-Leiste, `AllAppsPagedView`, den Profilfilter, das Arbeits-Badge
+und `WorkUtilityView`. Ohne eigene Tabs und ohne gemischte Liste bleiben die
+normalen Personal/Work-Tabs unverändert.
+
+- **Tags:** Langer Druck auf eine App > **Anpassen** zeigt den Bereich **Tags**
+  mit allen vorhandenen Tags zum Umschalten und einem Feld für neue Tags.
+  Jede App kann beliebig viele Tags haben. Die Schlüssel sind vollständige
+  `ComponentKey`-Strings (`component#userSerial`), sodass Arbeitsprofil-Apps
+  getrennte Tags von privaten Apps haben. Tags funktionieren für beide Profile.
+- **Tag-Verwaltung:** **App-Drawer-Einstellungen > Drawer-Organisation** listet
+  Tags mit App-Anzahl. Ein Tipp erlaubt **Umbenennen**, **In anderen Tag
+  zusammenführen** und **Löschen**; Änderungen aktualisieren auch die Tags in
+  eigenen Tabs.
+- **Eigene Tabs:** Dieselbe Seite listet eigene Tabs mit Sichtbarkeitsschalter.
+  Ein Tipp bearbeitet Namen, Filtermodus (**mindestens ein ausgewählter Tag**,
+  **alle ausgewählten Tags** oder **manuelle App-Liste**) sowie Tags oder Apps
+  (die App-Auswahl zeigt private und Arbeits-Apps, Arbeits-Apps mit
+  **(Arbeit)**). Tabs lassen sich mit **Nach oben/Nach unten** sortieren und
+  löschen. Der Tab **Alle** ist bei aktiven eigenen/gemischten Tabs immer da.
+- **Zusammen mit Privat/Arbeit:** Ohne Arbeitsprofil erscheinen **Alle** und die
+  aktiven eigenen Tabs. Mit Arbeitsprofil und ausgeschalteter gemischter Liste
+  lauten die Tabs **Alle / Privat / Arbeit / eigene Tabs**; eigene Tabs zeigen
+  Apps beider Profile und für Arbeits-Apps das Arbeits-Badge. Der Tab **Arbeit**
+  behält das bisherige Verhalten ohne Profil-Badge.
+- **Gemischte Liste:** **Gemischte Privat- und Arbeitsliste** (Standard aus)
+  ersetzt Privat/Arbeit durch eine gemischte **Alle**-Liste (plus eigene Tabs,
+  falls konfiguriert). Arbeits-Apps behalten ihr Badge; **Arbeits-Apps pausieren**
+  erscheint auch in gemischten/eigenen Listen. Beim Pausieren verschwinden die
+  Arbeits-Apps und der Button wird zu **Fortsetzen**, bleibt also ohne eigenen
+  Arbeits-Tab erreichbar.
+- **Fixierte Tabs:** Eigene und gemischte Tabs nutzen dieselbe
+  `PersonalWorkSlidingTabStrip` in `FloatingHeaderView` und die vorhandene
+  Fixier-Geometrie. Beide Positionen der Suchleiste, die Vorschlagszeile und der
+  Abstand des Pause-Buttons über der unteren Suchleiste bleiben erhalten.
+- **Backup:** Alle Einstellungen liegen in den gesicherten Launcher-Preferences
+  (`com.android.launcher3.prefs`) unter `upbox_drawer_tags` (Tag-Katalog und
+  Zuordnungen als JSON), `upbox_drawer_tabs` (Tab-Definitionen als JSON) und
+  `upbox_drawer_mixed_list` (Boolean). Arbeitsprofil-Schlüssel in Tags und
+  manuellen App-Listen werden beim Restore wie `IconOverride` und
+  `pref_appNameMap` umgestellt; `PreferenceManager2.kt` bleibt unberührt.
+  Fehlende Schlüssel bedeuten Originalverhalten.
+
+Die Upstream-Hook-Zeilen und Testdetails stehen in der englischen README
+(`Upstream hooks`); die JVM-Tests umfassen Tag-Modell, Tab-Filterung (Tags
+beliebig/alle, manuelle Listen, Profile, Arbeits-Badge), gemischte Liste und
+Backup-Roundtrip der Tags. Budget für `0900`–`0999` (`drawerorg`): 200
+geänderte Zeilen, davon 71 genutzt.
+
 ## Popup-Menüs
 
 Die Longpress-Menüs auf leerer Startseite und an App-Symbolen bleiben immer
@@ -513,6 +567,7 @@ bereits angefasst haben.
 | `0600`–`0699` | nogoogle | 150 |
 | `0700`–`0799` | styling | 120 |
 | `0800`–`0899` | actions | 120 |
+| `0900`–`0999` | drawerorg | 200 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.
