@@ -1,0 +1,183 @@
+package app.upbox.style.model
+
+/**
+ * upbox: the small key/value surface the style preferences need.
+ *
+ * SharedPreferences implements this in the launcher; the JVM tests use an in-memory map.
+ */
+interface StyleKeyValue {
+    fun contains(key: String): Boolean
+    fun getString(key: String): String?
+    fun getInt(key: String, defaultValue: Int): Int
+    fun getFloat(key: String, defaultValue: Float): Float
+    fun getBoolean(key: String, defaultValue: Boolean): Boolean
+    fun putString(key: String, value: String)
+    fun putInt(key: String, value: Int)
+    fun putFloat(key: String, value: Float)
+    fun putBoolean(key: String, value: Boolean)
+    fun remove(key: String)
+}
+
+/**
+ * Reads and writes [StyleConfig] under the upbox_* keys in the launcher's backed-up main
+ * SharedPreferences file. Missing keys always mean stock behaviour.
+ */
+class StyleStore(private val store: StyleKeyValue) {
+
+    fun read(): StyleConfig = StyleConfig(
+        folder = FolderStyleConfig(
+            iconBackgroundColor = readOptionalInt(KEY_FOLDER_ICON_BG_COLOR),
+            iconBorderEnabled = store.getBoolean(KEY_FOLDER_ICON_BORDER_ENABLED, false),
+            iconBorderColor = store.getInt(
+                KEY_FOLDER_ICON_BORDER_COLOR,
+                FolderStyleConfig.DEFAULT_BORDER_COLOR,
+            ),
+            iconBorderWidthDp = store.getFloat(
+                KEY_FOLDER_ICON_BORDER_WIDTH,
+                FolderStyleConfig.DEFAULT_BORDER_WIDTH_DP,
+            ),
+            shape = FolderShapeOption.fromKey(store.getString(KEY_FOLDER_SHAPE)),
+            previewStyle = FolderPreviewStyle.fromKey(store.getString(KEY_FOLDER_PREVIEW_STYLE)),
+            openBackgroundColor = readOptionalInt(KEY_FOLDER_OPEN_BG_COLOR),
+            openBorderEnabled = store.getBoolean(KEY_FOLDER_OPEN_BORDER_ENABLED, false),
+            openBorderColor = store.getInt(
+                KEY_FOLDER_OPEN_BORDER_COLOR,
+                FolderStyleConfig.DEFAULT_BORDER_COLOR,
+            ),
+            openBorderWidthDp = store.getFloat(
+                KEY_FOLDER_OPEN_BORDER_WIDTH,
+                FolderStyleConfig.DEFAULT_BORDER_WIDTH_DP,
+            ),
+        ),
+        labels = LabelStyleConfig(
+            hideDockLabels = store.getBoolean(KEY_HIDE_DOCK_LABELS, false),
+            hiddenFolderIds = readHiddenFolderIds(),
+        ),
+        badge = BadgeStyleConfig(
+            mode = BadgeMode.fromKey(store.getString(KEY_BADGE_MODE)),
+            backgroundSource = BadgeBackgroundSource.fromKey(
+                store.getString(KEY_BADGE_BG_SOURCE),
+            ),
+            backgroundColor = store.getInt(
+                KEY_BADGE_BG_COLOR,
+                BadgeStyleConfig.DEFAULT_BACKGROUND_COLOR,
+            ),
+            borderEnabled = store.getBoolean(KEY_BADGE_BORDER_ENABLED, false),
+            borderColor = store.getInt(
+                KEY_BADGE_BORDER_COLOR,
+                BadgeStyleConfig.DEFAULT_BORDER_COLOR,
+            ),
+            borderWidthDp = store.getFloat(
+                KEY_BADGE_BORDER_WIDTH,
+                BadgeStyleConfig.DEFAULT_BORDER_WIDTH_DP,
+            ),
+            numberColor = readOptionalInt(KEY_BADGE_NUMBER_COLOR),
+        ),
+    )
+
+    fun write(config: StyleConfig) {
+        writeOptionalInt(KEY_FOLDER_ICON_BG_COLOR, config.folder.iconBackgroundColor)
+        store.putBoolean(KEY_FOLDER_ICON_BORDER_ENABLED, config.folder.iconBorderEnabled)
+        store.putInt(KEY_FOLDER_ICON_BORDER_COLOR, config.folder.iconBorderColor)
+        store.putFloat(KEY_FOLDER_ICON_BORDER_WIDTH, config.folder.iconBorderWidthDp)
+        store.putString(KEY_FOLDER_SHAPE, config.folder.shape.key)
+        store.putString(KEY_FOLDER_PREVIEW_STYLE, config.folder.previewStyle.key)
+        writeOptionalInt(KEY_FOLDER_OPEN_BG_COLOR, config.folder.openBackgroundColor)
+        store.putBoolean(KEY_FOLDER_OPEN_BORDER_ENABLED, config.folder.openBorderEnabled)
+        store.putInt(KEY_FOLDER_OPEN_BORDER_COLOR, config.folder.openBorderColor)
+        store.putFloat(KEY_FOLDER_OPEN_BORDER_WIDTH, config.folder.openBorderWidthDp)
+
+        store.putBoolean(KEY_HIDE_DOCK_LABELS, config.labels.hideDockLabels)
+        writeHiddenFolderIds(config.labels.hiddenFolderIds)
+
+        store.putString(KEY_BADGE_MODE, config.badge.mode.key)
+        store.putString(KEY_BADGE_BG_SOURCE, config.badge.backgroundSource.key)
+        store.putInt(KEY_BADGE_BG_COLOR, config.badge.backgroundColor)
+        store.putBoolean(KEY_BADGE_BORDER_ENABLED, config.badge.borderEnabled)
+        store.putInt(KEY_BADGE_BORDER_COLOR, config.badge.borderColor)
+        store.putFloat(KEY_BADGE_BORDER_WIDTH, config.badge.borderWidthDp)
+        writeOptionalInt(KEY_BADGE_NUMBER_COLOR, config.badge.numberColor)
+    }
+
+    /** Restores every styling field to its stock default. */
+    fun reset() {
+        KEYS.forEach(store::remove)
+    }
+
+    fun readHiddenFolderIds(): Set<Int> {
+        val raw = store.getString(KEY_HIDDEN_FOLDER_IDS) ?: return emptySet()
+        return raw.split(',')
+            .mapNotNull { it.trim().toIntOrNull() }
+            .filter { it > 0 }
+            .toSet()
+    }
+
+    fun setFolderLabelHidden(folderId: Int, hidden: Boolean): Set<Int> {
+        val current = readHiddenFolderIds().toMutableSet()
+        if (hidden) current.add(folderId) else current.remove(folderId)
+        writeHiddenFolderIds(current)
+        return current
+    }
+
+    fun isFolderLabelHidden(folderId: Int): Boolean = folderId in readHiddenFolderIds()
+
+    private fun readOptionalInt(key: String): Int? =
+        if (store.contains(key)) store.getInt(key, 0) else null
+
+    private fun writeOptionalInt(key: String, value: Int?) {
+        if (value == null) store.remove(key) else store.putInt(key, value)
+    }
+
+    private fun writeHiddenFolderIds(ids: Set<Int>) {
+        val sorted = ids.filter { it > 0 }.sorted()
+        if (sorted.isEmpty()) {
+            store.remove(KEY_HIDDEN_FOLDER_IDS)
+        } else {
+            store.putString(KEY_HIDDEN_FOLDER_IDS, sorted.joinToString(","))
+        }
+    }
+
+    companion object {
+        const val KEY_FOLDER_ICON_BG_COLOR = "upbox_folder_icon_bg_color"
+        const val KEY_FOLDER_ICON_BORDER_ENABLED = "upbox_folder_icon_border_enabled"
+        const val KEY_FOLDER_ICON_BORDER_COLOR = "upbox_folder_icon_border_color"
+        const val KEY_FOLDER_ICON_BORDER_WIDTH = "upbox_folder_icon_border_width"
+        const val KEY_FOLDER_SHAPE = "upbox_folder_shape"
+        const val KEY_FOLDER_PREVIEW_STYLE = "upbox_folder_preview_style"
+        const val KEY_FOLDER_OPEN_BG_COLOR = "upbox_folder_open_bg_color"
+        const val KEY_FOLDER_OPEN_BORDER_ENABLED = "upbox_folder_open_border_enabled"
+        const val KEY_FOLDER_OPEN_BORDER_COLOR = "upbox_folder_open_border_color"
+        const val KEY_FOLDER_OPEN_BORDER_WIDTH = "upbox_folder_open_border_width"
+        const val KEY_HIDE_DOCK_LABELS = "upbox_hide_dock_labels"
+        const val KEY_HIDDEN_FOLDER_IDS = "upbox_hidden_folder_labels"
+        const val KEY_BADGE_MODE = "upbox_badge_mode"
+        const val KEY_BADGE_BG_SOURCE = "upbox_badge_bg_source"
+        const val KEY_BADGE_BG_COLOR = "upbox_badge_bg_color"
+        const val KEY_BADGE_BORDER_ENABLED = "upbox_badge_border_enabled"
+        const val KEY_BADGE_BORDER_COLOR = "upbox_badge_border_color"
+        const val KEY_BADGE_BORDER_WIDTH = "upbox_badge_border_width"
+        const val KEY_BADGE_NUMBER_COLOR = "upbox_badge_number_color"
+
+        val KEYS = listOf(
+            KEY_FOLDER_ICON_BG_COLOR,
+            KEY_FOLDER_ICON_BORDER_ENABLED,
+            KEY_FOLDER_ICON_BORDER_COLOR,
+            KEY_FOLDER_ICON_BORDER_WIDTH,
+            KEY_FOLDER_SHAPE,
+            KEY_FOLDER_PREVIEW_STYLE,
+            KEY_FOLDER_OPEN_BG_COLOR,
+            KEY_FOLDER_OPEN_BORDER_ENABLED,
+            KEY_FOLDER_OPEN_BORDER_COLOR,
+            KEY_FOLDER_OPEN_BORDER_WIDTH,
+            KEY_HIDE_DOCK_LABELS,
+            KEY_HIDDEN_FOLDER_IDS,
+            KEY_BADGE_MODE,
+            KEY_BADGE_BG_SOURCE,
+            KEY_BADGE_BG_COLOR,
+            KEY_BADGE_BORDER_ENABLED,
+            KEY_BADGE_BORDER_COLOR,
+            KEY_BADGE_BORDER_WIDTH,
+            KEY_BADGE_NUMBER_COLOR,
+        )
+    }
+}

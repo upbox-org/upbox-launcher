@@ -29,6 +29,8 @@ sourceSets {
         kotlin.srcDir("../src/app/upbox/gestures/engine")
         // Android-free drawer preference migration (DrawerSearchBarStore).
         kotlin.srcDir("../src/app/upbox/drawer/model")
+        // Android-free Nova-style folder and badge styling model.
+        kotlin.srcDir("../src/app/upbox/style/model")
         // Android-free Fontsource id mapping, API parsing and cache layout.
         kotlin.srcDir("../src/app/upbox/fonts/model")
         // Android-free backup format parsing, profile mapping and key remapping.

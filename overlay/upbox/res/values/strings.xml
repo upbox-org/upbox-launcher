@@ -108,4 +108,55 @@
     <!-- upbox: Fontsource font downloads (no Google services required). -->
     <string name="upbox_fonts_source_missing">not on Fontsource</string>
     <string name="upbox_fonts_download_failed">download failed</string>
+
+    <!-- upbox: Nova-style folder and notification badge styling. -->
+    <string name="upbox_color_stock">Stock color</string>
+    <string name="upbox_color_reset_stock">Use stock</string>
+    <string name="upbox_folder_style_title">Folder style</string>
+    <string name="upbox_folder_preview_section">Preview</string>
+    <string name="upbox_folder_icon_section">Folder icon</string>
+    <string name="upbox_folder_icon_background">Background color</string>
+    <string name="upbox_folder_border">Border</string>
+    <string name="upbox_folder_border_color">Border color</string>
+    <string name="upbox_folder_border_width">Border width</string>
+    <string name="upbox_folder_shape">Shape</string>
+    <string name="upbox_folder_shape_follow_icon">Follow icon shape</string>
+    <string name="upbox_folder_shape_circle">Circle</string>
+    <string name="upbox_folder_shape_rounded_square">Rounded square</string>
+    <string name="upbox_folder_shape_square">Square</string>
+    <string name="upbox_folder_preview_style">Preview style</string>
+    <string name="upbox_folder_preview_grid">Grid</string>
+    <string name="upbox_folder_preview_stack">Stack</string>
+    <string name="upbox_folder_preview_first_app">First app only</string>
+    <string name="upbox_folder_open_section">Opened folder</string>
+    <string name="upbox_folder_open_background">Background color</string>
+    <string name="upbox_folder_open_border">Border</string>
+    <string name="upbox_folder_labels_section">Labels</string>
+    <string name="upbox_hide_dock_labels">Hide dock labels</string>
+    <string name="upbox_hide_dock_labels_description">Hide labels for all dock icons and folders, even when labels are enabled in Dock settings.</string>
+    <string name="upbox_folder_customize">Customize folder</string>
+    <string name="upbox_folder_hide_label">Hide label</string>
+    <string name="upbox_folder_hide_label_description">Hide this folder\'s name on the home screen and dock.</string>
+    <string name="upbox_folder_reset">Reset folder style to stock</string>
+    <string name="upbox_folder_reset_confirmation">Restore stock folder and label styling?</string>
+    <string name="upbox_preview_folder_label">Games</string>
+    <string name="upbox_preview_folder_icon">Folder icon preview</string>
+    <string name="upbox_preview_open_folder">Opened folder preview</string>
+
+    <string name="upbox_badge_style_title">Notification badges</string>
+    <string name="upbox_badge_style_preview">Preview</string>
+    <string name="upbox_badge_style_mode">Badge style</string>
+    <string name="upbox_badge_style_number">Number</string>
+    <string name="upbox_badge_style_mode_dot">Plain dot</string>
+    <string name="upbox_badge_style_background">Background</string>
+    <string name="upbox_badge_style_bg_stock">Launcher color</string>
+    <string name="upbox_badge_style_bg_custom">Custom color</string>
+    <string name="upbox_badge_style_bg_app_icon">Color from app icon</string>
+    <string name="upbox_badge_style_background_color">Background color</string>
+    <string name="upbox_badge_style_border">Border</string>
+    <string name="upbox_badge_style_border_color">Border color</string>
+    <string name="upbox_badge_style_border_width">Border width</string>
+    <string name="upbox_badge_style_number_color">Number color</string>
+    <string name="upbox_badge_style_reset">Reset badge style to stock</string>
+    <string name="upbox_badge_style_reset_confirmation">Restore stock badge styling?</string>
 </resources>

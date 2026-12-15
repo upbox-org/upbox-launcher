@@ -105,4 +105,55 @@
     <!-- upbox: Fontsource-Schriften (ohne Google-Dienste). -->
     <string name="upbox_fonts_source_missing">nicht auf Fontsource</string>
     <string name="upbox_fonts_download_failed">Download fehlgeschlagen</string>
+
+    <!-- upbox: Nova-ähnlicher Ordner- und Benachrichtigungs-Badge-Stil. -->
+    <string name="upbox_color_stock">Originalfarbe</string>
+    <string name="upbox_color_reset_stock">Original verwenden</string>
+    <string name="upbox_folder_style_title">Ordnerstil</string>
+    <string name="upbox_folder_preview_section">Vorschau</string>
+    <string name="upbox_folder_icon_section">Ordnersymbol</string>
+    <string name="upbox_folder_icon_background">Hintergrundfarbe</string>
+    <string name="upbox_folder_border">Rahmen</string>
+    <string name="upbox_folder_border_color">Rahmenfarbe</string>
+    <string name="upbox_folder_border_width">Rahmenbreite</string>
+    <string name="upbox_folder_shape">Form</string>
+    <string name="upbox_folder_shape_follow_icon">Form des App-Symbols</string>
+    <string name="upbox_folder_shape_circle">Kreis</string>
+    <string name="upbox_folder_shape_rounded_square">Abgerundetes Quadrat</string>
+    <string name="upbox_folder_shape_square">Quadrat</string>
+    <string name="upbox_folder_preview_style">Vorschau-Stil</string>
+    <string name="upbox_folder_preview_grid">Raster</string>
+    <string name="upbox_folder_preview_stack">Stapel</string>
+    <string name="upbox_folder_preview_first_app">Nur erste App</string>
+    <string name="upbox_folder_open_section">Geöffneter Ordner</string>
+    <string name="upbox_folder_open_background">Hintergrundfarbe</string>
+    <string name="upbox_folder_open_border">Rahmen</string>
+    <string name="upbox_folder_labels_section">Beschriftungen</string>
+    <string name="upbox_hide_dock_labels">Dock-Beschriftungen ausblenden</string>
+    <string name="upbox_hide_dock_labels_description">Beschriftungen aller Dock-Symbole und -Ordner ausblenden, auch wenn Beschriftungen in den Dock-Einstellungen aktiviert sind.</string>
+    <string name="upbox_folder_customize">Ordner anpassen</string>
+    <string name="upbox_folder_hide_label">Beschriftung ausblenden</string>
+    <string name="upbox_folder_hide_label_description">Den Namen dieses Ordners auf Startbildschirm und Dock ausblenden.</string>
+    <string name="upbox_folder_reset">Ordnerstil auf Original zurücksetzen</string>
+    <string name="upbox_folder_reset_confirmation">Original-Ordner- und Beschriftungsstil wiederherstellen?</string>
+    <string name="upbox_preview_folder_label">Spiele</string>
+    <string name="upbox_preview_folder_icon">Ordnersymbol-Vorschau</string>
+    <string name="upbox_preview_open_folder">Vorschau des geöffneten Ordners</string>
+
+    <string name="upbox_badge_style_title">Benachrichtigungs-Badges</string>
+    <string name="upbox_badge_style_preview">Vorschau</string>
+    <string name="upbox_badge_style_mode">Badge-Stil</string>
+    <string name="upbox_badge_style_number">Zahl</string>
+    <string name="upbox_badge_style_mode_dot">Einfacher Punkt</string>
+    <string name="upbox_badge_style_background">Hintergrund</string>
+    <string name="upbox_badge_style_bg_stock">Launcher-Farbe</string>
+    <string name="upbox_badge_style_bg_custom">Eigene Farbe</string>
+    <string name="upbox_badge_style_bg_app_icon">Farbe vom App-Symbol</string>
+    <string name="upbox_badge_style_background_color">Hintergrundfarbe</string>
+    <string name="upbox_badge_style_border">Rahmen</string>
+    <string name="upbox_badge_style_border_color">Rahmenfarbe</string>
+    <string name="upbox_badge_style_border_width">Rahmenbreite</string>
+    <string name="upbox_badge_style_number_color">Zahlenfarbe</string>
+    <string name="upbox_badge_style_reset">Badge-Stil auf Original zurücksetzen</string>
+    <string name="upbox_badge_style_reset_confirmation">Original-Badge-Stil wiederherstellen?</string>
 </resources>

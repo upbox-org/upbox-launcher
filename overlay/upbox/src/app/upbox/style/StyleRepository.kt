@@ -1,0 +1,171 @@
+package app.upbox.style
+
+import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import app.lawnchair.LawnchairApp
+import app.lawnchair.LawnchairLauncher
+import app.upbox.style.model.StyleConfig
+import app.upbox.style.model.StyleKeyValue
+import app.upbox.style.model.StyleStore
+import com.android.launcher3.BubbleTextView
+import com.android.launcher3.LauncherFiles
+import com.android.launcher3.folder.Folder
+import com.android.launcher3.folder.FolderIcon
+
+/** upbox: SharedPreferences adapter for the plain-Kotlin [StyleStore]. */
+private class SharedPreferencesStyleKeyValue(context: Context) : StyleKeyValue {
+    private val prefs = context.getSharedPreferences(
+        LauncherFiles.SHARED_PREFERENCES_KEY,
+        Context.MODE_PRIVATE,
+    )
+
+    override fun contains(key: String): Boolean = prefs.contains(key)
+    override fun getString(key: String): String? = prefs.getString(key, null)
+    override fun getInt(key: String, defaultValue: Int): Int = prefs.getInt(key, defaultValue)
+    override fun getFloat(key: String, defaultValue: Float): Float = prefs.getFloat(key, defaultValue)
+    override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+        prefs.getBoolean(key, defaultValue)
+
+    override fun putString(key: String, value: String) {
+        prefs.edit().putString(key, value).apply()
+    }
+
+    override fun putInt(key: String, value: Int) {
+        prefs.edit().putInt(key, value).apply()
+    }
+
+    override fun putFloat(key: String, value: Float) {
+        prefs.edit().putFloat(key, value).apply()
+    }
+
+    override fun putBoolean(key: String, value: Boolean) {
+        prefs.edit().putBoolean(key, value).apply()
+    }
+
+    override fun remove(key: String) {
+        prefs.edit().remove(key).apply()
+    }
+}
+
+/**
+ * upbox: access to the backed-up style settings. The config is cached because badges and folder
+ * icons read it while drawing; writes update the cache and refresh the launcher views at once.
+ */
+object StyleRepository {
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    private var cached: StyleConfig? = null
+
+    @Volatile
+    private var listenerInstalled = false
+
+    @JvmStatic
+    fun install(context: Context) {
+        val application = context.applicationContext
+        appContext = application
+        if (!listenerInstalled) {
+            listenerInstalled = true
+            application.getSharedPreferences(
+                LauncherFiles.SHARED_PREFERENCES_KEY,
+                Context.MODE_PRIVATE,
+            ).registerOnSharedPreferenceChangeListener { _, _ -> cached = null }
+        }
+    }
+
+    private fun requireContext(context: Context?): Context =
+        context?.applicationContext ?: appContext ?: LawnchairApp.instance.applicationContext
+
+    @JvmStatic
+    fun config(context: Context): StyleConfig {
+        install(context)
+        return current()
+    }
+
+    @JvmStatic
+    fun current(): StyleConfig {
+        cached?.let { return it }
+        val context = requireContext(null)
+        val loaded = store(context).read()
+        cached = loaded
+        return loaded
+    }
+
+    fun store(context: Context): StyleStore =
+        StyleStore(SharedPreferencesStyleKeyValue(requireContext(context)))
+
+    fun write(context: Context, config: StyleConfig) {
+        install(context)
+        store(context).write(config)
+        cached = config
+        UpboxStyleReloader.reload(context)
+    }
+
+    fun update(context: Context, transform: (StyleConfig) -> StyleConfig) {
+        write(context, transform(config(context)))
+    }
+
+    fun setFolderLabelHidden(context: Context, folderId: Int, hidden: Boolean) {
+        install(context)
+        store(context).setFolderLabelHidden(folderId, hidden)
+        cached = null
+        UpboxStyleReloader.reload(context)
+    }
+
+    fun isFolderLabelHidden(context: Context, folderId: Int): Boolean =
+        folderId in config(context).labels.hiddenFolderIds
+
+    fun reset(context: Context) {
+        install(context)
+        store(context).reset()
+        cached = StyleConfig.DEFAULT
+        UpboxStyleReloader.reload(context)
+    }
+}
+
+/** upbox: refreshes open workspace/hotseat/folder views after a style change, without restart. */
+object UpboxStyleReloader {
+    @JvmStatic
+    fun reload(context: Context) {
+        val action = Runnable {
+            val launcher = LawnchairLauncher.instance ?: return@Runnable
+            val root = launcher.dragLayer
+            refreshTree(root)
+            root.invalidate()
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run()
+        } else {
+            Handler(Looper.getMainLooper()).post(action)
+        }
+    }
+
+    private fun refreshTree(view: View) {
+        when (view) {
+            is FolderIcon -> {
+                view.setTextVisible(true)
+                view.invalidate()
+            }
+            is BubbleTextView -> {
+                view.setTextVisibility(view.shouldTextBeVisible())
+                view.invalidate()
+            }
+            is Folder -> {
+                (view.background as? GradientDrawable)?.let {
+                    StyleHooks.applyOpenFolderBackground(view.context, it)
+                }
+                view.invalidate()
+            }
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                refreshTree(view.getChildAt(i))
+            }
+        }
+    }
+}

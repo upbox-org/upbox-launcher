@@ -325,6 +325,36 @@ Profil-Badges bewusst aus (upstream `BaseAllAppsAdapter`); sichtbar sind sie auf
 dem Home-Bildschirm, in der Zeile zuletzt verwendeter Apps und in
 Suchergebnissen.
 
+## Ordner- und Benachrichtigungs-Badge-Stil
+
+Nova-ähnlicher Stil für Ordner und Benachrichtigungs-Badges liegt unter
+`upbox/src/app/upbox/style/`. Beide Einstellungsseiten zeigen eine Live-Vorschau
+und wenden Änderungen sofort ohne Launcher-Neustart an:
+
+- **Ordnerstil** (**Ordner** oder **Dock** > Ordnerstil): Hintergrundfarbe des
+  Ordnersymbols mit Alpha inklusive Transparent, Rahmen ein/aus mit Farbe und
+  Breite, Form (Form des App-Symbols, Kreis, abgerundetes Quadrat, Quadrat) und
+  Vorschau-Stil (Raster, Stapel, nur erste App). Der geöffnete Ordner hat einen
+  eigenen Hintergrund mit Alpha und einen eigenen Rahmen.
+- **Beschriftungen:** Das Long-Press-Menü eines Ordners enthält jetzt **Ordner
+  anpassen** mit einem Schalter **Beschriftung ausblenden** pro Ordner. Der
+  Ordnerstil hat außerdem **Dock-Beschriftungen ausblenden**, was alle
+  Dock-Beschriftungen auch bei aktiviertem Dock > Beschriftungen anzeigen
+  ausblendet. Die bestehenden globalen Optionen bleiben unverändert.
+- **Benachrichtigungs-Badges** (**Allgemein** > Benachrichtigungspunkte >
+  Benachrichtigungs-Badges): Zahl (Standard wie bei Android) oder einfacher
+  Punkt; Hintergrund in der bestehenden Launcher-Farbe, einer eigenen Farbe
+  oder der Farbe des App-Symbols; Rahmen ein/aus mit Farbe und Breite;
+  Zahlenfarbe. Die bestehenden Lawnchair-Farben für Punkt und Text bleiben
+  Rückfall, wenn keine neue Überschreibung gesetzt ist.
+
+Alle neuen Einstellungen liegen in den normalen, gesicherten
+Launcher-SharedPreferences (`com.android.launcher3.prefs`) unter
+`upbox_`-Schlüsseln. Fehlende Schlüssel bedeuten Originalverhalten;
+`PreferenceManager2.kt` bleibt unberührt. Das reine Kotlin-Modell und die
+Vorschau-Geometrie testet `StyleStoreTest` (neun JVM-Tests). Die Upstream-Hooks
+(114 geänderte Zeilen, Budget 120) stehen in der englischen README.
+
 ## Backup und Wiederherstellung
 
 Die Backup- und Restore-Logik ist aus [Fugueti

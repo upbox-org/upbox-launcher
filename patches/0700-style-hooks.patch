@@ -1,0 +1,308 @@
+diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
+index 02609ac..f93bdde 100644
+--- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
++++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
+@@ -73,6 +73,7 @@ class LawnchairApp : LauncherApplication() {
+         super.onCreate()
+         instance = this
+         app.upbox.badge.UpboxBadgeController.install(this) // upbox: custom work badge
++        app.upbox.style.StyleHooks.install(this) // upbox: folder and badge styling
+         QuickStepContract.sRecentsDisabled = !recentsEnabled
+         Flowerpot.Manager.getInstance(this)
+         registerActivityLifecycleCallbacks(activityHandler)
+diff --git a/lawnchair/src/app/lawnchair/folder/FolderLongPress.kt b/lawnchair/src/app/lawnchair/folder/FolderLongPress.kt
+index 13d9fa2..c8e9495 100644
+--- a/lawnchair/src/app/lawnchair/folder/FolderLongPress.kt
++++ b/lawnchair/src/app/lawnchair/folder/FolderLongPress.kt
+@@ -52,6 +52,7 @@ object FolderLongPress {
+                     folderIcon.toggleCoverMode()
+                     true
+                 },
++                app.upbox.style.UpboxFolderCustomize.option(launcher, folderIcon), // upbox: folder customize
+             ),
+             true,
+         ) ?: return null
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt
+index f3c610e..67e168f 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt
+@@ -86,6 +86,12 @@ fun DockPreferences(modifier: Modifier = Modifier) {
+                     adapter = prefs2.enableLabelInDock.getAdapter(),
+                     label = stringResource(id = R.string.show_labels),
+                 )
++                // upbox: begin
++                app.lawnchair.ui.preferences.components.NavigationActionPreference(
++                    label = stringResource(id = R.string.upbox_folder_style_title),
++                    destination = app.lawnchair.ui.preferences.navigation.UpboxFolderStyle,
++                )
++                // upbox: end
+             }
+         }
+     }
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
+index cb902a3..3a65818 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
+@@ -75,6 +75,12 @@ fun FolderPreferences(
+                 valueRange = 0F..1F,
+                 showAsPercentage = true,
+             )
++            // upbox: begin
++            NavigationActionPreference(
++                label = stringResource(id = R.string.upbox_folder_style_title),
++                destination = app.lawnchair.ui.preferences.navigation.UpboxFolderStyle,
++            )
++            // upbox: end
+         }
+         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
+             SliderPreference(
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt
+index 3842dcf..fa506c2 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt
+@@ -185,21 +185,21 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
+             ExpandAndShrink(visible = canDisplayNotificationDot) {
+                 ColorPreference(preference = prefs2.notificationDotColor)
+             }
+-            ExpandAndShrink(visible = canDisplayNotificationDot) {
+-                SwitchPreference(
+-                    adapter = showNotificationCountAdapter,
+-                    label = stringResource(id = R.string.show_notification_count),
+-                )
+-            }
+-            ExpandAndShrink(visible = canDisplayNotificationDot && showNotificationCount) {
++            ExpandAndShrink(visible = canDisplayNotificationDot) { // upbox: badge style controls number/dot now
+                 ColorPreference(preference = prefs2.notificationDotTextColor)
+             }
+-            ExpandAndShrink(visible = canDisplayNotificationDot && showNotificationCount) {
++            ExpandAndShrink(visible = canDisplayNotificationDot) { // upbox: badge style controls number/dot now
+                 NotificationDotColorContrastWarnings(
+                     dotColor = dotColor,
+                     dotTextColor = dotTextColor,
+                 )
+             }
++            // upbox: begin
++            app.lawnchair.ui.preferences.components.NavigationActionPreference(
++                label = stringResource(id = R.string.upbox_badge_style_title),
++                destination = app.lawnchair.ui.preferences.navigation.UpboxBadgeStyle,
++            )
++            // upbox: end
+         }
+     }
+ }
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+index a2b6290..d100233 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+@@ -135,6 +135,12 @@ fun PreferenceNavigation(
+         composable<GeneralWorkBadge>(
+             deepLinks = getDeepLink(GeneralWorkBadge),
+         ) { WorkBadgePreferences() }
++        composable<UpboxFolderStyle>(
++            deepLinks = getDeepLink(UpboxFolderStyle),
++        ) { app.upbox.style.ui.UpboxFolderStylePreferences() }
++        composable<UpboxBadgeStyle>(
++            deepLinks = getDeepLink(UpboxBadgeStyle),
++        ) { app.upbox.style.ui.UpboxBadgeStylePreferences() }
+         // upbox: end
+         composable<GeneralIconShape> { backStackEntry ->
+             val route: GeneralIconShape = backStackEntry.toRoute()
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+index 3cbfeeb..3b6e66a 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+@@ -148,6 +148,17 @@ data object GeneralWorkBadge : PreferenceRoute, PreferenceDeepLink {
+     override val deepLink = "$URI/general-work-badge"
+ }
+ // upbox: end
++// upbox: begin
++@Serializable
++data object UpboxFolderStyle : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/upbox-folder-style"
++}
++
++@Serializable
++data object UpboxBadgeStyle : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/upbox-badge-style"
++}
++// upbox: end
+ @Serializable
+ data class GeneralIconShape(val selectedId: ShapeRoute = ShapeRoute.APP_SHAPE) : PreferenceRoute
+ 
+diff --git a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
+index 6bc5235..034f99a 100644
+--- a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
++++ b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
+@@ -217,6 +217,9 @@ fun getCustomFolderColor(context: Context): Int {
+ 
+ /** Closed-folder preview circle color (includes preview opacity). */
+ fun resolveFolderPreviewColor(context: Context): Int {
++    // upbox: begin
++    app.upbox.style.StyleHooks.folderPreviewColor(context)?.let { return it }
++    // upbox: end
+     val custom = getCustomFolderColor(context)
+     val base = if (custom != 0) {
+         custom
+@@ -231,6 +234,9 @@ fun resolveFolderPreviewColor(context: Context): Int {
+  * Opacity is applied separately via [getFolderBackgroundAlpha] on the drawable.
+  */
+ fun resolveFolderBackgroundColor(context: Context): Int {
++    // upbox: begin
++    app.upbox.style.StyleHooks.openFolderBackgroundColor(context)?.let { return it }
++    // upbox: end
+     val custom = getCustomFolderColor(context)
+     return if (custom != 0) {
+         custom
+diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
+index eac6f1c..d3d0aa9 100644
+--- a/src/com/android/launcher3/BubbleTextView.java
++++ b/src/com/android/launcher3/BubbleTextView.java
+@@ -942,7 +942,12 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+             final int scrollX = getScrollX();
+             final int scrollY = getScrollY();
+             canvas.translate(scrollX, scrollY);
+-            mDotRenderer.draw(canvas, mDotParams, mDotInfo == null ? -1 : mDotInfo.getNotificationCount());
++            // upbox: begin
++            app.upbox.style.StyleHooks.drawNotificationBadge(getContext(), canvas,
++                    mDotRenderer, mDotParams,
++                    mDotInfo == null ? 0 : mDotInfo.getNotificationCount(),
++                    getIconSize(), mDotParams.appColor);
++            // upbox: end
+             canvas.translate(-scrollX, -scrollY);
+         }
+     }
+@@ -1197,6 +1202,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+         // Text should be visible everywhere but the hotseat.
+         Object tag = getParent() instanceof FolderIcon ? ((View) getParent()).getTag() : getTag();
+         ItemInfo info = tag instanceof ItemInfo ? (ItemInfo) tag : null;
++        // upbox: begin
++        if (app.upbox.style.StyleHooks.hideDockLabel(getContext(), info)) {
++            return false;
++        }
++        // upbox: end
+         return info == null || info.container != LauncherSettings.Favorites.CONTAINER_HOTSEAT
+                 && info.container != LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION
+                 || PreferenceCacheExtensionsKt.firstCached(pref2.getEnableLabelInDock());
+@@ -1212,6 +1222,14 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+     }
+ 
+     public void setTextVisibility(boolean visible) {
++        // upbox: begin
++        Object upboxTag = getParent() instanceof FolderIcon
++                ? ((View) getParent()).getTag() : getTag();
++        if (visible && app.upbox.style.StyleHooks.hideDockLabel(
++                getContext(), upboxTag instanceof ItemInfo i ? i : null)) {
++            visible = false;
++        }
++        // upbox: end
+         setTextAlpha(visible ? 1 : 0);
+     }
+ 
+diff --git a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
+index 97b5871..57b5a40 100644
+--- a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
++++ b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
+@@ -90,6 +90,13 @@ public class ClippedFolderIconLayoutRule {
+         } else {
+             params.update(transX, transY, totalScale);
+         }
++        // upbox: begin
++        if (com.android.launcher3.folder.UpboxFolderStyle.applyPreviewLayout(
++                index, curNumItems, params, mAvailableSpace, mIconSize,
++                mBaselineIconScale, mIsRtl)) {
++            return params;
++        }
++        // upbox: end
+         return params;
+     }
+ 
+diff --git a/src/com/android/launcher3/folder/Folder.java b/src/com/android/launcher3/folder/Folder.java
+index 6e958d7..309dccc 100644
+--- a/src/com/android/launcher3/folder/Folder.java
++++ b/src/com/android/launcher3/folder/Folder.java
+@@ -342,6 +342,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+         mBackground.setColor(LawnchairUtilsKt.resolveFolderBackgroundColor(getContext()));
+         var alpha = LawnchairUtilsKt.getFolderBackgroundAlpha(getContext());
+         mBackground.setAlpha(alpha);
++        app.upbox.style.StyleHooks.applyOpenFolderBackground(getContext(), mBackground); // upbox: open folder style
+ 
+         mContent = findViewById(R.id.folder_content);
+         mContent.setPadding(paddingLeftRight, dp.folderContentPaddingTop, paddingLeftRight, 0);
+diff --git a/src/com/android/launcher3/folder/FolderIcon.java b/src/com/android/launcher3/folder/FolderIcon.java
+index e9d8b16..6c34228 100644
+--- a/src/com/android/launcher3/folder/FolderIcon.java
++++ b/src/com/android/launcher3/folder/FolderIcon.java
+@@ -704,11 +704,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
+                 // not the folder plate's dot color, which doesn't track the same preference.
+                 mDotParams.dotColor = Themes.getAttrColor(getContext(), R.attr.notificationDotColor);
+                 DotInfo coverDotInfo = mActivity.getDotInfoForItem(mCoverItem);
+-                mDotRenderer.draw(canvas, mDotParams,
+-                        coverDotInfo == null ? 0 : coverDotInfo.getNotificationCount());
++                // upbox: begin
++                app.upbox.style.StyleHooks.drawNotificationBadge(getContext(), canvas,
++                        mDotRenderer, mDotParams,
++                        coverDotInfo == null ? 0 : coverDotInfo.getNotificationCount(),
++                        iconSize, mCoverDrawable.getIconColor());
++                // upbox: end
+             } else {
+                 mDotParams.dotColor = mBackground.getDotColor();
+-                mDotRenderer.draw(canvas, mDotParams);
++                // upbox: begin
++                app.upbox.style.StyleHooks.drawFolderNotificationBadge(getContext(), canvas,
++                        mDotRenderer, mDotParams, mDotInfo.getNotificationCount(),
++                        iconSize, mInfo);
++                // upbox: end
+             }
+         }
+     }
+@@ -729,6 +737,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
+ 
+     /** Sets the visibility of the icon's title text */
+     public void setTextVisible(boolean visible) {
++        // upbox: begin
++        if (!app.upbox.style.StyleHooks.folderLabelVisible(getContext(), mInfo, visible)) {
++            visible = false;
++        }
++        // upbox: end
+         if (visible) {
+             mFolderName.setVisibility(VISIBLE);
+         } else {
+diff --git a/src/com/android/launcher3/folder/PreviewBackground.java b/src/com/android/launcher3/folder/PreviewBackground.java
+index 41dac0e..a0a80b1 100644
+--- a/src/com/android/launcher3/folder/PreviewBackground.java
++++ b/src/com/android/launcher3/folder/PreviewBackground.java
+@@ -276,6 +276,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
+     }
+ 
+     public int getBgColor() {
++        // upbox: begin
++        Integer upboxColor = app.upbox.style.StyleHooks.folderPreviewColor(mContext);
++        if (upboxColor != null) return upboxColor;
++        // upbox: end
+         return mBgColor;
+     }
+ 
+@@ -292,6 +296,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
+     }
+ 
+     private ShapeDelegate getShape() {
++        // upbox: begin
++        ShapeDelegate upboxShape = app.upbox.style.StyleHooks.folderShape(mContext);
++        if (upboxShape != null) return upboxShape;
++        // upbox: end
+         return ThemeManager.INSTANCE.get(mContext).getFolderShape();
+     }
+ 
+@@ -376,6 +384,12 @@ public class PreviewBackground extends DelegatedCellDrawing {
+     }
+ 
+     public void drawBackgroundStroke(Canvas canvas) {
++        // upbox: begin
++        if (app.upbox.style.StyleHooks.drawFolderBorder(mContext, getShape(), canvas,
++                getOffsetX(), getOffsetY(), getScaledRadius(), mPaint)) {
++            return;
++        }
++        // upbox: end
+         if (!DRAW_STROKE) {
+             return;
+         }

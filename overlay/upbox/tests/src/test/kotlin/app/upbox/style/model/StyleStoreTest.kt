@@ -1,0 +1,251 @@
+package app.upbox.style.model
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class StyleStoreTest {
+
+    private class FakeKeyValue : StyleKeyValue {
+        val values = mutableMapOf<String, Any>()
+
+        override fun contains(key: String): Boolean = values.containsKey(key)
+        override fun getString(key: String): String? = values[key] as? String
+        override fun getInt(key: String, defaultValue: Int): Int =
+            values[key] as? Int ?: defaultValue
+
+        override fun getFloat(key: String, defaultValue: Float): Float =
+            values[key] as? Float ?: defaultValue
+
+        override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+            values[key] as? Boolean ?: defaultValue
+
+        override fun putString(key: String, value: String) {
+            values[key] = value
+        }
+
+        override fun putInt(key: String, value: Int) {
+            values[key] = value
+        }
+
+        override fun putFloat(key: String, value: Float) {
+            values[key] = value
+        }
+
+        override fun putBoolean(key: String, value: Boolean) {
+            values[key] = value
+        }
+
+        override fun remove(key: String) {
+            values.remove(key)
+        }
+    }
+
+    @Test
+    fun `empty preferences are stock defaults`() {
+        val config = StyleStore(FakeKeyValue()).read()
+
+        assertEquals(StyleConfig.DEFAULT, config)
+        // Folder icon: no colour override, no border, stock shape and grid preview.
+        assertNull(config.folder.iconBackgroundColor)
+        assertFalse(config.folder.iconBorderEnabled)
+        assertEquals(FolderShapeOption.STOCK, config.folder.shape)
+        assertEquals(FolderPreviewStyle.GRID, config.folder.previewStyle)
+        assertNull(config.folder.openBackgroundColor)
+        assertFalse(config.folder.openBorderEnabled)
+        // Labels: dock labels keep the existing Lawnchair toggle; no hidden folders.
+        assertFalse(config.labels.hideDockLabels)
+        assertTrue(config.labels.hiddenFolderIds.isEmpty())
+        // Badge: default is the stock number badge; colours/border stay stock.
+        assertEquals(BadgeMode.NUMBER, config.badge.mode)
+        assertEquals(BadgeBackgroundSource.STOCK, config.badge.backgroundSource)
+        assertFalse(config.badge.borderEnabled)
+        assertNull(config.badge.numberColor)
+    }
+
+    @Test
+    fun `all styling fields survive a round trip`() {
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+        val config = StyleConfig(
+            folder = FolderStyleConfig(
+                iconBackgroundColor = 0x00000000,
+                iconBorderEnabled = true,
+                iconBorderColor = 0xFF00E5FF.toInt(),
+                iconBorderWidthDp = 3.5f,
+                shape = FolderShapeOption.ROUNDED_SQUARE,
+                previewStyle = FolderPreviewStyle.STACK,
+                openBackgroundColor = 0x80112233.toInt(),
+                openBorderEnabled = true,
+                openBorderColor = 0xFFFF00AA.toInt(),
+                openBorderWidthDp = 2.5f,
+            ),
+            labels = LabelStyleConfig(
+                hideDockLabels = true,
+                hiddenFolderIds = setOf(4, 17),
+            ),
+            badge = BadgeStyleConfig(
+                mode = BadgeMode.DOT,
+                backgroundSource = BadgeBackgroundSource.APP_ICON,
+                backgroundColor = 0x7F112233,
+                borderEnabled = true,
+                borderColor = 0xFFFFFF00.toInt(),
+                borderWidthDp = 4f,
+                numberColor = 0xFFCCFF00.toInt(),
+            ),
+        )
+
+        store.write(config)
+
+        assertEquals(config, store.read())
+        assertTrue(backend.values.keys.all { it.startsWith("upbox_") })
+    }
+
+    @Test
+    fun `transparent colour is a real override and stock reset removes it`() {
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+        store.write(
+            StyleConfig(
+                folder = FolderStyleConfig(iconBackgroundColor = 0x00000000),
+                badge = BadgeStyleConfig(
+                    backgroundSource = BadgeBackgroundSource.CUSTOM,
+                    backgroundColor = 0x00000000,
+                ),
+            ),
+        )
+        val transparent = store.read()
+        assertEquals(0, transparent.folder.iconBackgroundColor)
+        assertEquals(0, transparent.badge.backgroundColor)
+
+        store.reset()
+
+        val stock = store.read()
+        assertNull(stock.folder.iconBackgroundColor)
+        assertEquals(StyleConfig.DEFAULT, stock)
+        assertTrue(backend.values.isEmpty())
+    }
+
+    @Test
+    fun `unknown stored enum values fall back to stock`() {
+        val backend = FakeKeyValue()
+        backend.putString(StyleStore.KEY_FOLDER_SHAPE, "triangle")
+        backend.putString(StyleStore.KEY_FOLDER_PREVIEW_STYLE, "carousel")
+        backend.putString(StyleStore.KEY_BADGE_MODE, "star")
+        backend.putString(StyleStore.KEY_BADGE_BG_SOURCE, "rainbow")
+
+        val config = StyleStore(backend).read()
+
+        assertEquals(FolderShapeOption.STOCK, config.folder.shape)
+        assertEquals(FolderPreviewStyle.GRID, config.folder.previewStyle)
+        assertEquals(BadgeMode.NUMBER, config.badge.mode)
+        assertEquals(BadgeBackgroundSource.STOCK, config.badge.backgroundSource)
+    }
+
+    @Test
+    fun `per folder hidden labels are persisted and toggled independently`() {
+        val store = StyleStore(FakeKeyValue())
+
+        store.setFolderLabelHidden(12, true)
+        store.setFolderLabelHidden(7, true)
+        assertTrue(store.isFolderLabelHidden(12))
+        assertTrue(store.isFolderLabelHidden(7))
+        assertFalse(store.isFolderLabelHidden(9))
+
+        store.setFolderLabelHidden(12, false)
+        assertFalse(store.isFolderLabelHidden(12))
+        assertEquals(setOf(7), store.readHiddenFolderIds())
+    }
+
+    @Test
+    fun `invalid hidden folder ids are ignored`() {
+        val backend = FakeKeyValue()
+        backend.putString(StyleStore.KEY_HIDDEN_FOLDER_IDS, "0,-3,4,bad, 4,8")
+
+        assertEquals(setOf(4, 8), StyleStore(backend).readHiddenFolderIds())
+    }
+
+    @Test
+    fun `grid preview delegates to stock layout`() {
+        assertNull(
+            FolderPreviewLayout.placement(
+                style = FolderPreviewStyle.GRID,
+                index = 0,
+                count = 4,
+                availableSpace = 100f,
+                intrinsicIconSize = 100f,
+                rtl = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `first app only draws one centered icon`() {
+        val first = assertNotNull(
+            FolderPreviewLayout.placement(
+                style = FolderPreviewStyle.FIRST_APP,
+                index = 0,
+                count = 4,
+                availableSpace = 100f,
+                intrinsicIconSize = 100f,
+                rtl = false,
+            ),
+        )
+        assertFalse(first.hidden)
+        assertEquals(first.transX, first.transY)
+        assertEquals(11f, first.transX, 0.001f) // (100 - 78) / 2
+        assertEquals(0.78f, first.scale, 0.001f)
+
+        val second = assertNotNull(
+            FolderPreviewLayout.placement(
+                style = FolderPreviewStyle.FIRST_APP,
+                index = 1,
+                count = 4,
+                availableSpace = 100f,
+                intrinsicIconSize = 100f,
+                rtl = false,
+            ),
+        )
+        assertTrue(second.hidden)
+    }
+
+    @Test
+    fun `stack preview offsets icons and hides items past three`() {
+        val placements = (0 until 4).map { index ->
+            assertNotNull(
+                FolderPreviewLayout.placement(
+                    style = FolderPreviewStyle.STACK,
+                    index = index,
+                    count = 4,
+                    availableSpace = 100f,
+                    intrinsicIconSize = 100f,
+                    rtl = false,
+                ),
+            )
+        }
+        assertFalse(placements[0].hidden)
+        assertFalse(placements[1].hidden)
+        assertFalse(placements[2].hidden)
+        assertTrue(placements[3].hidden)
+        assertNotEquals(placements[0].transX, placements[1].transX)
+        assertNotEquals(placements[1].transY, placements[2].transY)
+        assertTrue(placements[0].scale > placements[1].scale)
+        assertTrue(placements[1].scale > placements[2].scale)
+
+        val rtl = assertNotNull(
+            FolderPreviewLayout.placement(
+                style = FolderPreviewStyle.STACK,
+                index = 0,
+                count = 4,
+                availableSpace = 100f,
+                intrinsicIconSize = 100f,
+                rtl = true,
+            ),
+        )
+        assertNotEquals(placements[0].transX, rtl.transX)
+    }
+}
