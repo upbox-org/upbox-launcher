@@ -1,0 +1,42 @@
+// upbox: store links resolve market:// through any installed store and hide without a handler.
+package app.upbox.nogoogle
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import app.upbox.nogoogle.model.NoGoogleStore
+
+object StoreLinks {
+    fun canOpenUri(context: Context, uri: String): Boolean =
+        context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(uri)),
+            0,
+        ) != null
+
+    fun openUri(context: Context, uri: String): Boolean {
+        if (!canOpenUri(context, uri)) return false
+        return try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    fun marketHandler(context: Context, packageName: String): String? =
+        NoGoogleStore.resolveMarketHandler(packageName) { uri ->
+            context.packageManager.resolveActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(uri)),
+                0,
+            )?.activityInfo?.packageName
+        }
+
+    fun canOpenMarket(context: Context, packageName: String = context.packageName): Boolean =
+        NoGoogleStore.canOpenMarket(marketHandler(context, packageName))
+
+    fun openMarket(context: Context, packageName: String): Boolean =
+        openUri(context, NoGoogleStore.marketDetailsUri(packageName))
+}

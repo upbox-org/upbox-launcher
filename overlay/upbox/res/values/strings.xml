@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- upbox: strings for the customizable work-profile badge. -->
 <resources>
+    <!-- upbox: app name for Wobblechair (referenced by derived_app_name). -->
+    <string name="upbox_app_name" translatable="false">Wobblechair</string>
+
     <string name="upbox_badge_title">Work profile badge</string>
     <string name="upbox_badge_preview">Preview</string>
     <string name="upbox_badge_preview_light">Badge preview on a light background</string>
