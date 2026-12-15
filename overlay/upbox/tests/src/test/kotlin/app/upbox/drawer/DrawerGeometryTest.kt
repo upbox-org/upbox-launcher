@@ -240,4 +240,80 @@ class DrawerGeometryTest {
         assertEquals(-1, DrawerGeometry.rowSnapScrollDelta(-1))
         assertEquals(-140, DrawerGeometry.rowSnapScrollDelta(-140))
     }
+
+    @Test
+    fun listAtTopShowsFullRecentsRow() {
+        val padding = 11
+        val rows = 291
+        val margin = 11
+        val tabHeight = 126
+        val maxTranslation = rows + margin + padding
+        val rowTranslation = DrawerGeometry.floatingRowsTranslationY(
+            true,
+            0,
+            padding,
+            margin,
+            tabHeight,
+        )
+        // Stale saved positions (Remember scroll position) do not change the settled state at top.
+        val headerTranslation = DrawerGeometry.headerTranslationY(
+            DrawerGeometry.settledHeaderTranslationY(0, maxTranslation),
+            maxTranslation,
+        )
+        assertEquals(0, headerTranslation)
+        assertEquals(
+            false,
+            DrawerGeometry.floatingRowsScrolledOut(false, 0, headerTranslation, padding),
+        )
+        assertEquals(tabHeight + margin, padding + rowTranslation)
+        // Clip top 0 means the complete recents row is visible (no clip bounds).
+        assertEquals(
+            0,
+            DrawerGeometry.floatingRowsClipTop(true, padding, rowTranslation, tabHeight),
+        )
+    }
+
+    @Test
+    fun afterSnapRecentsRowStateMatchesSettledOffset() {
+        val padding = 11
+        val rows = 291
+        val margin = 11
+        val tabHeight = 126
+        val maxTranslation = rows + margin + padding
+        val scrolledOffset = 342
+        val firstRowTop = maxTranslation - scrolledOffset
+        val snapDelta = DrawerGeometry.rowSnapScrollDelta(firstRowTop)
+        val settledOffset = scrolledOffset + snapDelta
+        assertEquals(maxTranslation, settledOffset)
+
+        val headerTranslation = DrawerGeometry.headerTranslationY(
+            DrawerGeometry.settledHeaderTranslationY(settledOffset, maxTranslation),
+            maxTranslation,
+        )
+        assertEquals(-maxTranslation, headerTranslation)
+        val rowTranslation = DrawerGeometry.floatingRowsTranslationY(
+            true,
+            headerTranslation,
+            padding,
+            margin,
+            tabHeight,
+        )
+        assertEquals(
+            -settledOffset + tabHeight + margin - padding,
+            rowTranslation,
+        )
+        assertEquals(
+            false,
+            DrawerGeometry.floatingRowsScrolledOut(
+                false,
+                headerTranslation,
+                headerTranslation,
+                padding,
+            ),
+        )
+        // The snapped row is fully clipped below the pinned tabs at this offset.
+        assertTrue(
+            DrawerGeometry.floatingRowsClipTop(true, padding, rowTranslation, tabHeight) >= rows,
+        )
+    }
 }

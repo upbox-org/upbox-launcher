@@ -273,21 +273,70 @@ index 8acb08c..f2cf2f6 100644
          }
      }
 diff --git a/src/com/android/launcher3/allapps/FloatingHeaderView.java b/src/com/android/launcher3/allapps/FloatingHeaderView.java
-index 1a6fdd8..bb4da4c 100644
+index 1a6fdd8..f13b4e7 100644
 --- a/src/com/android/launcher3/allapps/FloatingHeaderView.java
 +++ b/src/com/android/launcher3/allapps/FloatingHeaderView.java
-@@ -77,6 +77,10 @@ public class FloatingHeaderView extends LinearLayout implements
-                     boolean headerCollapsed = mHeaderCollapsed;
-                     moved(current);
-                     applyVerticalMove();
-+                    // upbox: begin - debug scroll trace for the emulator evidence
-+                    app.upbox.drawer.DrawerLayoutHooks.logHeaderScroll(
-+                            FloatingHeaderView.this, mTabLayout, mTranslationY, getAlpha());
-+                    // upbox: end
-                     if (headerCollapsed != mHeaderCollapsed) {
-                         ActivityAllAppsContainerView<?> parent =
-                                 (ActivityAllAppsContainerView<?>) getParent();
-@@ -113,6 +117,12 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -61,7 +61,16 @@ public class FloatingHeaderView extends LinearLayout implements
+     private final RecyclerView.OnScrollListener mOnScrollListener =
+             new RecyclerView.OnScrollListener() {
+                 @Override
+-                public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {}
++                // upbox: begin - refresh the header on scroll and when scrolling settles
++                public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {
++                    if (rv != mCurrentRV) {
++                        return;
++                    }
++                    if (newState == RecyclerView.SCROLL_STATE_IDLE
++                            && rv.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
++                        refreshHeaderFromScroll(rv.computeVerticalScrollOffset(), "idle");
++                    }
++                }
+ 
+                 @Override
+                 public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+@@ -73,18 +82,32 @@ public class FloatingHeaderView extends LinearLayout implements
+                         mAnimator.cancel();
+                     }
+ 
+-                    int current = -mCurrentRV.computeVerticalScrollOffset();
+-                    boolean headerCollapsed = mHeaderCollapsed;
+-                    moved(current);
+-                    applyVerticalMove();
+-                    if (headerCollapsed != mHeaderCollapsed) {
+-                        ActivityAllAppsContainerView<?> parent =
+-                                (ActivityAllAppsContainerView<?>) getParent();
+-                        parent.invalidateHeader();
+-                    }
++                    refreshHeaderFromScroll(mCurrentRV.computeVerticalScrollOffset(), "scroll");
+                 }
+             };
+ 
++    // recompute clip, translation and visibility from the list position
++    private void refreshHeaderFromScroll(int offset, String event) {
++        boolean headerCollapsed = mHeaderCollapsed;
++        if (offset == 0) {
++            mHeaderCollapsed = false;
++            mSnappedScrolledY = -mMaxTranslation;
++            mTranslationY = 0;
++        } else {
++            moved(-offset);
++        }
++        applyVerticalMove();
++        app.upbox.drawer.DrawerLayoutHooks.logHeaderScroll(
++                this, mTabLayout, offset, event, mTranslationY, getAlpha(),
++                mHeaderCollapsed, mSnappedScrolledY, mMaxTranslation,
++                mFloatingRowsCollapsed);
++        if (headerCollapsed != mHeaderCollapsed) {
++            ActivityAllAppsContainerView<?> parent =
++                    (ActivityAllAppsContainerView<?>) getParent();
++            parent.invalidateHeader();
++        }
++    }
++    // upbox: end
+     protected final Map<AllAppsRow, PluginHeaderRow> mPluginRows = new ArrayMap<>();
+ 
+     // These two values are necessary to ensure that the header protection is drawn correctly.
+@@ -113,6 +136,12 @@ public class FloatingHeaderView extends LinearLayout implements
      // Offset of search bar. Adds to the floating view height when multi-line is supported.
      private int mSearchBarOffset = 0;
  
@@ -300,7 +349,7 @@ index 1a6fdd8..bb4da4c 100644
      // This is initialized once during inflation and stays constant after that. Fixed views
      // cannot be added or removed dynamically.
      private FloatingHeaderRow[] mFixedRows = NO_ROWS;
-@@ -133,6 +143,12 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -133,6 +162,12 @@ public class FloatingHeaderView extends LinearLayout implements
                  .getDimensionPixelSize(R.dimen.all_apps_header_top_adjustment);
          mTabsAdditionalPaddingBottom = context.getResources()
                  .getDimensionPixelSize(R.dimen.all_apps_header_bottom_adjustment);
@@ -313,7 +362,7 @@ index 1a6fdd8..bb4da4c 100644
          pref2 = PreferenceManager2.getInstance(context);
      }
  
-@@ -255,6 +271,12 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -255,6 +290,12 @@ public class FloatingHeaderView extends LinearLayout implements
          return false;
      }
  
@@ -326,17 +375,28 @@ index 1a6fdd8..bb4da4c 100644
      void setup(AllAppsRecyclerView mainRV, AllAppsRecyclerView workRV, SearchRecyclerView searchRV,
              int activeRV, boolean tabsHidden) {
          for (FloatingHeaderRow row : mAllRows) {
-@@ -353,6 +375,9 @@ public class FloatingHeaderView extends LinearLayout implements
-         int uncappedTranslationY = mTranslationY;
-         mTranslationY = Math.max(mTranslationY, -maxTranslation);
+@@ -349,22 +390,49 @@ public class FloatingHeaderView extends LinearLayout implements
+     }
  
-+        // upbox: begin - bottom search bar pins the tabs and starts the floating rows below them
+     protected void applyVerticalMove() {
+-        int maxTranslation = mMaxTranslation - mCurrentRV.getSavedScrollPosition();
++        // upbox: begin - derive the header state from the list position, not stale saved offsets
+         int uncappedTranslationY = mTranslationY;
+-        mTranslationY = Math.max(mTranslationY, -maxTranslation);
+-
+-        if (mFloatingRowsCollapsed || uncappedTranslationY < mTranslationY - getPaddingTop()) {
++        mTranslationY = app.upbox.drawer.DrawerGeometry.headerTranslationY(
++                mTranslationY, mMaxTranslation);
++
++        // bottom search bar pins the tabs and starts the floating rows below them
 +        int rowTranslationY = app.upbox.drawer.DrawerGeometry.floatingRowsTranslationY(
 +                mTabsPinned, uncappedTranslationY, getPaddingTop(), mTabsMarginTop, mTabHeight);
-         if (mFloatingRowsCollapsed || uncappedTranslationY < mTranslationY - getPaddingTop()) {
++        if (app.upbox.drawer.DrawerGeometry.floatingRowsScrolledOut(
++                mFloatingRowsCollapsed, uncappedTranslationY, mTranslationY,
++                getPaddingTop())) {
              // we hide it completely if already capped (for opening search anim)
              for (FloatingHeaderRow row : mAllRows) {
-@@ -360,11 +385,32 @@ public class FloatingHeaderView extends LinearLayout implements
+                 row.setVerticalScroll(0, true /* isScrolledOut */);
              }
          } else {
              for (FloatingHeaderRow row : mAllRows) {
@@ -353,8 +413,8 @@ index 1a6fdd8..bb4da4c 100644
 +                mTabsPinned, mTranslationY, tabLayoutTop));
 +        if (mTabsPinned) {
 +            // Keep the collapsing rows below the pinned tabs instead of drawing over them.
-+            int rowTop = getPaddingTop() + rowTranslationY;
-+            int clipTop = Math.max(0, mTabHeight - rowTop);
++            int clipTop = app.upbox.drawer.DrawerGeometry.floatingRowsClipTop(
++                    true, getPaddingTop(), rowTranslationY, mTabHeight);
 +            Rect rowClip = clipTop > 0
 +                    ? new Rect(0, clipTop, Integer.MAX_VALUE, Integer.MAX_VALUE)
 +                    : null;
@@ -371,6 +431,34 @@ index 1a6fdd8..bb4da4c 100644
  
          int clipTop = getPaddingTop() - mTabsAdditionalPaddingTop;
          if (mTabsHidden) {
+@@ -406,17 +474,25 @@ public class FloatingHeaderView extends LinearLayout implements
+         if (mAnimator.isStarted()) {
+             mAnimator.cancel();
+         }
++        // upbox: begin - derive the header state from the remembered list position
++        int offset = 0;
++        if (!animate && mCurrentRV != null
++                && PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
++            offset = mCurrentRV.computeVerticalScrollOffset();
++        }
+         if (animate) {
+             mAnimator.setIntValues(mTranslationY, 0);
+             mAnimator.addUpdateListener(this);
+             mAnimator.setDuration(150);
+             mAnimator.start();
+         } else {
+-            mTranslationY = 0;
++            mTranslationY = app.upbox.drawer.DrawerGeometry.settledHeaderTranslationY(
++                    offset, mMaxTranslation);
+             applyVerticalMove();
+         }
+-        mHeaderCollapsed = false;
++        mHeaderCollapsed = offset > 0 && offset >= mMaxTranslation;
+         mSnappedScrolledY = -mMaxTranslation;
++        // upbox: end
+         if (!PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
+             mCurrentRV.scrollToTop();
+         }
 diff --git a/src/com/android/launcher3/allapps/WorkUtilityView.java b/src/com/android/launcher3/allapps/WorkUtilityView.java
 index 6aef8de..35b7e1c 100644
 --- a/src/com/android/launcher3/allapps/WorkUtilityView.java

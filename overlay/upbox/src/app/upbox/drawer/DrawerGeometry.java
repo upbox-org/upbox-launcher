@@ -102,4 +102,37 @@ public final class DrawerGeometry {
     public static int rowSnapScrollDelta(int firstVisibleRowTop) {
         return firstVisibleRowTop < 0 ? firstVisibleRowTop : 0;
     }
+
+    /** Header translation at a settled list offset, clamped to the maximum collapse. */
+    public static int settledHeaderTranslationY(int listOffset, int maxTranslation) {
+        return -Math.min(Math.max(listOffset, 0), maxTranslation);
+    }
+
+    /** Clamps the header translation against the maximum collapse. */
+    public static int headerTranslationY(int translationY, int maxTranslation) {
+        return Math.max(translationY, -maxTranslation);
+    }
+
+    /** Whether the floating rows are fully scrolled out and should be hidden. */
+    public static boolean floatingRowsScrolledOut(
+            boolean floatingRowsCollapsed,
+            int uncappedTranslationY,
+            int headerTranslationY,
+            int headerPaddingTop) {
+        return floatingRowsCollapsed
+                || uncappedTranslationY < headerTranslationY - headerPaddingTop;
+    }
+
+    /** Top clip of the floating rows below pinned tabs; zero means the full row is visible. */
+    public static int floatingRowsClipTop(
+            boolean tabsPinned,
+            int headerPaddingTop,
+            int rowTranslationY,
+            int tabHeight) {
+        if (!tabsPinned) {
+            return 0;
+        }
+        int rowTop = headerPaddingTop + rowTranslationY;
+        return Math.max(0, tabHeight - rowTop);
+    }
 }

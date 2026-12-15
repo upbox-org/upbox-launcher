@@ -67,7 +67,7 @@ bei leeren Preferences, Roundtrip, Reset, Migration der alten Stile,
 Unbekannt-Fallback, Symbolsuche, zuletzt verwendete Symbole,
 Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
-Gruppen- und Sprachtest; Drawer: dreizehn Layout-/Tab-Tests, sieben Tests für die
+Gruppen- und Sprachtest; Drawer: fünfzehn Layout-/Tab-/Settled-Row-Tests, sieben Tests für die
 Präferenz-Migration und ein Port-Wächter; Schriften: ID-Abbildung,
 URL-Auswahl aus einer Fontsource-API-Antwort, Cache-Treffer/-Fehltreffer und
 Ablehnung kaputter TTF-Dateien; Popup: elf Platzierungs- und
@@ -160,16 +160,21 @@ Fällen bleiben die Personal/Work-Tabs direkt unter der Suchleiste an einer
 festen Position, unabhängig vom Scrollen, und die Vorschlagszeile klappt
 darunter wie im Original nach oben weg, ohne eine App-Reihe zu überdecken;
 bei der Suchleiste oben rastet die erste sichtbare App-Reihe beim Ausrollen
-bündig unter den Tabs ein. Der Fast-Scroller endet oberhalb der unteren
+bündig unter den Tabs ein. Der Kopfzeilen-Zustand wird bei jedem Scroll-Callback,
+beim Ruhezustand und bei Listenposition 0 aus dem Listen-Offset neu berechnet,
+damit die Vorschlagszeile auch mit „Scrollposition merken“ oben wieder
+vollständig und ungeclippt erscheint; die fixierten Tabs bewegen sich nicht.
+Der Fast-Scroller endet oberhalb der unteren
 Suchleiste. Der „Pause work apps“-Knopf behält seinen normalen Abstand über
 der unteren Leiste, auch bei offener Tastatur. Die IME-Insets werden
 unverändert an Geschwister-Views weitergereicht, damit Bottom-Sheets mit
 Textfeld (App- oder Ordner umbenennen) der Tastatur genauso ausweichen wie
 bei der Suchleiste oben.
 
-Die Rechenlogik für Kopfzeile, Tab-Transformation, Listen-Padding und
-Knopfabstand liegt in `upbox/src/app/upbox/drawer/DrawerGeometry.java` (reines
-Java, dreizehn JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
+Die Rechenlogik für Kopfzeile, Tab-Transformation, gerasteten Zeilenzustand,
+Listen-Padding und Knopfabstand liegt in
+`upbox/src/app/upbox/drawer/DrawerGeometry.java` (reines Java, fünfzehn
+JVM-Tests); die Android-Anbindung in `DrawerLayoutHooks.java` und
 `DrawerSearchBarPreferences.kt`. Die Präferenz-Migration testet
 `DrawerSearchBarStoreTest` (sieben JVM-Tests). Pull-to-Search, das Entfernen
 des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
@@ -189,13 +194,13 @@ des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
 | Datei | Zeilen | Inhalt |
 | --- | --- | --- |
 | `AppDrawerPreferences.kt` | 55, 93 | Schalter ruft das Overlay auf |
-| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 881, 915, 1081–1098, 1415, 1458–1462, 1490, 1499–1502 | Position, Kopfzeile oben, Tabs fixiert, Listen-Padding, Sichtbarkeit, Insets an Geschwister |
+| `ActivityAllAppsContainerView.java` | 833–834, 855–857, 881, 915, 1081–1099, 1415, 1459–1462, 1491, 1500–1503 | Position, Kopfzeile oben, Tabs fixiert, Listen-Padding, Sichtbarkeit, Insets an Geschwister |
 | `AllAppsSearchInput.kt` | 18, 34–35, 130–133, 202–205, 443, 543–614 | unterer Rand, Tastatur-Offset, Pillenfläche, Insets weitergereicht |
 | `AllAppsRecyclerView.java` | 176 | oberste App-Reihe beim Ausrollen bündig rasten |
-| `FloatingHeaderView.java` | 80–82, 120–124, 146–150, 274–278, 378–412 | Tab-Transformation und Vorschlagszeile |
+| `FloatingHeaderView.java` | 64–110, 139–144, 165–170, 293–298, 393–435, 477–495 | Kopfzeilen-Refresh bei Scroll/Idle, Tab-Transformation und Vorschlagszeile |
 | `WorkUtilityView.java` | 193–198 | Knopfabstand über der unteren Leiste |
 
-Zusammen 171 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
+Zusammen 233 geänderte Zeilen (Budget 250). Screenshots vom Emulator mit
 Arbeitsprofil: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png`
 und `out/screens/sheet-rename-{top,bottom}-keyboard.png`.
 

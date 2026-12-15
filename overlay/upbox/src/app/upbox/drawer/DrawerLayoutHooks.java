@@ -24,15 +24,62 @@ public final class DrawerLayoutHooks {
      * the string concatenation is only reached in a debug build.
      */
     public static void logHeaderScroll(
-            View header, View tabs, int translationY, float alpha) {
+            View header, View tabs, int offset, String event, int translationY, float alpha,
+            boolean collapsed, int snappedScrolledY, int maxTranslation, boolean rowsCollapsed) {
         if (!BuildConfig.DEBUG) {
             return;
         }
         int tabTop = header.getTop() + tabs.getTop() + Math.round(tabs.getTranslationY());
-        Log.d(TAG, "scroll headerTop=" + header.getTop()
+        View recents = findChildBySimpleName(header, "PredictionRowView");
+        String recentsTranslationY = recents == null
+                ? "none" : Float.toString(recents.getTranslationY());
+        String recentsAlpha = recents == null ? "none" : Float.toString(recents.getAlpha());
+        String recentsVisibility = recents == null
+                ? "none" : visibilityName(recents.getVisibility());
+        String recentsClip = recents == null
+                ? "none" : String.valueOf(recents.getClipBounds());
+        String recentsHeight = recents == null ? "none" : Integer.toString(recents.getHeight());
+        Log.d(TAG, "scroll event=" + event
+                + " offset=" + offset
+                + " headerTop=" + header.getTop()
                 + " tabsTop=" + tabTop
                 + " translationY=" + translationY
-                + " alpha=" + alpha);
+                + " alpha=" + alpha
+                + " collapsed=" + collapsed
+                + " snappedScrolledY=" + snappedScrolledY
+                + " maxTranslation=" + maxTranslation
+                + " rowsCollapsed=" + rowsCollapsed
+                + " recentsTranslationY=" + recentsTranslationY
+                + " recentsAlpha=" + recentsAlpha
+                + " recentsVisibility=" + recentsVisibility
+                + " recentsClip=" + recentsClip
+                + " recentsHeight=" + recentsHeight);
+    }
+
+    private static View findChildBySimpleName(View parent, String simpleName) {
+        if (!(parent instanceof android.view.ViewGroup group)) {
+            return null;
+        }
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (simpleName.equals(child.getClass().getSimpleName())) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private static String visibilityName(int visibility) {
+        switch (visibility) {
+            case View.VISIBLE:
+                return "VISIBLE";
+            case View.INVISIBLE:
+                return "INVISIBLE";
+            case View.GONE:
+                return "GONE";
+            default:
+                return Integer.toString(visibility);
+        }
     }
 
     /** Room the bottom search bar takes above the navigation bar. */
