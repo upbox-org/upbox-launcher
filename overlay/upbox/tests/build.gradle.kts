@@ -37,6 +37,8 @@ sourceSets {
         kotlin.srcDir("../src/app/upbox/backup/model")
         // Android-free Google-free defaults, store link resolution and hiding policy.
         kotlin.srcDir("../src/app/upbox/nogoogle/model")
+        // Android-free webhook validation, action template resolution and swipe thresholds.
+        kotlin.srcDir("../src/app/upbox/actions/model")
         // The motion adapter is the only engine file that touches android.view.MotionEvent.
         // It is covered by the emulator test pad instead of this plain JVM project.
         kotlin.exclude("**/MotionEventAdapter.kt")

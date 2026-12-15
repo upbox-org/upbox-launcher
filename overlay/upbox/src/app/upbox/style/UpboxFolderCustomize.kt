@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lawnchair.folder.FolderCoverMode
 import app.lawnchair.ui.ModalBottomSheetContent
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.views.ComposeBottomSheet
@@ -47,16 +48,19 @@ object UpboxFolderCustomize {
             context = launcher,
             contentPaddings = PaddingValues(bottom = 24.dp),
         ) {
-            UpboxFolderCustomizeSheet(folderId) { close(true) }
+            UpboxFolderCustomizeSheet(folderId, folderIcon) { close(true) }
         }
     }
 }
 
 @Composable
-private fun UpboxFolderCustomizeSheet(folderId: Int, onDone: () -> Unit) {
+private fun UpboxFolderCustomizeSheet(folderId: Int, folderIcon: FolderIcon, onDone: () -> Unit) {
     val context = LocalContext.current
     var hidden by remember(folderId) {
         mutableStateOf(StyleRepository.isFolderLabelHidden(context, folderId))
+    }
+    var coverMode by remember(folderId) {
+        mutableStateOf(FolderCoverMode.isEnabled(folderIcon.mInfo))
     }
 
     ModalBottomSheetContent(
@@ -79,6 +83,17 @@ private fun UpboxFolderCustomizeSheet(folderId: Int, onDone: () -> Unit) {
                 },
                 label = stringResource(R.string.upbox_folder_hide_label),
                 description = stringResource(R.string.upbox_folder_hide_label_description),
+            )
+            SwitchPreference(
+                checked = coverMode,
+                onCheckedChange = { checked ->
+                    coverMode = checked
+                    if (FolderCoverMode.isEnabled(folderIcon.mInfo) != checked) {
+                        folderIcon.toggleCoverMode()
+                    }
+                },
+                label = stringResource(R.string.upbox_folder_cover_mode),
+                description = stringResource(R.string.upbox_folder_cover_mode_description),
             )
         }
     }

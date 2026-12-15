@@ -1,0 +1,90 @@
+diff --git a/lawnchair/src/app/lawnchair/gestures/DirectionalGestureListener.kt b/lawnchair/src/app/lawnchair/gestures/DirectionalGestureListener.kt
+index 52c2a86..c170d67 100644
+--- a/lawnchair/src/app/lawnchair/gestures/DirectionalGestureListener.kt
++++ b/lawnchair/src/app/lawnchair/gestures/DirectionalGestureListener.kt
+@@ -33,7 +33,10 @@ abstract class DirectionalGestureListener(ctx: Context?) : OnTouchListener {
+ 
+     inner class GestureListener : SimpleOnGestureListener() {
+ 
+-        private fun shouldReactToSwipe(diff: Float, velocity: Float): Boolean = abs(diff) > SWIPE_THRESHOLD && abs(velocity) > SWIPE_VELOCITY_THRESHOLD
++        // upbox: begin - shared swipe thresholds (100 px displacement, 100 px/s velocity)
++        private fun shouldReactToSwipe(diff: Float, velocity: Float): Boolean =
++            app.upbox.actions.model.ItemSwipeDisambiguation.reactsToSwipe(diff, velocity)
++        // upbox: end
+ 
+         override fun onScroll(
+             e1: MotionEvent?,
+diff --git a/lawnchair/src/app/lawnchair/gestures/IconGestureListener.kt b/lawnchair/src/app/lawnchair/gestures/IconGestureListener.kt
+index bc9ad1d..c1d2f8a 100644
+--- a/lawnchair/src/app/lawnchair/gestures/IconGestureListener.kt
++++ b/lawnchair/src/app/lawnchair/gestures/IconGestureListener.kt
+@@ -31,6 +31,9 @@ class IconGestureListener(
+     private var scrollLock = ScrollLock.NONE
+     private var isAnimating = false
+     private var cachedPreferences: Preferences? = null
++    // upbox: begin - refresh cached gestures when per-item swipe prefs change
++    private var cachedUpboxSwipeRevision = Long.MIN_VALUE
++    // upbox: end
+     private var configuredGestures = emptySet<GestureType>()
+     private var mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(context)
+ 
+@@ -111,7 +114,11 @@ class IconGestureListener(
+      */
+     private fun getConfiguredGestures(): Set<GestureType> {
+         val preferences = prefs.getCachedPreferences()
+-        if (preferences !== cachedPreferences) {
++        // upbox: begin - refresh when either DataStore or the upbox swipe store changed
++        val upboxRevision = app.upbox.actions.UpboxItemSwipe.revision(context)
++        if (preferences !== cachedPreferences || upboxRevision != cachedUpboxSwipeRevision) {
++            cachedUpboxSwipeRevision = upboxRevision
++        // upbox: end
+             cachedPreferences = preferences
+             configuredGestures = GestureType.entries.filter { resolveGesture(it) != null }.toSet()
+         }
+@@ -156,6 +163,13 @@ class IconGestureListener(
+      * @param gestureType The type of gesture to resolve for the current component */
+     private fun resolveGesture(gestureType: GestureType): GestureHandlerConfig? {
+         val currentComponentKey = componentKey ?: return null
++        // upbox: begin - per-item swipe-up action from the backed-up launcher prefs
++        if (gestureType == GestureType.SWIPE_UP) {
++            app.upbox.actions.UpboxItemSwipe.read(context, currentComponentKey)?.let { stored ->
++                return stored.takeUnless { it is GestureHandlerConfig.NoOp }
++            }
++        }
++        // upbox: end
+         val gesture = prefs.getGestureForAppCached(currentComponentKey, gestureType)
+         return gesture.takeUnless { it is GestureHandlerConfig.NoOp }
+     }
+diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
+index d796c96..c40ae59 100644
+--- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
++++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
+@@ -203,8 +203,10 @@ fun CustomizeAppDialog(
+         }
+         if (context.launcher.stateManager.state != LauncherState.ALL_APPS) {
+             PreferenceGroup(heading = stringResource(R.string.gestures_label)) {
++                // upbox: begin - per-item swipe up uses the overlay picker and upbox_ prefs
++                app.upbox.gestures.ui.UpboxItemSwipePreference(componentKey)
++                // upbox: end
+                 listOf(
+-                    GestureType.SWIPE_UP,
+                     GestureType.SWIPE_DOWN,
+                     GestureType.SWIPE_LEFT,
+                     GestureType.SWIPE_RIGHT,
+diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
+index d3d0aa9..8c84af4 100644
+--- a/src/com/android/launcher3/BubbleTextView.java
++++ b/src/com/android/launcher3/BubbleTextView.java
+@@ -928,6 +928,12 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+         super.onDraw(canvas);
+         drawDotIfNecessary(canvas);
+         drawRunningAppIndicatorIfNecessary(canvas);
++        // upbox: begin - optional swipe-up hint, off by default
++        Object upboxTag = getTag();
++        if (upboxTag instanceof ItemInfo upboxInfo) {
++            app.upbox.actions.UpboxItemSwipe.drawHint(this, canvas, upboxInfo);
++        }
++        // upbox: end
+     }
+ 
+     /**

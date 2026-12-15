@@ -1,0 +1,15 @@
+diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
+index 75e363c..226ffa5 100644
+--- a/lawnchair/AndroidManifest.xml
++++ b/lawnchair/AndroidManifest.xml
+@@ -60,7 +60,9 @@
+         android:name="${packageName}.permission.HOTSEAT_EDU"
+         tools:node="remove" />
+ 
+-    <application>
++    <!-- upbox: begin - webhook validation enforces HTTPS unless private HTTP is explicitly opted in -->
++    <application android:usesCleartextTraffic="true">
++    <!-- upbox: end -->
+         <meta-data
+             android:name="preloaded_fonts"
+             android:resource="@array/preloaded_fonts" />

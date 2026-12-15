@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
 
 /** Full-screen dialog frame shared by the pickers; the close and back actions sit in the top bar. */
 @Composable
-private fun PickerDialog(
+internal fun PickerDialog(
     title: String,
     onDismiss: () -> Unit,
     onBack: (() -> Unit)? = null,
@@ -114,7 +114,7 @@ private fun appDisplayLabel(app: App): String {
 
 /** A simple text row used by the second level of the pickers. */
 @Composable
-private fun TextRow(title: String, subtitle: String?, onClick: () -> Unit) {
+internal fun TextRow(title: String, subtitle: String?, onClick: () -> Unit) {
     PreferenceTemplate(
         title = { Text(title) },
         description = { if (subtitle != null) Text(subtitle) },
@@ -284,10 +284,12 @@ fun UpboxActivityPickerDialog(
 fun UpboxIntentEditorDialog(
     onDismiss: () -> Unit,
     onPick: (GestureHandlerConfig) -> Unit,
+    initialLabel: String = "",
+    initialUri: String = "",
 ) {
     val context = LocalContext.current
-    var label by rememberSaveable { mutableStateOf("") }
-    var uri by rememberSaveable { mutableStateOf("") }
+    var label by rememberSaveable(initialLabel, initialUri) { mutableStateOf(initialLabel) }
+    var uri by rememberSaveable(initialLabel, initialUri) { mutableStateOf(initialUri) }
     var error by rememberSaveable { mutableStateOf(false) }
     val invalidText = stringResource(R.string.fg_intent_invalid)
 
