@@ -1,0 +1,119 @@
+diff --git a/lawnchair/src/app/lawnchair/icons/LawnchairIconProvider.kt b/lawnchair/src/app/lawnchair/icons/LawnchairIconProvider.kt
+index 9db94fb..53af1bf 100644
+--- a/lawnchair/src/app/lawnchair/icons/LawnchairIconProvider.kt
++++ b/lawnchair/src/app/lawnchair/icons/LawnchairIconProvider.kt
+@@ -161,6 +161,18 @@ class LawnchairIconProvider @Inject constructor(
+         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
+         val baseIcon = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
+ 
++        // upbox: begin - generated fallback icons for apps not covered by the active pack
++        app.upbox.fallback.UpboxFallbackIcons.getIcon(
++            context,
++            info,
++            appInfo,
++            componentName,
++            user,
++            iconDpi,
++            baseIcon,
++            iconEntry == null && iconPackPref.get().isNotEmpty(),
++        )?.let { return it }
++        // upbox: end
+         if (!themedIconsEnabled || iconEntry == null) {
+             return baseIcon
+         }
+@@ -237,7 +249,7 @@ class LawnchairIconProvider @Inject constructor(
+             "ti=${prefs.themedIcons.get()}," +
+             "dti=${prefs.drawerThemedIcons.get()}," +
+             "fm=${prefs.forceIconMonochrome.get()}," +
+-            "ov=$overrideState"
++            "ov=$overrideState|fb=${app.upbox.fallback.UpboxFallbackIcons.stateFingerprint(context)}" // upbox: fallback icon state
+     }
+ 
+     override fun getThemeDataForPackage(packageName: String?): ThemeData? {
+diff --git a/lawnchair/src/app/lawnchair/icons/iconpack/IconPackProvider.kt b/lawnchair/src/app/lawnchair/icons/iconpack/IconPackProvider.kt
+index f5f8bf3..b6c0c3c 100644
+--- a/lawnchair/src/app/lawnchair/icons/iconpack/IconPackProvider.kt
++++ b/lawnchair/src/app/lawnchair/icons/iconpack/IconPackProvider.kt
+@@ -27,6 +27,9 @@ class IconPackProvider @Inject constructor(
+ 
+     fun getIconPackOrSystem(packageName: String): IconPack? {
+         if (packageName.isEmpty()) return SystemIconPack(context, packageName)
++        // upbox: begin - bundled Pixelarticons in the existing icon picker
++        if (packageName == UpboxPixelArtIconPack.PACKAGE) return UpboxPixelArtIconPack(context)
++        // upbox: end
+         return getIconPack(packageName)
+     }
+ 
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SelectIconPreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SelectIconPreference.kt
+index 3a92c62..33a6983 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SelectIconPreference.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SelectIconPreference.kt
+@@ -91,7 +91,7 @@ fun SelectIconPreference(componentKey: ComponentKey) {
+             }
+         }
+         preferenceGroupItems(
+-            items = iconPacks,
++            items = iconPacks + app.upbox.fallback.UpboxPixelArtPicker.entries(context), // upbox: bundled Pixelarticons
+             isFirstChild = !hasOverride,
+             heading = { stringResource(id = R.string.pick_icon_from_label) },
+         ) { _, iconPack ->
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/AdvancedIconPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/AdvancedIconPreferences.kt
+index 193ec5b..5092c9a 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/AdvancedIconPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/AdvancedIconPreferences.kt
+@@ -65,6 +65,10 @@ fun AdvancedIconPreferences(
+                 label = stringResource(id = R.string.upbox_badge_title),
+                 destination = GeneralWorkBadge,
+             )
++            NavigationActionPreference(
++                label = stringResource(id = R.string.upbox_fallback_title),
++                destination = app.lawnchair.ui.preferences.navigation.GeneralFallbackIcons,
++            )
+             // upbox: end
+         }
+ 
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+index 7fd5504..bebd1d6 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+@@ -59,6 +59,8 @@ import app.lawnchair.ui.preferences.destinations.icons.AdvancedIconPreferences
+ import app.lawnchair.ui.preferences.destinations.icons.IconPackPreferences
+ import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsPreferences
+ import app.upbox.badge.WorkBadgePreferences // upbox: badge settings screen
++import app.upbox.fallback.ui.FallbackIconsPreferences // upbox: fallback icon settings screen
++import app.upbox.fallback.ui.FallbackIconsPreviewScreen // upbox: fallback icon preview screen
+ import com.android.launcher3.util.ComponentKey
+ import soup.compose.material.motion.animation.materialSharedAxisXIn
+ import soup.compose.material.motion.animation.materialSharedAxisXOut
+@@ -135,6 +137,12 @@ fun PreferenceNavigation(
+         composable<GeneralWorkBadge>(
+             deepLinks = getDeepLink(GeneralWorkBadge),
+         ) { WorkBadgePreferences() }
++        composable<GeneralFallbackIcons>(
++            deepLinks = getDeepLink(GeneralFallbackIcons),
++        ) { FallbackIconsPreferences() }
++        composable<GeneralFallbackIconsPreview>(
++            deepLinks = getDeepLink(GeneralFallbackIconsPreview),
++        ) { FallbackIconsPreviewScreen() }
+         composable<UpboxFolderStyle>(
+             deepLinks = getDeepLink(UpboxFolderStyle),
+         ) { app.upbox.style.ui.UpboxFolderStylePreferences() }
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+index 50413aa..93cd4a4 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+@@ -147,6 +147,14 @@ data object GeneralAdvancedIcons : PreferenceRoute, PreferenceDeepLink {
+ data object GeneralWorkBadge : PreferenceRoute, PreferenceDeepLink {
+     override val deepLink = "$URI/general-work-badge"
+ }
++@Serializable
++data object GeneralFallbackIcons : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/general-fallback-icons"
++}
++@Serializable
++data object GeneralFallbackIconsPreview : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/general-fallback-icons-preview"
++}
+ // upbox: end
+ // upbox: begin
+ @Serializable

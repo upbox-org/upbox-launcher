@@ -61,7 +61,7 @@ adb install -r out/upbox-<shortsha>.apk
 
 `build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. It reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
 
-`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
+`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
 
 The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent` objects) runs in the app module because it needs Android classes:
 
@@ -302,6 +302,42 @@ The icons come from the free set by [Pixelarticons](https://github.com/halfmage/
 
 Every change clears the icon memory cache and reloads the active model (same path as `ReloadHelper.reloadIcons()`); no restart needed. The override applies only to the work profile. Clone and private-space badges keep their stock icon. The app drawer's Work tab deliberately hides profile badges (upstream `BaseAllAppsAdapter`); they are visible on the home screen, in the recently used row and in search results.
 
+## Fallback icons
+
+Generated fallback icons fill apps that the **active icon pack** does not cover, so a pack does not break its style on missing apps. The feature is **off by default** (`upbox_fallback_mode = off`), intended for evaluation, and only applies while a third-party icon pack is selected (`pref_iconPackPackage` non-empty). Without a pack, with Off, or with a per-app override, the stock icon path is untouched.
+
+**Detection:** `LawnchairIconProvider.getIcon` resolves the component and user from `appInfo.uid` (so work-profile apps are separate) and first checks the existing `IconOverride` database. Only when the override and the active pack lookup (`getCalendar`/`getIcon`) produce no entry, the overlay hook calls `UpboxFallbackIcons.getIcon`; therefore covered apps, overrides, and all stock behaviour are unchanged.
+
+**Settings** (**General > Icons > Advanced icon settings > Fallback icons**):
+
+- **Off** — stock icons, the default.
+- **Tinted** — the app's monochrome layer (`AdaptiveIconDrawable.getMonochrome()`, Android 13+) is rendered tinted on a background matching the pack. If an app has no monochrome layer, a monogram of the first letter(s) is used instead.
+- **Tinted + pixelated** — the same output downsampled to a 24×24 grid with nearest-neighbour scaling; monogram initials use the bundled Pixelarticons letter glyphs as the pixel font variant.
+- **Monogram** — first letter(s) of the app label in the same colours, always as a normal sans-serif monogram.
+
+The pack analysis samples up to 16 pack icons and extracts the dominant opaque palette colours (frequency buckets, near-colour merging) plus the typical background style (transparent glyphs, or circle/rounded square/square with the typical background colour). By default the first palette colour is used; the colour dialog offers the extracted palette colours and a custom ARGB hex field. Settings live in the backed-up main launcher preferences under `upbox_fallback_mode` and `upbox_fallback_color`; `PreferenceManager2.kt` is untouched. Changing a setting clears the icon memory cache and reloads the active model.
+
+**Preview:** **Preview uncovered apps** lists every app across personal and work profiles that has no override and no entry in the active pack, showing the original and generated icon side by side (checkerboard behind transparent icons).
+
+**Cache:** generated PNGs live in `cacheDir/upbox_fallback_icons/<settings hash>/<app hash>.png`; the key includes pack package, pack version/last-update timestamp, mode, resolved colour, detected style, component/user, label and app version. Old setting directories are removed, and the fallback fingerprint is appended to `getStateForApp` so the persistent icon cache refreshes when the pack or setting changes.
+
+**Per-app override:** the existing icon picker (long-press app > Customize > icon) still stores a normal `IconOverride`, which takes precedence over generated fallback icons. It now also offers **Pixelarticons** (`app.upbox.pixelarticons`), backed by the bundled 1036 vectors, alongside installed icon packs and System icons.
+
+The Android-free model lives in `upbox/src/app/upbox/fallback/model/` (`FallbackConfig.kt`, `FallbackPalette.kt`, `FallbackCacheKeys.kt`); the Android bindings, renderer, cache and settings/preview UI live in `upbox/src/app/upbox/fallback/` and `UpboxPixelArtIconPack.kt` in the icon picker package. `FallbackModelTest` covers palette extraction, pack style detection, 24×24 nearest-neighbour pixelation, monogram fallback, Off == stock defaults and cache keys.
+
+### Upstream hooks
+
+| File | Lines | Content |
+| --- | --- | --- |
+| `LawnchairIconProvider.kt` | 164–175, 252 | fallback icons after an uncovered pack lookup; cache state fingerprint |
+| `IconPackProvider.kt` | 30–32 | Pixelarticons pseudo-pack for the picker |
+| `SelectIconPreference.kt` | 94 | Pixelarticons entry in the existing icon picker |
+| `AdvancedIconPreferences.kt` | 68–71 | **Fallback icons** settings entry |
+| `PreferenceRoutes.kt` | 150–157 | settings and preview routes |
+| `PreferenceNavigation.kt` | 62–63, 140–145 | registers both screens |
+
+Together 39 changed lines (budget 80).
+
 ## Folder and notification badge styling
 
 Nova-style styling for folders and notification badges lives in
@@ -406,6 +442,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `0800`–`0899` | actions | 120 |
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |
+| `1100`–`1199` | fallbackicons | 80 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 

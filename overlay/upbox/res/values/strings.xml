@@ -272,4 +272,30 @@
     <string name="upbox_search_nextcloud_invalid_url">Enter a valid http:// or https:// server URL.</string>
     <string name="upbox_search_nextcloud_failed">Nextcloud login failed: %1$s</string>
     <string name="upbox_search_nextcloud_timeout">Nextcloud login timed out. Try again.</string>
+
+    <!-- upbox: generated fallback icons for apps not covered by the selected icon pack. -->
+    <string name="upbox_fallback_title">Fallback icons</string>
+    <string name="upbox_fallback_mode">Mode</string>
+    <string name="upbox_fallback_mode_off">Off</string>
+    <string name="upbox_fallback_mode_tinted">Tinted</string>
+    <string name="upbox_fallback_mode_tinted_pixelated">Tinted + pixelated</string>
+    <string name="upbox_fallback_mode_monogram">Monogram</string>
+    <string name="upbox_fallback_description">Generated icons for apps not covered by the selected icon pack. Off keeps the stock icon.</string>
+    <string name="upbox_fallback_no_pack">Select an icon pack first. Fallback icons only apply when an icon pack is active.</string>
+    <string name="upbox_fallback_tint_color">Tint colour</string>
+    <string name="upbox_fallback_color_auto">Automatic from pack (%1$s)</string>
+    <string name="upbox_fallback_palette">Colours from the icon pack</string>
+    <string name="upbox_fallback_custom_color">Custom colour</string>
+    <string name="upbox_fallback_hex">Colour (hex)</string>
+    <string name="upbox_fallback_color_automatic">Automatic</string>
+    <string name="upbox_fallback_preview_section">Preview</string>
+    <string name="upbox_fallback_analyzing">Reading the icon pack palette…</string>
+    <string name="upbox_fallback_preview_title">Preview uncovered apps</string>
+    <string name="upbox_fallback_preview_subtitle">Original and generated icons</string>
+    <string name="upbox_fallback_preview_loading">Loading uncovered apps…</string>
+    <string name="upbox_fallback_preview_empty">No uncovered apps found for this icon pack.</string>
+    <string name="upbox_fallback_preview_no_pack">Select an icon pack to see uncovered apps.</string>
+    <string name="upbox_fallback_preview_count">%1$d uncovered apps</string>
+    <string name="upbox_fallback_original">Original</string>
+    <string name="upbox_fallback_generated">Generated</string>
 </resources>

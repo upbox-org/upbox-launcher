@@ -84,12 +84,15 @@ OCS-Antwort-Parsing aus einer Fixture sowie Standardwerte der Schalter;
 Schriften: ID-Abbildung,
 URL-Auswahl aus einer Fontsource-API-Antwort, Cache-Treffer/-Fehltreffer und
 Ablehnung kaputter TTF-Dateien; Popup: elf Platzierungs- und
-Scroll-Entscheidungstests für Bildschirmhöhen, Insets und Eintragszahlen). Der
+Scroll-Entscheidungstests für Bildschirmhöhen, Insets und Eintragszahlen;
+Fallback-Symbole: Aus-Standard, Einstellungs-Roundtrip, Palette- und
+Formerkennung des Icon-Packs, 24×24-Pixelierung mit Nearest Neighbour,
+Monogramm-Initialen samt Pixelfont und Cache-Schlüssel). Der
 Test-Build kompiliert nur die Android-freien Dateien aus
 `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/gestures/engine`,
 `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`,
 `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`,
-`upbox/src/app/upbox/popup/model` und
+`upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/popup/model` und
 `upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
 ist nötig.
 
@@ -483,6 +486,69 @@ Profil-Badges bewusst aus (upstream `BaseAllAppsAdapter`); sichtbar sind sie auf
 dem Home-Bildschirm, in der Zeile zuletzt verwendeter Apps und in
 Suchergebnissen.
 
+## Fallback-Symbole
+
+Generierte Fallback-Symbole ersetzen Apps, die das **aktive Icon-Pack** nicht
+abdeckt, damit ein Pack seinen Stil nicht an fehlenden Apps bricht. Die Funktion
+ist standardmäßig **aus** (`upbox_fallback_mode = off`), für die Bewertung
+gedacht und wirkt nur bei gewähltem Icon-Pack (`pref_iconPackPackage` nicht
+leer). Ohne Pack, mit Aus oder bei einem App-Override bleibt der Originalpfad
+unverändert.
+
+**Erkennung:** Der Hook in `LawnchairIconProvider.getIcon` löst Komponente und
+Nutzer aus `appInfo.uid` auf (Arbeitsprofil-Apps bleiben getrennt) und prüft
+zuerst die bestehende `IconOverride`-Datenbank. Erst wenn weder Override noch
+das aktive Icon-Pack (`getCalendar`/`getIcon`) einen Eintrag liefert, ruft das
+Overlay `UpboxFallbackIcons.getIcon`; abgedeckte Apps, Overrides und das
+Originalverhalten bleiben unberührt.
+
+**Einstellungen (Allgemein > Symbole > Erweiterte Symboleinstellungen >
+Fallback-Symbole):**
+
+- **Aus** — Originalsymbole, Standard.
+- **Getönt** — die Monochrome-Ebene der App (`AdaptiveIconDrawable.getMonochrome()`,
+  Android 13+) wird getönt auf einem zum Pack passenden Hintergrund gezeichnet.
+  Fehlt die Monochrome-Ebene, wird ein Monogramm der ersten Buchstaben verwendet.
+- **Getönt + verpixelt** — dasselbe Bild auf ein 24×24-Raster mit Nearest
+  Neighbour verkleinert; Monogramme nutzen die gebündelten Pixelarticons-Buchstaben
+  als Pixelfont-Variante.
+- **Monogramm** — erste(r) Buchstabe(n) des App-Namens in denselben Farben,
+  immer als normales Sans-Serif-Monogramm.
+
+Die Pack-Analyse sampelt bis zu 16 Pack-Symbole, extrahiert die dominanten
+Palettefarben (Häufigkeits-Buckets, Zusammenführen ähnlicher Farben) und erkennt
+den typischen Hintergrund (transparente Glyphen oder Kreis/abgerundetes
+Quadrat/Quadrat mit typischer Hintergrundfarbe). Standard ist die erste
+Palettefarbe; der Farbdialog bietet die extrahierten Palettenfarben und ein
+eigenes ARGB-Hexfeld. Die Einstellungen liegen in den gesicherten
+Launcher-Preferences unter `upbox_fallback_mode` und `upbox_fallback_color`;
+`PreferenceManager2.kt` bleibt unberührt. Änderungen leeren den Icon-Cache und
+laden das aktive Modell neu.
+
+**Vorschau:** **Nicht abgedeckte Apps prüfen** listet alle Apps aus Privat- und
+Arbeitsprofil ohne Override und ohne Pack-Eintrag mit Original- und generiertem
+Symbol nebeneinander (Schachbrett hinter transparenten Symbolen).
+
+**Cache:** generierte PNGs liegen unter
+`cacheDir/upbox_fallback_icons/<Einstellungs-Hash>/<App-Hash>.png`; der Schlüssel
+enthält Pack-Paket, Pack-Version/Änderungszeit, Modus, Farbe, erkannten Stil,
+Komponente/Nutzer, Label und App-Version. Alte Einstellungsverzeichnisse werden
+entfernt; der Fingerabdruck steht zusätzlich in `getStateForApp`, damit der
+persistente Icon-Cache bei Pack- oder Einstellungswechsel aktualisiert wird.
+
+**App-Override:** Der bestehende Icon-Picker (App lange drücken > Anpassen >
+Symbol) speichert weiterhin einen normalen `IconOverride`, der Vorrang vor
+generierten Fallback-Symbolen hat. Er bietet jetzt zusätzlich **Pixelarticons**
+(`app.upbox.pixelarticons`) aus den gebündelten 1036 Vektoren an.
+
+Das Android-freie Modell liegt in `upbox/src/app/upbox/fallback/model/`, die
+Android-Anbindung, der Renderer, Cache und die Einstellungs-/Vorschau-UI in
+`upbox/src/app/upbox/fallback/` sowie `UpboxPixelArtIconPack.kt` im
+Icon-Picker-Paket. `FallbackModelTest` deckt Palette-Extraktion,
+Formerkennung, 24×24-Pixelierung, Monogramm-Fallback, Aus == Original und
+Cache-Schlüssel ab. Die Upstream-Hooks (39 geänderte Zeilen, Budget 80) stehen
+in der englischen README.
+
 ## Ordner- und Benachrichtigungs-Badge-Stil
 
 Nova-ähnlicher Stil für Ordner und Benachrichtigungs-Badges liegt unter
@@ -618,6 +684,7 @@ bereits angefasst haben.
 | `0800`–`0899` | actions | 120 |
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |
+| `1100`–`1199` | fallbackicons | 80 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.

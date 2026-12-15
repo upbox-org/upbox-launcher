@@ -269,4 +269,30 @@
     <string name="upbox_search_nextcloud_invalid_url">Bitte eine gültige http://- oder https://-Server-URL eingeben.</string>
     <string name="upbox_search_nextcloud_failed">Nextcloud-Anmeldung fehlgeschlagen: %1$s</string>
     <string name="upbox_search_nextcloud_timeout">Nextcloud-Anmeldung hat das Zeitlimit überschritten. Bitte erneut versuchen.</string>
+
+    <!-- upbox: generierte Ersatzsymbole für Apps ohne Eintrag im gewählten Icon-Pack. -->
+    <string name="upbox_fallback_title">Fallback-Symbole</string>
+    <string name="upbox_fallback_mode">Modus</string>
+    <string name="upbox_fallback_mode_off">Aus</string>
+    <string name="upbox_fallback_mode_tinted">Getönt</string>
+    <string name="upbox_fallback_mode_tinted_pixelated">Getönt + verpixelt</string>
+    <string name="upbox_fallback_mode_monogram">Monogramm</string>
+    <string name="upbox_fallback_description">Generierte Symbole für Apps, die das gewählte Icon-Pack nicht abdeckt. Aus behält das Original-Symbol.</string>
+    <string name="upbox_fallback_no_pack">Zuerst ein Icon-Pack wählen. Fallback-Symbole wirken nur bei aktivem Icon-Pack.</string>
+    <string name="upbox_fallback_tint_color">Färbung</string>
+    <string name="upbox_fallback_color_auto">Automatisch aus dem Pack (%1$s)</string>
+    <string name="upbox_fallback_palette">Farben aus dem Icon-Pack</string>
+    <string name="upbox_fallback_custom_color">Eigene Farbe</string>
+    <string name="upbox_fallback_hex">Farbe (Hex)</string>
+    <string name="upbox_fallback_color_automatic">Automatisch</string>
+    <string name="upbox_fallback_preview_section">Vorschau</string>
+    <string name="upbox_fallback_analyzing">Farbpalette des Icon-Packs wird gelesen…</string>
+    <string name="upbox_fallback_preview_title">Nicht abgedeckte Apps prüfen</string>
+    <string name="upbox_fallback_preview_subtitle">Originalsymbol und generiertes Symbol</string>
+    <string name="upbox_fallback_preview_loading">Nicht abgedeckte Apps werden geladen…</string>
+    <string name="upbox_fallback_preview_empty">Keine nicht abgedeckten Apps für dieses Icon-Pack gefunden.</string>
+    <string name="upbox_fallback_preview_no_pack">Zuerst ein Icon-Pack wählen, um nicht abgedeckte Apps zu sehen.</string>
+    <string name="upbox_fallback_preview_count">%1$d nicht abgedeckte Apps</string>
+    <string name="upbox_fallback_original">Original</string>
+    <string name="upbox_fallback_generated">Generiert</string>
 </resources>
