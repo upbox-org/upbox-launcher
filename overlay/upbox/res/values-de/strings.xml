@@ -244,4 +244,29 @@
     <string name="upbox_drawer_pick_apps_search">Apps durchsuchen</string>
     <string name="upbox_drawer_work_app_label">%1$s (Arbeit)</string>
     <string name="upbox_drawer_save">Speichern</string>
+
+    <!-- upbox: erweiterte App-Drawer-Suche (Tags, Nextcloud, Umrechnung, Kalender). -->
+    <string name="upbox_search_tags_title">App-Tags</string>
+    <string name="upbox_search_tags_description">Apps über die in der Drawer-Organisation vergebenen Tags finden.</string>
+    <string name="upbox_search_conversions_title">Einheiten und Währung</string>
+    <string name="upbox_search_conversions_description">Offline-Einheitenumrechnung und EZB-Währungskurse, zum Beispiel „5 mi in km“ oder „20 USD in EUR“.</string>
+    <string name="upbox_search_calendar_title">Kalendertermine</string>
+    <string name="upbox_search_calendar_description">Termintitel, Beschreibungen und Orte durchsuchen (standardmäßig aus; fragt beim Aktivieren nach der Kalenderberechtigung).</string>
+    <string name="upbox_search_calendar_header">Kalendertermine</string>
+    <string name="upbox_search_nextcloud_title">Nextcloud-Dateien</string>
+    <string name="upbox_search_nextcloud_description">Dateien auf einem selbst gehosteten Nextcloud-Server durchsuchen (standardmäßig aus). Nutzt Login Flow v2 und ein App-Passwort.</string>
+    <string name="upbox_search_nextcloud_header">Nextcloud-Dateien</string>
+    <string name="upbox_search_nextcloud_account">Nextcloud-Konto</string>
+    <string name="upbox_search_nextcloud_needs_account">Verbinde ein Nextcloud-Konto, um Dateien zu durchsuchen.</string>
+    <string name="upbox_search_nextcloud_server">Server-URL</string>
+    <string name="upbox_search_nextcloud_server_placeholder">https://cloud.example.com</string>
+    <string name="upbox_search_nextcloud_connect">Mit Nextcloud verbinden</string>
+    <string name="upbox_search_nextcloud_connecting">Login-Flow wird gestartet…</string>
+    <string name="upbox_search_nextcloud_waiting">Schließe die Anmeldung im Browser ab. Warte auf das App-Passwort…</string>
+    <string name="upbox_search_nextcloud_open_login">Anmeldeseite öffnen</string>
+    <string name="upbox_search_nextcloud_connected">Verbunden mit %1$s als %2$s</string>
+    <string name="upbox_search_nextcloud_disconnect">Trennen</string>
+    <string name="upbox_search_nextcloud_invalid_url">Bitte eine gültige http://- oder https://-Server-URL eingeben.</string>
+    <string name="upbox_search_nextcloud_failed">Nextcloud-Anmeldung fehlgeschlagen: %1$s</string>
+    <string name="upbox_search_nextcloud_timeout">Nextcloud-Anmeldung hat das Zeitlimit überschritten. Bitte erneut versuchen.</string>
 </resources>

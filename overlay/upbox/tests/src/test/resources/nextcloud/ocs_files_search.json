@@ -1,0 +1,42 @@
+{
+  "ocs": {
+    "meta": {
+      "status": "ok",
+      "statuscode": 200,
+      "message": "OK"
+    },
+    "data": {
+      "name": "Files",
+      "isPaginated": true,
+      "entries": [
+        {
+          "thumbnailUrl": "https://cloud.example.test/index.php/apps/files/api/v1/thumbnail/64/64/Reports/quarterly-report.pdf",
+          "title": "quarterly-report.pdf",
+          "subline": "/Reports",
+          "resourceUrl": "https://cloud.example.test/index.php/f/4821",
+          "icon": "https://cloud.example.test/core/img/filetypes/application-pdf.svg",
+          "rounded": false,
+          "attributes": {
+            "path": "Reports/quarterly-report.pdf",
+            "fileid": 4821,
+            "size": 204800,
+            "mtime": 1710000000
+          }
+        },
+        {
+          "thumbnailUrl": "https://cloud.example.test/index.php/apps/files/api/v1/thumbnail/64/64/Notes/meeting-notes.txt",
+          "title": "meeting-notes.txt",
+          "subline": "/Notes",
+          "resourceUrl": "https://cloud.example.test/index.php/f/4822",
+          "icon": "https://cloud.example.test/core/img/filetypes/text.svg",
+          "rounded": false,
+          "attributes": {
+            "path": "Notes/meeting-notes.txt",
+            "fileid": 4822,
+            "size": 512
+          }
+        }
+      ]
+    }
+  }
+}

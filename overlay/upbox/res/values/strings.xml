@@ -247,4 +247,29 @@
     <string name="upbox_drawer_pick_apps_search">Search apps</string>
     <string name="upbox_drawer_work_app_label">%1$s (work)</string>
     <string name="upbox_drawer_save">Save</string>
+
+    <!-- upbox: extended app drawer search (tags, Nextcloud, conversions, calendar). -->
+    <string name="upbox_search_tags_title">App tags</string>
+    <string name="upbox_search_tags_description">Find apps by the tags assigned in the drawer organization settings.</string>
+    <string name="upbox_search_conversions_title">Units and currency</string>
+    <string name="upbox_search_conversions_description">Offline unit conversion and ECB currency rates, for example “5 mi in km” or “20 USD in EUR”.</string>
+    <string name="upbox_search_calendar_title">Calendar events</string>
+    <string name="upbox_search_calendar_description">Search event titles, descriptions and locations (off by default; asks for calendar permission when enabled).</string>
+    <string name="upbox_search_calendar_header">Calendar events</string>
+    <string name="upbox_search_nextcloud_title">Nextcloud files</string>
+    <string name="upbox_search_nextcloud_description">Search files on a self-hosted Nextcloud server (off by default). Uses Login Flow v2 and an app password.</string>
+    <string name="upbox_search_nextcloud_header">Nextcloud files</string>
+    <string name="upbox_search_nextcloud_account">Nextcloud account</string>
+    <string name="upbox_search_nextcloud_needs_account">Connect a Nextcloud account to search files.</string>
+    <string name="upbox_search_nextcloud_server">Server URL</string>
+    <string name="upbox_search_nextcloud_server_placeholder">https://cloud.example.com</string>
+    <string name="upbox_search_nextcloud_connect">Connect with Nextcloud</string>
+    <string name="upbox_search_nextcloud_connecting">Starting login flow…</string>
+    <string name="upbox_search_nextcloud_waiting">Finish the login in your browser. Waiting for the app password…</string>
+    <string name="upbox_search_nextcloud_open_login">Open login page</string>
+    <string name="upbox_search_nextcloud_connected">Connected to %1$s as %2$s</string>
+    <string name="upbox_search_nextcloud_disconnect">Disconnect</string>
+    <string name="upbox_search_nextcloud_invalid_url">Enter a valid http:// or https:// server URL.</string>
+    <string name="upbox_search_nextcloud_failed">Nextcloud login failed: %1$s</string>
+    <string name="upbox_search_nextcloud_timeout">Nextcloud login timed out. Try again.</string>
 </resources>

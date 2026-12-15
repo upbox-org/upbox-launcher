@@ -77,14 +77,19 @@ Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
 Gruppen- und Sprachtest; Aktionen: sieben Webhook-Validierungstests, vier
 Vorlagen-Auflösungstests und sechs Tests zur Unterscheidung von Wischen, Tippen
 und Ziehen; Drawer: fünfzehn Layout-/Tab-/Settled-Row-Tests, sieben Tests für die
-Präferenz-Migration und ein Port-Wächter; Schriften: ID-Abbildung,
+Präferenz-Migration und ein Port-Wächter; Suche: Tag-Treffer,
+Einheiten-Parser und Umrechnungen aller Dimensionen, EZB-XML-Parsing,
+Tages-Cache und Offline-Fallback, Nextcloud-Login-Flow-v2- und
+OCS-Antwort-Parsing aus einer Fixture sowie Standardwerte der Schalter;
+Schriften: ID-Abbildung,
 URL-Auswahl aus einer Fontsource-API-Antwort, Cache-Treffer/-Fehltreffer und
 Ablehnung kaputter TTF-Dateien; Popup: elf Platzierungs- und
 Scroll-Entscheidungstests für Bildschirmhöhen, Insets und Eintragszahlen). Der
 Test-Build kompiliert nur die Android-freien Dateien aus
 `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/gestures/engine`,
 `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`,
-`upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model` und
+`upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`,
+`upbox/src/app/upbox/popup/model` und
 `upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
 ist nötig.
 
@@ -345,6 +350,50 @@ beliebig/alle, manuelle Listen, Profile, Arbeits-Badge), gemischte Liste und
 Backup-Roundtrip der Tags. Budget für `0900`–`0999` (`drawerorg`): 200
 geänderte Zeilen, davon 71 genutzt.
 
+## Erweiterte Suche
+
+Zusätzliche Ergebnistypen ergänzen die lokale globale Suche von Lawnchair
+(`Suchalgorithmus > Globale Suche (auf dem Gerät)`, Standard). Jeder Typ hat
+einen eigenen Schalter unter **App-Drawer-Einstellungen > Suchleiste >
+Suchergebnistypen anzeigen**. Einstellungen liegen in den gesicherten
+Haupt-Preferences (`com.android.launcher3.prefs`) unter `upbox_search_*`;
+`PreferenceManager2.kt` bleibt unberührt. Alle vier Schalter
+(`upbox_search_app_tags`, `upbox_search_nextcloud`,
+`upbox_search_conversions`, `upbox_search_calendar`) sind standardmäßig aus,
+damit eine Neuinstallation das normale Suchverhalten behält.
+
+- **App-Tags:** Suchbegriffe treffen auch die in der Drawer-Organisation
+  vergebenen Tags, inklusive Arbeitsprofil-Schlüsseln. Bis zu fünf zusätzliche
+  Tag-Treffer werden an die App-Treffer angehängt (`upbox_search_app_tags`).
+- **Nextcloud-Dateien:** Server-URL eingeben und **Mit Nextcloud
+  verbinden** wählen. Die Anmeldung nutzt Login Flow v2 und speichert nur das
+  vom Server gelieferte App-Passwort, nie das Benutzerpasswort. Die Daten liegen
+  mit Android-Keystore-AES-256-GCM verschlüsselt in der getrennten privaten
+  Preferences-Datei `upbox_search_nextcloud_credentials`, die weder im
+  Launcher-Backup noch in `backupscheme.xml` oder JSON-Exporten enthalten ist.
+  Gesucht wird über die OCS-Unified-Search-Datei-Route des eigenen Servers,
+  mit 350 ms Debounce und Zeitlimits (5/8/10 s); bei ausgeschaltetem Schalter
+  oder ohne Konto wird keine Anfrage gesendet. bis zu fünf Treffer; Öffnen über
+  die Nextcloud-App, falls installiert, sonst im Browser
+  (`upbox_search_nextcloud`).
+- **Einheiten und Währung:** Offline-Umrechnung für Länge, Masse, Volumen,
+  Temperatur, Geschwindigkeit, Fläche und Datengröße; Währung über die
+  EZB-Euro-Referenzkurse, höchstens einmal pro UTC-Tag abgerufen und in
+  `filesDir/upbox_search/ecb_rates.json` gespeichert. Das Ergebnis zeigt das
+  Kursdatum; offline werden die zuletzt gespeicherten Kurse verwendet
+  (`upbox_search_conversions`).
+- **Kalendertermine:** Beim Aktivieren wird `READ_CALENDAR`
+  angefragt. Gesucht wird in Titel, Beschreibung und Ort über
+  `CalendarContract.Events`; bis zu fünf Termine werden mit Datum/Uhrzeit
+  angezeigt (`upbox_search_calendar`).
+
+**Kontaktierte Hosts:** der vom Nutzer eingetragene Nextcloud-Server (nur bei
+aktiviertem Nextcloud-Schalter, verbundenem Konto und laufender Suche) sowie
+`www.ecb.europa.eu` (nur bei Währungsabfrage mit aktivierter Umrechnung,
+höchstens einmal pro UTC-Tag). Keine Google-Dienste. Upstream-Hooks und
+Testdetails stehen in der englischen README; Budget für `1000`–`1099`
+(`search`): 150 geänderte Zeilen, davon 8 genutzt.
+
 ## Popup-Menüs
 
 Die Longpress-Menüs auf leerer Startseite und an App-Symbolen bleiben immer
@@ -568,6 +617,7 @@ bereits angefasst haben.
 | `0700`–`0799` | styling | 120 |
 | `0800`–`0899` | actions | 120 |
 | `0900`–`0999` | drawerorg | 200 |
+| `1000`–`1099` | search | 150 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.

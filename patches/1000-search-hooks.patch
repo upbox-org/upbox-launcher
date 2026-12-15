@@ -1,0 +1,49 @@
+diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
+index 226ffa5..7503eb3 100644
+--- a/lawnchair/AndroidManifest.xml
++++ b/lawnchair/AndroidManifest.xml
+@@ -26,6 +26,7 @@
+     <uses-permission android:name="com.google.android.apps.nexuslauncher.permission.QSB" />
+     <uses-permission android:name="com.kieronquinn.app.smartspacer.permission.ACCESS_SMARTSPACER"/>
+     <uses-permission android:name="android.permission.READ_CONTACTS" />
++    <uses-permission android:name="android.permission.READ_CALENDAR" /> <!-- upbox: calendar event search permission -->
+     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+diff --git a/lawnchair/src/app/lawnchair/search/algorithms/LawnchairLocalSearchAlgorithm.kt b/lawnchair/src/app/lawnchair/search/algorithms/LawnchairLocalSearchAlgorithm.kt
+index c997869..0415480 100644
+--- a/lawnchair/src/app/lawnchair/search/algorithms/LawnchairLocalSearchAlgorithm.kt
++++ b/lawnchair/src/app/lawnchair/search/algorithms/LawnchairLocalSearchAlgorithm.kt
+@@ -60,12 +60,12 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
+         FileSearchProvider,
+         ContactsSearchProvider,
+         WebSuggestionProvider,
+-    )
++    ) + app.upbox.search.UpboxSearchProviders.all() // upbox: overlay search providers
+ 
+     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
+         modelRetryJob?.cancel()
+         modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
+-            val appResults = appSearchProvider.search(context, query, apps)
++            val appResults = app.upbox.search.UpboxSearchHooks.withTagResults(context, query, apps, appSearchProvider.search(context, query, apps)) // upbox: match app tags
+             val shortcutResults = shortcutSearchProvider.search(context, appResults)
+ 
+             currentJob?.cancel()
+@@ -199,6 +199,6 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
+         // The new function is just a flatMap. It's declarative and beautiful.
+         return sectionBuilders.flatMap { builder ->
+             builder.build(context, factory, results)
+-        }
++        } + app.upbox.search.UpboxSearchHooks.targets(context, factory, results) // upbox: overlay search targets
+     }
+ }
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/components/search/DrawerSearchPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/components/search/DrawerSearchPreferences.kt
+index efde952..01dc018 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/components/search/DrawerSearchPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/components/search/DrawerSearchPreferences.kt
+@@ -213,4 +213,5 @@ private fun LocalSearchSettings(
+         adapter = prefs.searchResultCalculator.getAdapter(),
+         label = stringResource(R.string.all_apps_search_result_calculator),
+     )
++    app.upbox.search.ui.UpboxSearchSettings() // upbox: tag, conversion, calendar and Nextcloud search settings
+ }
