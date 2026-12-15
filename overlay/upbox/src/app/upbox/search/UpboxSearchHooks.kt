@@ -33,6 +33,7 @@ object UpboxSearchHooks {
         apps.data.forEach { app -> appsByKey.getOrPut(app.toComponentKey().toString()) { app } }
         val extras = keys.asSequence()
             .filter { it !in existing }
+            .filter { !app.upbox.privacy.UpboxPrivacyHooks.isHiddenInPrivacy(context, it) }
             .mapNotNull { appsByKey[it] }
             .take(MAX_TAG_RESULTS)
             .map { SearchResult.App(data = it) }

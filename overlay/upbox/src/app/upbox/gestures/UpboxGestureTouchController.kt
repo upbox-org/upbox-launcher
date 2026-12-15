@@ -16,6 +16,7 @@ import android.view.ViewConfiguration
 import androidx.core.view.WindowInsetsCompat
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.gestures.config.GestureHandlerConfig
+import app.upbox.privacy.UpboxPrivacyHooks
 import app.upbox.gestures.engine.GestureKind
 import app.upbox.gestures.engine.GestureRecognizer
 import app.upbox.gestures.engine.GestureRecognizer.Direction
@@ -122,20 +123,32 @@ class UpboxGestureTouchController(
         if (sample.action == TouchAction.UP || sample.action == TouchAction.CANCEL) intercepting = false
     }
 
+    private fun isSecret(kind: GestureKind): Boolean =
+        UpboxPrivacyHooks.isSecretGesture(launcher, kind)
+
     private fun shouldIntercept(): Boolean {
         val r = recognizer
         if (r.phase == GestureRecognizer.Phase.TWO_FINGERS) {
-            return GestureKind.entries.any { it.isMultiTouch && gestures.isConfigured(it) }
+            return GestureKind.entries.any {
+                it.isMultiTouch && (gestures.isConfigured(it) || isSecret(it))
+            }
         }
         if (r.isSecondTapDragging()) {
             return bothTapsOnEmptySpace() &&
-                (gestures.isConfigured(GestureKind.DOUBLE_TAP_SWIPE_UP) || gestures.isConfigured(GestureKind.DOUBLE_TAP_SWIPE_DOWN))
+                (gestures.isConfigured(GestureKind.DOUBLE_TAP_SWIPE_UP) ||
+                    gestures.isConfigured(GestureKind.DOUBLE_TAP_SWIPE_DOWN) ||
+                    isSecret(GestureKind.DOUBLE_TAP_SWIPE_UP) ||
+                    isSecret(GestureKind.DOUBLE_TAP_SWIPE_DOWN))
         }
         return when (r.oneFingerDirection()) {
-            Direction.UP -> !downOnIconSwipe && isCustom(GestureKind.SWIPE_UP, GestureHandlerConfig.OpenAppDrawer)
-            Direction.DOWN -> !downOnIconSwipe && isCustom(GestureKind.SWIPE_DOWN, GestureHandlerConfig.OpenNotifications)
-            Direction.LEFT -> !downOnPagedDock && canSwipeLeft && gestures.isConfigured(GestureKind.SWIPE_LEFT)
-            Direction.RIGHT -> !downOnPagedDock && canSwipeRight && gestures.isConfigured(GestureKind.SWIPE_RIGHT)
+            Direction.UP -> !downOnIconSwipe &&
+                (isCustom(GestureKind.SWIPE_UP, GestureHandlerConfig.OpenAppDrawer) || isSecret(GestureKind.SWIPE_UP))
+            Direction.DOWN -> !downOnIconSwipe &&
+                (isCustom(GestureKind.SWIPE_DOWN, GestureHandlerConfig.OpenNotifications) || isSecret(GestureKind.SWIPE_DOWN))
+            Direction.LEFT -> !downOnPagedDock && canSwipeLeft &&
+                (gestures.isConfigured(GestureKind.SWIPE_LEFT) || isSecret(GestureKind.SWIPE_LEFT))
+            Direction.RIGHT -> !downOnPagedDock && canSwipeRight &&
+                (gestures.isConfigured(GestureKind.SWIPE_RIGHT) || isSecret(GestureKind.SWIPE_RIGHT))
             null -> false
         }
     }
@@ -165,6 +178,10 @@ class UpboxGestureTouchController(
             GestureKind.DOUBLE_TAP_SWIPE_UP, GestureKind.DOUBLE_TAP_SWIPE_DOWN -> bothTapsOnEmptySpace()
 
             else -> intercepting
+        }
+        if (allowed && isSecret(kind)) {
+            UpboxPrivacyHooks.openVault(launcher)
+            return
         }
         if (allowed && gestures.isConfigured(kind)) gestures.trigger(kind)
     }

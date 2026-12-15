@@ -1,0 +1,178 @@
+diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
+index 7503eb3..929dc72 100644
+--- a/lawnchair/AndroidManifest.xml
++++ b/lawnchair/AndroidManifest.xml
+@@ -27,6 +27,7 @@
+     <uses-permission android:name="com.kieronquinn.app.smartspacer.permission.ACCESS_SMARTSPACER"/>
+     <uses-permission android:name="android.permission.READ_CONTACTS" />
+     <uses-permission android:name="android.permission.READ_CALENDAR" /> <!-- upbox: calendar event search permission -->
++    <uses-permission android:name="android.permission.USE_BIOMETRIC" /> <!-- upbox: privacy screen authentication -->
+     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+@@ -131,6 +132,13 @@
+             android:name="app.lawnchair.BlankActivity"
+             android:theme="@style/Theme.Transparent" />
+ 
++        <!-- upbox: begin - authenticated vault for hidden apps -->
++        <activity
++            android:name="app.upbox.privacy.UpboxPrivacyVaultActivity"
++            android:excludeFromRecents="true"
++            android:exported="false"
++            android:theme="@style/Theme.Lawnchair" />
++        <!-- upbox: end -->
+         <activity
+             android:name="app.lawnchair.smartspace.SmartspacePreferencesShortcut"
+             android:theme="@style/Theme.Transparent" />
+diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
+index ce7ba63..1124b3c 100644
+--- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
++++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
+@@ -75,6 +75,7 @@ class LawnchairApp : LauncherApplication() {
+         app.upbox.badge.UpboxBadgeController.install(this) // upbox: custom work badge
+         app.upbox.style.StyleHooks.install(this) // upbox: folder and badge styling
+         com.android.launcher3.allapps.UpboxDrawerOrgHooks.install(this) // upbox: drawer organization prefs
++        app.upbox.data.UpboxDataHooks.install(this) // upbox: automatic backups and privacy screen hooks
+         QuickStepContract.sRecentsDisabled = !recentsEnabled
+         Flowerpot.Manager.getInstance(this)
+         registerActivityLifecycleCallbacks(activityHandler)
+diff --git a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
+index f26255d..d7429ea 100644
+--- a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
++++ b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
+@@ -339,6 +339,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
+                     launcher.stateManager.goToState(LauncherState.NORMAL)
+                 }
+ 
++                app.upbox.privacy.UpboxPrivacyHooks.onSearchQuery(context, it) // upbox: privacy screen secret keyword
+                 val isEmpty = it.isNullOrEmpty()
+                 if (isEmpty && !input.hasFocus()) {
+                     animatePadding(initialPaddingLeft, initialPaddingRight)
+diff --git a/lawnchair/src/app/lawnchair/allapps/LawnchairAlphabeticalAppsList.kt b/lawnchair/src/app/lawnchair/allapps/LawnchairAlphabeticalAppsList.kt
+index d2d3179..d2d9ea3 100644
+--- a/lawnchair/src/app/lawnchair/allapps/LawnchairAlphabeticalAppsList.kt
++++ b/lawnchair/src/app/lawnchair/allapps/LawnchairAlphabeticalAppsList.kt
+@@ -112,7 +112,7 @@ class LawnchairAlphabeticalAppsList<T>(
+                 val resolvedApps = folderEntry.itemComponentKeys.mapNotNull { keyString ->
+                     val componentKey = ComponentKey.fromString(keyString) ?: return@mapNotNull null
+                     appsStore.getApp(componentKey) as? AppInfo
+-                }
++                }.let { app.upbox.privacy.UpboxPrivacyHooks.filterDrawerApps(context, it) } // upbox: privacy screen hides hidden apps in drawer folders
+ 
+                 val minFolderSize = if (prefs.hideSingleAppFolders.get()) 2 else 1
+                 if (resolvedApps.size >= minFolderSize) {
+diff --git a/lawnchair/src/app/lawnchair/search/algorithms/SearchUtils.kt b/lawnchair/src/app/lawnchair/search/algorithms/SearchUtils.kt
+index 8e6231a..622534f 100644
+--- a/lawnchair/src/app/lawnchair/search/algorithms/SearchUtils.kt
++++ b/lawnchair/src/app/lawnchair/search/algorithms/SearchUtils.kt
+@@ -55,6 +55,7 @@ fun Sequence<AppInfo>.filterHiddenApps(
+     hiddenApps: Set<String>,
+     hiddenAppsInSearch: String,
+ ): Sequence<AppInfo> {
++    if (app.upbox.privacy.UpboxPrivacyHooks.blocksHiddenInSearch()) return this.filter { it.toComponentKey().toString() !in hiddenApps } // upbox: privacy screen hides hidden apps from search
+     return when (hiddenAppsInSearch) {
+         HiddenAppsInSearch.ALWAYS -> {
+             this
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
+index 738bfdc..17c20c8 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
+@@ -91,6 +91,7 @@ fun AppDrawerPreferences(
+             )
+             SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
+             DrawerSearchBarBottomPreference() // upbox: search bar position, ported from Fugueti
++            app.upbox.privacy.ui.UpboxPrivacySettingsEntry() // upbox: hidden-app privacy screen settings entry
+             // upbox: begin - drawer organization (tags, custom tabs, mixed list)
+             NavigationActionPreference(
+                 label = stringResource(id = R.string.upbox_drawer_org_title),
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/BackupAndRestorePreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/BackupAndRestorePreference.kt
+index 3265695..1022356 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/BackupAndRestorePreference.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/BackupAndRestorePreference.kt
+@@ -33,6 +33,7 @@ fun BackupAndRestorePreference(
+                 subtitle = stringResource(R.string.restore_backup_description),
+                 onClick = restoreBackupOpener(),
+             )
++            app.upbox.data.ui.UpboxBackupDataEntries() // upbox: automatic backups and settings JSON entry
+         }
+         PreferenceGroup {
+             ClickablePreference(
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/HiddenAppsPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/HiddenAppsPreferences.kt
+index d95401d..63acaea 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/HiddenAppsPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/HiddenAppsPreferences.kt
+@@ -54,6 +54,12 @@ import java.util.Comparator.comparing
+ fun HiddenAppsPreferences(
+     modifier: Modifier = Modifier,
+ ) {
++    // upbox: begin - privacy screen locks the hidden apps list
++    if (app.upbox.privacy.UpboxPrivacyHooks.isEnabled(LocalContext.current)) {
++        app.upbox.privacy.ui.UpboxPrivacyHiddenAppsLocked(modifier)
++        return
++    }
++    // upbox: end
+     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
+     val adapter = preferenceManager2().hiddenApps.getAdapter()
+     val hiddenApps by adapter.state
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+index bebd1d6..893d414 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
+@@ -201,6 +201,12 @@ fun PreferenceNavigation(
+         composable<UpboxDrawerOrg>(
+             deepLinks = getDeepLink(UpboxDrawerOrg),
+         ) { app.upbox.drawer.ui.UpboxDrawerOrgPreferences() }
++        composable<UpboxData>(
++            deepLinks = getDeepLink(UpboxData),
++        ) { app.upbox.data.ui.UpboxDataPreferences() }
++        composable<UpboxPrivacy>(
++            deepLinks = getDeepLink(UpboxPrivacy),
++        ) { app.upbox.privacy.ui.UpboxPrivacyPreferences() }
+         // upbox: end
+ 
+         composable<Search>(
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+index 93cd4a4..fb20fcd 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
+@@ -210,6 +210,14 @@ data object AppDrawerFolder : PreferenceRoute, PreferenceDeepLink {
+ data object UpboxDrawerOrg : PreferenceRoute, PreferenceDeepLink {
+     override val deepLink = "$URI/upbox-drawer-org"
+ }
++@Serializable
++data object UpboxData : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/upbox-data"
++}
++@Serializable
++data object UpboxPrivacy : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/upbox-privacy"
++}
+ // upbox: end
+ @Serializable
+ data class AppDrawerAppListToFolder(val id: Int) : PreferenceRoute
+diff --git a/quickstep/src/com/android/launcher3/appprediction/PredictionRowView.java b/quickstep/src/com/android/launcher3/appprediction/PredictionRowView.java
+index a866f13..0aeeecc 100644
+--- a/quickstep/src/com/android/launcher3/appprediction/PredictionRowView.java
++++ b/quickstep/src/com/android/launcher3/appprediction/PredictionRowView.java
+@@ -197,6 +197,7 @@ public class PredictionRowView<T extends Context & ActivityContext>
+     }
+ 
+     private void applyPredictedApps(List<ItemInfo> items) {
++        items = app.upbox.privacy.UpboxPrivacyHooks.filterPredictedItems(getContext(), items); // upbox: privacy screen hides hidden suggestions
+         mPredictedApps.clear();
+         mPredictedApps.addAll(items.stream()
+                 .filter(itemInfo -> itemInfo instanceof WorkspaceItemInfo)
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java b/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
+index 6bc763d..6493c68 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java
+@@ -612,6 +612,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
+     @Override
+     public void bindPredictedContainerInfo(PredictedContainerInfo info) {
+         // LC-Note: There are Lawnchair Prediction changes here.
++        // upbox: begin - hide hidden apps from recents row and suggestions in privacy mode
++        info = app.upbox.privacy.UpboxPrivacyHooks.filterPredicted(this, info);
++        // upbox: end
+         super.bindPredictedContainerInfo(info);
+         switch (info.id) {
+             case Favorites.CONTAINER_ALL_APPS_PREDICTION:

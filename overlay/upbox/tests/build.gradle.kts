@@ -41,6 +41,10 @@ sourceSets {
         kotlin.srcDir("../src/app/upbox/search/model")
         // Android-free fallback icon settings, palette extraction, pixelation and monograms.
         kotlin.srcDir("../src/app/upbox/fallback/model")
+        // Android-free automatic backup policy and settings JSON export/import.
+        kotlin.srcDir("../src/app/upbox/data/model")
+        // Android-free hidden-app privacy screen rules.
+        kotlin.srcDir("../src/app/upbox/privacy/model")
         // Android-free webhook validation, action template resolution and swipe thresholds.
         kotlin.srcDir("../src/app/upbox/actions/model")
         // The motion adapter is the only engine file that touches android.view.MotionEvent.

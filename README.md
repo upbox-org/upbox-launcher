@@ -61,7 +61,7 @@ adb install -r out/upbox-<shortsha>.apk
 
 `build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. It reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
 
-`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
+`test.sh` runs the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults, full roundtrip, transparent colors, reset, unknown enum fallback, per-folder hidden labels and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: fifteen layout/tab/settled-row tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, fifteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens; data: automatic backup debounce, content hash, naming and retention with manual backups untouched, settings JSON stable export, round trip, diff, unknown-key warning, validation errors, and hidden-app privacy filtering/secret entry rules). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model`, `upbox/src/app/upbox/data/model`, `upbox/src/app/upbox/privacy/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
 
 The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent` objects) runs in the app module because it needs Android classes:
 
@@ -399,6 +399,49 @@ Robustness comes from three parts:
 
 JVM tests under `upbox/tests` check with synthetic fixtures the profile mapping (same serial, single managed profile, none), rewriting of IconOverride/appNameMap keys, `-wal` folding, and parsing of formats 1 and 2.
 
+## Automatic backups, settings file and privacy screen
+
+These data features live in the overlay under `upbox/src/app/upbox/data/` and `upbox/src/app/upbox/privacy/`. Their settings use the backed-up main launcher preferences (`com.android.launcher3.prefs`) under `upbox_` keys; `PreferenceManager2.kt` is untouched. Every option defaults to stock behaviour (automatic backups and the privacy screen are off by default).
+
+### Automatic backups
+
+- **Off by default; SAF folder.** **Settings > Backup and restore > Automatic backups and settings file** enables automatic backups, picks a folder via the Storage Access Framework (`ACTION_OPEN_DOCUMENT_TREE`, persisted read/write permission) and configures retention (default 10; 3, 5, 10, 20 or 50) and the debounce delay (default 10 minutes; 1, 5, 10, 30 or 60). Keys: `upbox_auto_backup_enabled` (default `false`), `upbox_auto_backup_folder`, `upbox_auto_backup_keep` (default 10), `upbox_auto_backup_delay_minutes` (default 10).
+- **Change detection and debounce.** Changes to the main preferences, PreferenceManager2 DataStore, the launcher database (`launcher*.db`, `launcher*.db-wal`), the Room database (`preferences`, `preferences-wal`) and customization files (`customFonts/`, `wallpapers/`, `customIcons/`, `upbox_badge_custom.png`) mark a change. Every change moves the deadline to the configured delay after the last change; the pending deadline is persisted across process restarts. Launcher startup noise is ignored for 10 seconds when backups were already enabled, and events caused by the backup itself are suppressed.
+- **Content hash.** Before writing, preferences are committed and database `-wal` files are folded as for manual backups. A SHA-256 over the files that make up the backup (launcher DB, preferences XML, Room DB, DataStore file and extra files) is compared with the last automatic backup; identical content writes nothing.
+- **Naming and retention.** Automatic files are named `Wobblechair_Auto_Backup_<yyyy-MM-dd_HH-mm-ss>.lawnchairbackup` (the SAF provider appends `.zip`). Retention deletes only older files with this auto prefix; manual `Lawnchair_Backup …` files are never deleted.
+- **Status line.** The settings screen shows the last automatic backup time, pending state, missing folder and errors. Status, last hash and pending deadline are stored in the private `upbox_auto_backup_state` preferences, not in the backed-up main preferences, so writing status cannot trigger another backup.
+
+### Settings export and import (JSON)
+
+**Export settings** writes readable, stable-ordered JSON with two sections: `preferences` (all values of the backed-up main launcher SharedPreferences, including tags/tabs, badge, drawer, styling, search, fallback, gesture and actions settings) and `datastore` (all PreferenceManager2 DataStore values, including `hidden_apps`). Each entry stores a type (`string`, `boolean`, `int`, `long`, `float`, `double`, `string_set`) and a value; keys, string-set values and top-level fields are sorted so repeated exports of the same settings are byte-identical. Credential-like keys (password/token/credential/secret/API key/cookie/oauth/bearer/private key) are filtered out, the Nextcloud credential file is never read, and the layout database is not included.
+
+**Import settings** opens a JSON file through the Storage Access Framework, validates the format/version, every key and every value against its declared type, and rejects malformed files without changing anything. Known keys come from the current snapshot plus the catalog in `SettingsJson.kt`; unknown keys (including credential keys and unknown top-level fields) are ignored with a warning. Before applying, a dialog shows counts and a diff of added, changed and removed keys plus the ignored unknown keys. Applying replaces the main preferences and DataStore values with the imported snapshot and restarts the launcher; the layout database is untouched.
+
+### Privacy screen for hidden apps
+
+**Settings > App drawer > Privacy screen for hidden apps** is off by default. Enabling it requires acknowledging this warning: *"This is a privacy screen, not security: apps stay visible in system settings, via adb and other apps; app data is not protected."* (German: *"Dies ist ein Sichtschutz, keine Sicherheit: Apps bleiben in den Systemeinstellungen, über adb und in anderen Apps sichtbar; App-Daten sind nicht geschützt."*) Turning it off requires device authentication.
+
+While active, hidden apps (Lawnchair's existing `hidden_apps` list) are excluded from the drawer (including drawer folders), from app search regardless of Lawnchair's "hidden apps in search" option, from the recents/prediction row and suggested apps, and from tag search results; the hidden-apps settings screen is locked. There is no icon, label or indicator on the home screen or in the drawer. The secret entry is configurable: a search keyword (key `upbox_privacy_keyword`, default `vault`; type it in the drawer search) and/or a home-screen gesture (key `upbox_privacy_gesture`, default none; any of the 13 gesture kinds, taking precedence over that gesture's normal action). Both open the non-exported `UpboxPrivacyVaultActivity`, which authenticates with `BiometricPrompt` (API 30+, `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` fallback) or `KeyguardManager` device-credential confirmation (API 26–29), then lists the hidden apps and launches the chosen one. If no screen lock is configured, access is refused. Keys: `upbox_privacy_enabled`, `upbox_privacy_keyword`, `upbox_privacy_gesture`.
+
+### Upstream hooks
+
+| File | Lines | Content |
+| --- | --- | --- |
+| `AndroidManifest.xml` | 30, 135–141 | `USE_BIOMETRIC` permission; non-exported vault activity |
+| `LawnchairApp.kt` | 78 | installs automatic backup and privacy hooks |
+| `AllAppsSearchInput.kt` | 342 | drawer search calls the privacy secret-keyword hook |
+| `LawnchairAlphabeticalAppsList.kt` | 115 | filters hidden apps from drawer folders in privacy mode |
+| `SearchUtils.kt` | 58 | privacy mode forces hidden apps out of search |
+| `AppDrawerPreferences.kt` | 94 | privacy screen settings entry |
+| `BackupAndRestorePreference.kt` | 36 | automatic backups and settings file entry |
+| `HiddenAppsPreferences.kt` | 57–62 | locks the hidden apps screen in privacy mode |
+| `PreferenceNavigation.kt` | 204–209 | routes for data/settings and privacy screens |
+| `PreferenceRoutes.kt` | 213–220 | `UpboxData` and `UpboxPrivacy` routes |
+| `PredictionRowView.java` | 200 | filters hidden apps from the recents/suggestions row |
+| `QuickstepLauncher.java` | 615–617 | filters predicted containers (recents row, suggestions) |
+
+Together 39 changed lines (budget 150). JVM tests (`AutoBackupPolicyTest`, `SettingsJsonTest`, `PrivacyPolicyTest`) cover change debounce/reset, content hashing, backup naming and retention (manual backups untouched), stable JSON export, round trip, diff, unknown-key warnings, validation errors and hidden-app filtering/secret entry rules.
+
 ## Fonts
 
 Google fonts are not loaded through the Google Play services font provider but from [Fontsource](https://fontsource.org). This also applies on devices with GMS so the launcher behaves the same everywhere. The font picker stays experimental (**Settings > General > Fonts**, enable it first under **Experimental features**).
@@ -443,6 +486,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |
 | `1100`–`1199` | fallbackicons | 80 |
+| `1200`–`1299` | data | 150 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 

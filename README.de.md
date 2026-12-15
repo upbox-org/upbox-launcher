@@ -87,12 +87,13 @@ Ablehnung kaputter TTF-Dateien; Popup: elf Platzierungs- und
 Scroll-Entscheidungstests für Bildschirmhöhen, Insets und Eintragszahlen;
 Fallback-Symbole: Aus-Standard, Einstellungs-Roundtrip, Palette- und
 Formerkennung des Icon-Packs, 24×24-Pixelierung mit Nearest Neighbour,
-Monogramm-Initialen samt Pixelfont und Cache-Schlüssel). Der
+Monogramm-Initialen samt Pixelfont und Cache-Schlüssel; Daten: Entprellung automatischer Sicherungen, Inhalts-Hash, Benennung und Aufbewahrung ohne Löschen manueller Sicherungen, stabiler JSON-Export, Roundtrip, Diff, Warnung bei unbekannten Schlüsseln, Validierungsfehler sowie Regeln für versteckte Apps und den geheimen Zugang). Der
 Test-Build kompiliert nur die Android-freien Dateien aus
 `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/gestures/engine`,
 `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`,
 `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`,
-`upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/popup/model` und
+`upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/popup/model`,
+`upbox/src/app/upbox/data/model`, `upbox/src/app/upbox/privacy/model` und
 `upbox/src/app/upbox/drawer/DrawerGeometry.java`; ein vorheriger `apply.sh`
 ist nötig.
 
@@ -609,6 +610,105 @@ Die JVM-Tests unter `upbox/tests` prüfen mit synthetischen Fixtures die Profilz
 (gleiche Serial, einziges verwaltetes Profil, keins), das Umschreiben von
 IconOverride-/appNameMap-Schlüsseln, `-wal`-Falten sowie das Parsen von Format 1 und 2.
 
+## Automatische Sicherungen, Einstellungsdatei und Sichtschutz
+
+Diese Datenfunktionen liegen im Overlay unter `upbox/src/app/upbox/data/` und
+`upbox/src/app/upbox/privacy/`. Ihre Einstellungen nutzen die gesicherten
+Haupt-Preferences des Launchers (`com.android.launcher3.prefs`) mit
+`upbox_`-Schlüsseln; `PreferenceManager2.kt` bleibt unberührt. Alle Optionen
+starten mit Stock-Verhalten (automatische Sicherungen und Sichtschutz sind
+standardmäßig aus).
+
+### Automatische Sicherungen
+
+- **Standardmäßig aus, SAF-Ordner.** **Einstellungen > Backup und
+  Wiederherstellung > Automatische Sicherungen und Einstellungsdatei** schaltet
+  automatische Sicherungen ein, wählt einen Ordner über das Storage Access
+  Framework (`ACTION_OPEN_DOCUMENT_TREE`, dauerhafte Lese-/Schreibberechtigung)
+  und stellt Aufbewahrung (Standard 10; 3, 5, 10, 20 oder 50) sowie Wartezeit
+  (Standard 10 Minuten; 1, 5, 10, 30 oder 60) ein. Schlüssel:
+  `upbox_auto_backup_enabled` (Standard `false`), `upbox_auto_backup_folder`,
+  `upbox_auto_backup_keep` (Standard 10), `upbox_auto_backup_delay_minutes`
+  (Standard 10).
+- **Änderungserkennung und Entprellung.** Änderungen an Haupt-Preferences,
+  PreferenceManager2-DataStore, Launcher-Datenbank (`launcher*.db`,
+  `launcher*.db-wal`), Room-Datenbank (`preferences`, `preferences-wal`) und
+  Anpassungsdateien (`customFonts/`, `wallpapers/`, `customIcons/`,
+  `upbox_badge_custom.png`) markieren eine Änderung. Jede Änderung verschiebt
+  die Frist auf die konfigurierte Wartezeit nach der letzten Änderung; die
+  ausstehende Frist überlebt einen Prozess-Neustart. Startrauschen des Launchers
+  wird bei bereits aktivierten Sicherungen 10 Sekunden ignoriert, Ereignisse der
+  Sicherung selbst werden unterdrückt.
+- **Inhalts-Hash.** Vor dem Schreiben werden Preferences per `commit()`
+  gesichert und `-wal`-Dateien wie bei manuellen Sicherungen gefaltet. Ein
+  SHA-256 über die Sicherungsdateien (Launcher-DB, Preferences-XML, Room-DB,
+  DataStore-Datei, Zusatzdateien) wird mit der letzten automatischen Sicherung
+  verglichen; gleicher Inhalt schreibt keine Datei.
+- **Namen und Aufbewahrung.** Automatische Dateien heißen
+  `Wobblechair_Auto_Backup_<yyyy-MM-dd_HH-mm-ss>.lawnchairbackup` (der
+  SAF-Provider hängt `.zip` an). Die Aufbewahrung löscht nur ältere Dateien mit
+  diesem Auto-Präfix; manuelle `Lawnchair_Backup …`-Dateien werden nie gelöscht.
+- **Statuszeile.** Die Einstellungen zeigen letzte Sicherungszeit, ausstehenden
+  Zustand, fehlenden Ordner und Fehler. Status, letzter Hash und ausstehende
+  Frist liegen in den privaten Preferences `upbox_auto_backup_state`, nicht in
+  den gesicherten Haupt-Preferences, damit Status-Schreibvorgänge keine weitere
+  Sicherung auslösen.
+
+### Einstellungsdatei (JSON)
+
+**Einstellungen exportieren** schreibt lesbares, stabil sortiertes JSON mit zwei
+Abschnitten: `preferences` (alle Werte der gesicherten
+Launcher-SharedPreferences, inklusive Tags/Tabs, Badge-, Drawer-, Styling-,
+Such-, Fallback-, Gesten- und Aktions-Einstellungen) und `datastore` (alle
+PreferenceManager2-DataStore-Werte, inklusive `hidden_apps`). Jeder Eintrag hat
+Typ (`string`, `boolean`, `int`, `long`, `float`, `double`, `string_set`) und
+Wert; Schlüssel, String-Set-Werte und obere Felder sind sortiert, damit gleiche
+Einstellungen byte-identisch exportiert werden. Zugangsdaten-artige Schlüssel
+(Passwort/Token/Credential/Secret/API-Key/Cookie/OAuth/Bearer/Private Key)
+werden gefiltert, die Nextcloud-Zugangsdatei nie gelesen und die
+Layout-Datenbank nicht aufgenommen.
+
+**Einstellungen importieren** öffnet eine JSON-Datei über das Storage Access
+Framework, prüft Format/Version, jeden Schlüssel und jeden Wert gegen den
+angegebenen Typ und lehnt fehlerhafte Dateien ohne Änderungen ab. Bekannte
+Schlüssel stammen aus dem aktuellen Stand plus dem Katalog in `SettingsJson.kt`;
+unbekannte Schlüssel (inklusive Zugangsdaten-artiger Schlüssel und unbekannter
+oberer Felder) werden mit Warnung ignoriert. Vor dem Übernehmen zeigt ein
+Dialog Zähler und eine Zusammenfassung hinzugefügter, geänderter und entfernter
+Schlüssel sowie der ignorierten unbekannten Schlüssel. Das Übernehmen ersetzt
+Haupt-Preferences und DataStore-Werte durch den importierten Stand und startet
+den Launcher neu; die Layout-Datenbank bleibt unberührt.
+
+### Sichtschutz für versteckte Apps
+
+**Einstellungen > App-Drawer > Sichtschutz für versteckte Apps** ist
+standardmäßig aus. Beim Einschalten muss diese Warnung bestätigt werden:
+*„Dies ist ein Sichtschutz, keine Sicherheit: Apps bleiben in den
+Systemeinstellungen, über adb und in anderen Apps sichtbar; App-Daten sind
+nicht geschützt.“* (Englisch: *"This is a privacy screen, not security: apps
+stay visible in system settings, via adb and other apps; app data is not
+protected."*) Ausschalten erfordert eine Geräteauthentifizierung.
+
+Solange der Sichtschutz aktiv ist, sind versteckte Apps (Lawnchairs bestehende
+`hidden_apps`-Liste) aus dem Drawer (inklusive Drawer-Ordnern), aus der
+App-Suche unabhängig von Lawnchairs Option „Versteckte Apps in der Suche“, aus
+der Zuletzt-verwendet-/Vorschlagszeile und Tag-Suchergebnissen ausgeschlossen;
+der Einstellungsbildschirm für versteckte Apps ist gesperrt. Auf Startbildschirm
+und im Drawer gibt es kein Symbol, Label und keinen Hinweis. Der geheime Zugang
+ist konfigurierbar: ein Suchbegriff (Schlüssel `upbox_privacy_keyword`, Standard
+`vault`; in der Drawer-Suche eingeben) und/oder eine Startseitengeste (Schlüssel
+`upbox_privacy_gesture`, Standard keine; eine der 13 Gestenarten, mit Vorrang
+vor der normalen Aktion dieser Geste). Beide öffnen die nicht exportierte
+`UpboxPrivacyVaultActivity`, die per `BiometricPrompt` (API 30+,
+`BIOMETRIC_STRONG or DEVICE_CREDENTIAL` als Fallback) oder
+`KeyguardManager`-Gerätebestätigung (API 26–29) authentifiziert, danach die
+versteckten Apps listet und die gewählte startet. Ohne eingerichtete
+Bildschirmsperre wird der Zugang verweigert. Schlüssel:
+`upbox_privacy_enabled`, `upbox_privacy_keyword`, `upbox_privacy_gesture`.
+
+Die Upstream-Hooks (39 geänderte Zeilen, Budget 150) und Testdetails stehen in
+der englischen README.
+
 ## Schriften
 
 Google-Schriften werden nicht über den Font-Provider der Google Play-Dienste
@@ -685,6 +785,7 @@ bereits angefasst haben.
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |
 | `1100`–`1199` | fallbackicons | 80 |
+| `1200`–`1299` | data | 150 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.
