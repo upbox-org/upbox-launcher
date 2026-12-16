@@ -1,6 +1,7 @@
 // upbox: JVM tests for bottom sheet IME inset and focused-field scroll math.
 package app.upbox.drawer
 
+import app.upbox.drawer.model.SheetFrame
 import app.upbox.drawer.model.SheetImeGeometry
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,5 +120,114 @@ class SheetImeGeometryTest {
         assertFalse(SheetImeGeometry.fieldFullyVisible(1450, 1700, 1518))
         assertFalse(SheetImeGeometry.fieldFullyVisible(300, 1518, 1518) && false)
         assertTrue(SheetImeGeometry.fieldFullyVisible(300, 1518, 1518))
+    }
+
+    private fun frames(
+        naturalHeight: Int,
+        imeSteps: List<Int>,
+        windowHeight: Int = 2400,
+        topInset: Int = 136,
+        paddingBottom: Int = 168,
+    ): List<SheetFrame> = imeSteps.map { ime ->
+        SheetImeGeometry.sheetFrame(
+            windowHeightPx = windowHeight,
+            naturalContentHeightPx = naturalHeight,
+            imeBottomPx = ime,
+            topInsetPx = topInset,
+            paddingTopPx = 0,
+            paddingBottomPx = paddingBottom,
+        )
+    }
+
+    private val openImeSteps = listOf(0, 80, 220, 409, 595, 716, 812, 850, 877, 883)
+    private val closeImeSteps = openImeSteps.reversed()
+
+    @Test
+    fun drawerSheetOpenTransitionIsMonotonic() {
+        val transition = frames(naturalHeight = 1418, imeSteps = openImeSteps)
+        val closed = transition.first()
+        val open = transition.last()
+        assertEquals(982, closed.topPx)
+        assertEquals(2400, closed.bottomPx)
+        assertEquals(267, open.topPx)
+        assertEquals(1685, open.bottomPx)
+        assertTrue(transition.all { it.surfaceHeightPx == 1418 }, "short sheet keeps its height")
+        for (i in 1 until transition.size) {
+            val prev = transition[i - 1]
+            val frame = transition[i]
+            assertTrue(frame.topPx <= prev.topPx, "top must not move down while opening: $transition")
+            assertTrue(frame.bottomPx <= prev.bottomPx, "bottom must not move down while opening: $transition")
+            assertTrue(frame.topPx >= open.topPx, "top overshoot while opening: $transition")
+            assertTrue(frame.bottomPx >= open.bottomPx, "bottom overshoot while opening: $transition")
+        }
+        val contentBottom = open.topPx + open.surfaceHeightPx - 168
+        assertEquals(2400 - 883, contentBottom, "content ends at the IME top")
+    }
+
+    @Test
+    fun drawerSheetCloseTransitionIsMonotonic() {
+        val transition = frames(naturalHeight = 1418, imeSteps = closeImeSteps)
+        val open = transition.first()
+        val closed = transition.last()
+        assertEquals(267, open.topPx)
+        assertEquals(1685, open.bottomPx)
+        assertEquals(982, closed.topPx)
+        assertEquals(2400, closed.bottomPx)
+        assertTrue(transition.all { it.surfaceHeightPx == 1418 }, "short sheet keeps its height")
+        for (i in 1 until transition.size) {
+            val prev = transition[i - 1]
+            val frame = transition[i]
+            assertTrue(frame.topPx >= prev.topPx, "top must not move up while closing: $transition")
+            assertTrue(frame.bottomPx >= prev.bottomPx, "bottom must not move up while closing: $transition")
+            assertTrue(frame.topPx <= closed.topPx, "top overshoot while closing: $transition")
+            assertTrue(frame.bottomPx <= closed.bottomPx, "bottom overshoot while closing: $transition")
+        }
+    }
+
+    @Test
+    fun tallHomeSheetKeepsTopAtInsetAndMovesMonotonically() {
+        for (imeSteps in listOf(openImeSteps, closeImeSteps)) {
+            val opening = imeSteps === openImeSteps
+            val transition = frames(naturalHeight = 2600, imeSteps = imeSteps)
+            for (i in transition.indices) {
+                val frame = transition[i]
+                assertEquals(topInset, frame.topPx, "tall sheet stays below the top inset")
+                assertEquals(
+                    SheetImeGeometry.maxSurfaceHeight(2400, imeSteps[i], topInset, 0, 168),
+                    frame.surfaceHeightPx,
+                    "tall sheet fills the space above the IME",
+                )
+                if (i > 0) {
+                    val prev = transition[i - 1]
+                    if (opening) {
+                        assertTrue(frame.bottomPx <= prev.bottomPx, "bottom must not move down: $transition")
+                    } else {
+                        assertTrue(frame.bottomPx >= prev.bottomPx, "bottom must not move up: $transition")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun transientNavigationBarInsetChangeWouldBounceTheTop() {
+        // During Compose IME animations WindowInsets.navigationBars drops from 63 to 0 and
+        // returns at the end. If that value pads the sheet content, the surface height changes
+        // from 1481 to 1418 and the closed sheet top jumps from 919 to 982 (+63 px, downward)
+        // before moving up: an overshoot that the stable-height geometry avoids.
+        val closedWithNavPadding = frames(naturalHeight = 1481, imeSteps = listOf(0)).single()
+        val animationStartWithoutNavPadding = frames(naturalHeight = 1418, imeSteps = listOf(0)).single()
+        assertEquals(919, closedWithNavPadding.topPx)
+        assertEquals(982, animationStartWithoutNavPadding.topPx)
+        assertEquals(63, animationStartWithoutNavPadding.topPx - closedWithNavPadding.topPx)
+
+        val stableOpen = frames(naturalHeight = 1418, imeSteps = openImeSteps)
+        for (i in 1 until stableOpen.size) {
+            assertTrue(
+                stableOpen[i].topPx <= stableOpen[i - 1].topPx &&
+                    stableOpen[i].bottomPx <= stableOpen[i - 1].bottomPx,
+                "stable content height has no bounce: $stableOpen",
+            )
+        }
     }
 }

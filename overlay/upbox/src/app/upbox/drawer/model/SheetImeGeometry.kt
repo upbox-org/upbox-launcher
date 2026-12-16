@@ -62,4 +62,58 @@ object SheetImeGeometry {
     /** True when the complete field bounds are on screen and above the IME. */
     fun fieldFullyVisible(fieldTopPx: Int, fieldBottomPx: Int, imeTopPx: Int): Boolean =
         fieldTopPx >= 0 && fieldBottomPx <= imeTopPx
+
+    /**
+     * Surface height for a sheet with fixed natural content height: the content wraps its
+     * natural height until it hits the space between the top inset and the IME / bottom padding.
+     */
+    fun surfaceHeight(
+        windowHeightPx: Int,
+        naturalContentHeightPx: Int,
+        imeBottomPx: Int,
+        topInsetPx: Int,
+        paddingTopPx: Int,
+        paddingBottomPx: Int,
+    ): Int = minOf(
+        maxOf(0, naturalContentHeightPx),
+        maxSurfaceHeight(
+            windowHeightPx = windowHeightPx,
+            imeBottomPx = imeBottomPx,
+            topInsetPx = topInsetPx,
+            paddingTopPx = paddingTopPx,
+            paddingBottomPx = paddingBottomPx,
+        ),
+    )
+
+    /** Top and bottom window edges of the bottom-aligned, IME-shifted sheet surface. */
+    fun sheetFrame(
+        windowHeightPx: Int,
+        naturalContentHeightPx: Int,
+        imeBottomPx: Int,
+        topInsetPx: Int,
+        paddingTopPx: Int,
+        paddingBottomPx: Int,
+    ): SheetFrame {
+        val height = surfaceHeight(
+            windowHeightPx = windowHeightPx,
+            naturalContentHeightPx = naturalContentHeightPx,
+            imeBottomPx = imeBottomPx,
+            topInsetPx = topInsetPx,
+            paddingTopPx = paddingTopPx,
+            paddingBottomPx = paddingBottomPx,
+        )
+        val shift = imeShiftPx(imeBottomPx, paddingBottomPx)
+        return SheetFrame(
+            topPx = sheetTopPx(windowHeightPx, height, shift),
+            bottomPx = windowHeightPx + shift,
+            surfaceHeightPx = height,
+        )
+    }
 }
+
+/** One sheet frame in window coordinates, with the surface height that produced it. */
+data class SheetFrame(
+    val topPx: Int,
+    val bottomPx: Int,
+    val surfaceHeightPx: Int,
+)

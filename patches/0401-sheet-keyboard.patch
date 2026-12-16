@@ -1,15 +1,26 @@
 diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-index d796c96..7a27380 100644
+index d796c966fc..93815cc6b9 100644
 --- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
 +++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-@@ -48,6 +48,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+@@ -47,7 +47,8 @@ import app.lawnchair.ui.preferences.components.layout.ClickableIcon
+ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
  import app.lawnchair.ui.preferences.navigation.SelectIcon
  import app.lawnchair.ui.util.addIfNotNull
- import app.lawnchair.util.navigationBarsOrDisplayCutoutPadding
+-import app.lawnchair.util.navigationBarsOrDisplayCutoutPadding
++import app.upbox.drawer.upboxSheetContentPadding // upbox: stable sheet nav padding
 +import app.upbox.drawer.upboxSheetFieldProbe // upbox: debug sheet IME bounds
  import com.android.launcher3.LauncherAppState
  import com.android.launcher3.LauncherState
  import com.android.launcher3.R
+@@ -67,7 +68,7 @@ fun CustomizeDialog(
+ ) {
+     Column(
+         modifier = modifier
+-            .navigationBarsOrDisplayCutoutPadding()
++            .upboxSheetContentPadding() // upbox: stable sheet nav padding
+             .fillMaxWidth(),
+     ) {
+         val iconPainter = rememberDrawablePainter(drawable = icon)
 @@ -110,7 +111,10 @@ fun CustomizeDialog(
              onValueChange = onTitleChange,
              modifier = Modifier
@@ -23,7 +34,7 @@ index d796c96..7a27380 100644
                  if (title != defaultTitle) {
                      ClickableIcon(
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerFoldersPreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerFoldersPreference.kt
-index 73383d7..4e318f3 100644
+index 73383d728f..4e318f3dec 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerFoldersPreference.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerFoldersPreference.kt
 @@ -1,5 +1,6 @@
@@ -46,7 +57,7 @@ index 73383d7..4e318f3 100644
                  isError = textFieldValue.text.isEmpty(),
              )
 diff --git a/lawnchair/src/app/lawnchair/views/ComposeBottomSheet.kt b/lawnchair/src/app/lawnchair/views/ComposeBottomSheet.kt
-index c3a7096..c327d44 100644
+index c3a7096ee3..c327d44d03 100644
 --- a/lawnchair/src/app/lawnchair/views/ComposeBottomSheet.kt
 +++ b/lawnchair/src/app/lawnchair/views/ComposeBottomSheet.kt
 @@ -11,12 +11,7 @@ import androidx.compose.foundation.layout.Arrangement

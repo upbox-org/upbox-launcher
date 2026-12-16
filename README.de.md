@@ -90,7 +90,8 @@ Bild-Verkleinerung, ARGB-Parsing;
 Gesten: 35 Zustands- und Erkennungstests für alle 13 Gesten plus drei
 Gruppen- und Sprachtest; Aktionen: sieben Webhook-Validierungstests, vier
 Vorlagen-Auflösungstests und sechs Tests zur Unterscheidung von Wischen, Tippen
-und Ziehen; Drawer: fünfzehn Layout-/Tab-/Settled-Row-Tests, sieben Tests für die
+und Ziehen; Drawer: fünfzehn Layout-/Tab-/Settled-Row-Tests, elf Tests für die
+Sheet-IME/Scroll- und monotone Übergangsgeometrie, sieben Tests für die
 Präferenz-Migration und ein Port-Wächter; Suche: Tag-Treffer,
 Einheiten-Parser und Umrechnungen aller Dimensionen, EZB-XML-Parsing,
 Tages-Cache und Offline-Fallback, Nextcloud-Login-Flow-v2- und
@@ -298,19 +299,26 @@ der unteren Leiste, auch bei offener Tastatur.
 
 Die IME-Insets werden unverändert an Geschwister-Views weitergereicht;
 Compose-Bottom-Sheets werden zwischen Statusleisten-Inset und IME-Oberkante
-begrenzt und ihr Inhalt scrollt (Patch `0401-sheet-keyboard.patch`, 39
-geänderte Zeilen; Popup-Budget zusammen mit `0400`: 45/60). Das
+begrenzt und ihr Inhalt scrollt (Patch `0401-sheet-keyboard.patch`, 43
+geänderte Zeilen; Popup-Budget zusammen mit `0400`: 49/60). Das
 App-Anpassen-Sheet (Label- und neues Tag-Feld), der Ordner-Umbenennen-Sheet
 und andere Sheets mit Textfeldern scrollen das fokussierte Feld vollständig
-über die Tastatur und bleiben auf 1080×2400- und 1080×1920-Displays im Bild;
-Debug-Builds loggen die Feldgrenzen gegen die IME-Oberkante (`UpboxSheet`)
-sowie Kopfzeilen-, Vorschlags- und Rastergrenzen (`UpboxDrawer`).
+über die Tastatur und bleiben auf 1080×2400- und 1080×1920-Displays im Bild.
+Sein Inhalts-Padding nutzt die stabilen Navigationsleisten-/Cutout-Seiten statt
+des animierten unteren Navigationsleisten-Insets, das Compose während
+IME-Animationen auf 0 setzt und am Ende wiederherstellt; kurze Sheets behalten
+dadurch eine konstante Höhe, und Ober- sowie Unterkante bewegen sich beim
+Öffnen und Schließen der Tastatur monoton ohne Überschwingen – aus dem
+App-Drawer in beiden Suchleisten-Positionen und vom Startbildschirm.
+Debug-Builds loggen die Feldgrenzen gegen die IME-Oberkante (`UpboxSheet`),
+die Sheet-/IME-Geometrie pro Frame (`UpboxSheetTrace`) sowie Kopfzeilen-,
+Vorschlags- und Rastergrenzen (`UpboxDrawer`).
 
 Die Rechenlogik für Kopfzeile, Tab-Transformation, gerasteten Zeilenzustand,
 Listen-Padding, Knopfabstand und Sheet-IME/Scroll-Insets liegt in
 `upbox/src/app/upbox/drawer/DrawerGeometry.java` und
 `upbox/src/app/upbox/drawer/model/SheetImeGeometry.kt` (reines JVM, fünfzehn +
-sieben Tests); die Android-Anbindung in `DrawerLayoutHooks.java`,
+elf Tests); die Android-Anbindung in `DrawerLayoutHooks.java`,
 `SheetImeUi.kt`, `SheetImeProbe.kt` und `DrawerSearchBarPreferences.kt`. Die Präferenz-Migration testet
 `DrawerSearchBarStoreTest` (sieben JVM-Tests). Pull-to-Search, das Entfernen
 des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
@@ -338,8 +346,8 @@ des Drag-Handles, Scrim-Deckkraft, Statusleiste und Listen-Top-Gap wurden
 
 Zusammen 248 geänderte Zeilen (Budget 250); der Sheet-Patch
 `0401-sheet-keyboard.patch` ergänzt `ComposeBottomSheet.kt` 27,
-`CustomizeDialog.kt` 6 und `AppDrawerFoldersPreference.kt` 6 geänderte Zeilen
-im Popup-Bereich (45/60 mit `0400`). Screenshots vom Emulator mit
+`CustomizeDialog.kt` 10 und `AppDrawerFoldersPreference.kt` 6 geänderte Zeilen
+im Popup-Bereich (49/60 mit `0400`). Screenshots vom Emulator mit
 Arbeitsprofil: `out/screens/drawer-top-{personal,work}-{mid-scroll,end}.png`
 und `out/screens/sheet-rename-{top,bottom}-keyboard.png` (nicht committed).
 
