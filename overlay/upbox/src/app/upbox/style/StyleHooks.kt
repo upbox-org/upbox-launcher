@@ -15,6 +15,7 @@ import app.lawnchair.preferences2.firstCached
 import app.lawnchair.util.getFolderBackgroundAlpha
 import app.lawnchair.util.resolveFolderBackgroundColor
 import app.upbox.style.model.BadgeBackgroundSource
+import app.upbox.style.model.BadgeGeometry
 import app.upbox.style.model.BadgeMode
 import app.upbox.style.model.FolderPreviewStyle
 import app.upbox.style.model.FolderShapeOption
@@ -27,6 +28,7 @@ import com.android.launcher3.icons.DotRenderer
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon
+import com.android.launcher3.util.Themes
 import java.util.WeakHashMap
 import kotlin.math.max
 import kotlin.math.min
@@ -41,6 +43,11 @@ object StyleHooks {
 
     @JvmStatic
     fun legacyNotificationControlsVisible(): Boolean = false
+
+    /** Unified badge content setting for both our drawing and Lawnchair's DotRenderer setup. */
+    @JvmStatic
+    fun showNotificationCount(context: Context): Boolean =
+        StyleRepository.showNotificationCount(context)
 
     @JvmStatic
     fun folderPreviewColor(context: Context): Int? =
@@ -259,8 +266,22 @@ object StyleHooks {
         }
         val centerX = iconBounds.left + iconBounds.width() * position[0]
         val centerY = iconBounds.top + iconBounds.height() * position[1]
-        val size = (if (showNumber) 0.348f else 0.228f) * iconSize
-        val radius = max(size * 0.5f, 0.5f)
+        val height = max(BadgeGeometry.height(iconSize.toFloat(), showNumber), 1f)
+        val text = if (showNumber) BadgeGeometry.displayText(count) else ""
+        val baseTextSize = BadgeGeometry.textSize(height)
+        val textPaint = if (showNumber) {
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = baseTextSize
+                textAlign = Paint.Align.CENTER
+                typeface = badgeTypeface(context)
+            }
+        } else {
+            null
+        }
+        val measuredTextWidth = textPaint?.measureText(text) ?: 0f
+        val width = BadgeGeometry.width(badge.shape, height, measuredTextWidth)
+        val halfWidth = width / 2f
+        val halfHeight = height / 2f
 
         val background = when {
             badge.backgroundSource == BadgeBackgroundSource.APP_ICON && appColor != 0 -> appColor
@@ -271,35 +292,63 @@ object StyleHooks {
         canvas.save()
         val clip = canvas.clipBounds
         val offsetX = if (params.leftAlign) {
-            max(0f, clip.left - (centerX - radius))
+            max(0f, clip.left - (centerX - halfWidth))
         } else {
-            min(0f, clip.right - (centerX + radius))
+            min(0f, clip.right - (centerX + halfWidth))
         }
-        val offsetY = max(0f, clip.top - (centerY - radius))
+        val offsetY = max(0f, clip.top - (centerY - halfHeight))
         canvas.translate(centerX + offsetX, centerY + offsetY)
         canvas.scale(params.scale, params.scale)
 
+        val cornerRadius = BadgeGeometry.cornerRadius(badge.shape, width, height)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.style = Paint.Style.FILL
         paint.color = background
-        canvas.drawCircle(0f, 0f, radius, paint)
+        canvas.drawRoundRect(
+            -halfWidth,
+            -halfHeight,
+            halfWidth,
+            halfHeight,
+            cornerRadius,
+            cornerRadius,
+            paint,
+        )
 
         if (badge.borderEnabled) {
             val borderWidth = badge.borderWidthDp * context.resources.displayMetrics.density
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = borderWidth
-            paint.color = badge.borderColor
-            val borderRadius = (radius - borderWidth / 2f).coerceAtLeast(0f)
-            canvas.drawCircle(0f, 0f, borderRadius, paint)
+            val inset = borderWidth / 2f
+            val innerHalfWidth = (halfWidth - inset).coerceAtLeast(0f)
+            val innerHalfHeight = (halfHeight - inset).coerceAtLeast(0f)
+            if (innerHalfWidth > 0f && innerHalfHeight > 0f && borderWidth > 0f) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = borderWidth
+                paint.color = badge.borderColor
+                val innerCorner = BadgeGeometry.borderCornerRadius(
+                    badge.shape,
+                    width,
+                    height,
+                    borderWidth,
+                )
+                canvas.drawRoundRect(
+                    -innerHalfWidth,
+                    -innerHalfHeight,
+                    innerHalfWidth,
+                    innerHalfHeight,
+                    innerCorner,
+                    innerCorner,
+                    paint,
+                )
+            }
         }
 
-        if (showNumber) {
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (showNumber && textPaint != null) {
             textPaint.color = badge.numberColor ?: stockNumberColor(context, background)
-            textPaint.textSize = size * 0.65f
-            textPaint.textAlign = Paint.Align.CENTER
-            textPaint.typeface = badgeTypeface(context)
-            val text = min(count, 99).toString()
+            val maxTextWidth = width * BadgeGeometry.TEXT_MAX_WIDTH_FACTOR
+            textPaint.textSize = BadgeGeometry.fitTextSize(
+                baseTextSize,
+                measuredTextWidth,
+                maxTextWidth,
+            )
             val metrics = textPaint.fontMetrics
             val baseline = -(metrics.ascent + metrics.descent) / 2f
             canvas.drawText(text, 0f, baseline, textPaint)
@@ -335,11 +384,29 @@ object StyleHooks {
         return ColorUtils.compositeColors(Color.argb(138, 255, 255, 255), base)
     }
 
-    private fun stockDotColor(context: Context, params: DotRenderer.DrawParams): Int {
+    /** Stock launcher badge background color, including contexts where the theme attr is unset. */
+    @JvmStatic
+    fun defaultBadgeColor(context: Context): Int {
         val prefs2 = PreferenceManager2.getInstance(context)
         val option = prefs2.notificationDotColor.firstCached(prefs2)
         val color = option.colorPreferenceEntry.lightColor.invoke(context)
-        return if (color != 0) color else params.dotColor
+        if (color != 0) return color
+        val attr = Themes.getAttrColor(context, R.attr.notificationDotColor)
+        if (attr != 0) return attr
+        return ResourcesCompat.getColor(
+            context.resources,
+            R.color.notification_dot_color_light,
+            context.theme,
+        )
+    }
+
+    private fun stockDotColor(context: Context, params: DotRenderer.DrawParams): Int {
+        val color = defaultBadgeColor(context)
+        if (color != 0) return color
+        if (params.dotColor != 0) return params.dotColor
+        // Folder badges get a transparent fallback color from PreviewBackground when Lawnchair's
+        // dot color is "default"; use the resolved stock badge color instead.
+        return defaultBadgeColor(context)
     }
 
     private fun stockNumberColor(context: Context, background: Int): Int {

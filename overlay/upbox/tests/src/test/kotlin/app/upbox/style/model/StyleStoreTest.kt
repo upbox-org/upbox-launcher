@@ -60,8 +60,9 @@ class StyleStoreTest {
         // Labels: dock labels keep the existing Lawnchair toggle; no hidden folders.
         assertFalse(config.labels.hideDockLabels)
         assertTrue(config.labels.hiddenFolderIds.isEmpty())
-        // Badge: default is the stock number badge; colours/border stay stock.
-        assertEquals(BadgeMode.NUMBER, config.badge.mode)
+        // Badge: default is the stock Lawnchair dot; circle shape, colours/border stay stock.
+        assertEquals(BadgeMode.DOT, config.badge.mode)
+        assertEquals(BadgeShape.CIRCLE, config.badge.shape)
         assertEquals(BadgeBackgroundSource.STOCK, config.badge.backgroundSource)
         assertFalse(config.badge.borderEnabled)
         assertNull(config.badge.numberColor)
@@ -89,7 +90,8 @@ class StyleStoreTest {
                 hiddenFolderIds = setOf(4, 17),
             ),
             badge = BadgeStyleConfig(
-                mode = BadgeMode.DOT,
+                mode = BadgeMode.NUMBER,
+                shape = BadgeShape.PILL,
                 backgroundSource = BadgeBackgroundSource.APP_ICON,
                 backgroundColor = 0x7F112233,
                 borderEnabled = true,
@@ -135,14 +137,16 @@ class StyleStoreTest {
         val backend = FakeKeyValue()
         backend.putString(StyleStore.KEY_FOLDER_SHAPE, "triangle")
         backend.putString(StyleStore.KEY_FOLDER_PREVIEW_STYLE, "carousel")
-        backend.putString(StyleStore.KEY_BADGE_MODE, "star")
+        backend.putString(StyleStore.KEY_BADGE_CONTENT, "star")
+        backend.putString(StyleStore.KEY_BADGE_SHAPE, "triangle")
         backend.putString(StyleStore.KEY_BADGE_BG_SOURCE, "rainbow")
 
         val config = StyleStore(backend).read()
 
         assertEquals(FolderShapeOption.STOCK, config.folder.shape)
         assertEquals(FolderPreviewStyle.GRID, config.folder.previewStyle)
-        assertEquals(BadgeMode.NUMBER, config.badge.mode)
+        assertEquals(BadgeMode.DOT, config.badge.mode)
+        assertEquals(BadgeShape.CIRCLE, config.badge.shape)
         assertEquals(BadgeBackgroundSource.STOCK, config.badge.backgroundSource)
     }
 
@@ -365,5 +369,93 @@ class StyleStoreTest {
             ),
         )
         assertNotEquals(placements[0].transX, rtl.transX)
+    }
+
+    @Test
+    fun `badge content migration maps every combination of both old preferences`() {
+        val oldUpboxValues = listOf(null, "dot", "number", "garbage")
+        val oldLawnchairValues = listOf(null, false, true)
+
+        for (oldUpbox in oldUpboxValues) {
+            for (oldLawnchair in oldLawnchairValues) {
+                val expected = when (oldUpbox) {
+                    "dot" -> BadgeMode.DOT
+                    "number" -> BadgeMode.NUMBER
+                    else -> when (oldLawnchair) {
+                        true -> BadgeMode.NUMBER
+                        false -> BadgeMode.DOT
+                        null -> BadgeMode.DOT
+                    }
+                }
+                val hasLegacy = oldUpbox == "dot" || oldUpbox == "number" ||
+                    oldLawnchair != null
+
+                val backend = FakeKeyValue()
+                if (oldUpbox != null) {
+                    backend.putString(StyleStore.KEY_BADGE_MODE, oldUpbox)
+                }
+                val store = StyleStore(backend)
+                val label = "upbox=$oldUpbox lawnchair=$oldLawnchair"
+                assertEquals(expected, store.read(oldLawnchair).badge.mode, "read $label")
+
+                assertEquals(
+                    hasLegacy,
+                    store.migrateBadgeContent(oldLawnchair),
+                    "migrate $label",
+                )
+                assertEquals(expected, store.read().badge.mode, "after migrate $label")
+                assertEquals(
+                    if (hasLegacy) expected.key else null,
+                    backend.getString(StyleStore.KEY_BADGE_CONTENT),
+                    "written $label",
+                )
+                assertEquals(
+                    hasLegacy,
+                    backend.getBoolean(StyleStore.KEY_BADGE_CONTENT_MIGRATED, false),
+                    "marker $label",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `new badge content wins over legacy values and reset keeps stock default`() {
+        val backend = FakeKeyValue()
+        backend.putString(StyleStore.KEY_BADGE_MODE, "dot")
+        backend.putString(StyleStore.KEY_BADGE_CONTENT, "number")
+        val store = StyleStore(backend)
+
+        assertFalse(store.migrateBadgeContent(true))
+        assertEquals(BadgeMode.NUMBER, store.read(true).badge.mode)
+        assertEquals("number", backend.getString(StyleStore.KEY_BADGE_CONTENT))
+
+        val legacyOnly = FakeKeyValue()
+        legacyOnly.putString(StyleStore.KEY_BADGE_MODE, "number")
+        val legacyStore = StyleStore(legacyOnly)
+        assertTrue(legacyStore.migrateBadgeContent(true))
+        assertEquals(BadgeMode.NUMBER, legacyStore.read().badge.mode)
+
+        legacyStore.reset()
+        assertNull(legacyOnly.getString(StyleStore.KEY_BADGE_CONTENT))
+        assertTrue(legacyOnly.getBoolean(StyleStore.KEY_BADGE_CONTENT_MIGRATED, false))
+        // Even with Lawnchair's old switch still stored, reset stays at stock dot only.
+        assertEquals(BadgeMode.DOT, legacyStore.read(true).badge.mode)
+    }
+
+    @Test
+    fun `badge shape persists and resets to circle`() {
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+        store.write(
+            StyleConfig(
+                badge = BadgeStyleConfig(mode = BadgeMode.NUMBER, shape = BadgeShape.PILL),
+            ),
+        )
+
+        assertEquals(BadgeShape.PILL, store.read().badge.shape)
+        assertEquals("pill", backend.getString(StyleStore.KEY_BADGE_SHAPE))
+
+        store.reset()
+        assertEquals(BadgeShape.CIRCLE, store.read().badge.shape)
     }
 }

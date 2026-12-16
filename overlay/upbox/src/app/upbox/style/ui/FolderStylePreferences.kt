@@ -3,7 +3,6 @@ package app.upbox.style.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,7 +88,10 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
-        PreferenceGroup(heading = stringResource(R.string.upbox_folder_preview_section)) {
+        PreferenceGroup(
+            heading = stringResource(R.string.upbox_folder_preview_section),
+            description = stringResource(R.string.upbox_folder_preview_description),
+        ) {
             FolderStylePreview(
                 config = config.folder,
                 modifier = Modifier
@@ -99,7 +101,10 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
         }
 
         val iconBorderAdapter = config.folder.iconBorderEnabled
-        PreferenceGroup(heading = stringResource(R.string.upbox_folder_icon_section)) {
+        PreferenceGroup(
+            heading = stringResource(R.string.upbox_folder_icon_section),
+            description = stringResource(R.string.upbox_folder_icon_section_description),
+        ) {
             UpboxColorPreference(
                 label = stringResource(R.string.upbox_folder_icon_background),
                 color = config.folder.iconBackgroundColor,
@@ -112,6 +117,13 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
                     updateFolder { it.copy(iconBorderEnabled = enabled) }
                 },
                 label = stringResource(R.string.upbox_folder_border),
+                description = stringResource(
+                    if (iconBorderAdapter) {
+                        R.string.upbox_folder_border_on
+                    } else {
+                        R.string.upbox_folder_border_off
+                    },
+                ),
             )
             ExpandAndShrink(visible = iconBorderAdapter) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -138,6 +150,28 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
                     )
                 }
             }
+            ListPreference(
+                entries = listOf(
+                    ListPreferenceEntry(FolderPreviewStyle.GRID) {
+                        stringResource(R.string.upbox_folder_preview_grid)
+                    },
+                    ListPreferenceEntry(FolderPreviewStyle.STACK) {
+                        stringResource(R.string.upbox_folder_preview_stack)
+                    },
+                    ListPreferenceEntry(FolderPreviewStyle.FIRST_APP) {
+                        stringResource(R.string.upbox_folder_preview_first_app)
+                    },
+                ),
+                value = config.folder.previewStyle,
+                onValueChange = { style -> updateFolder { it.copy(previewStyle = style) } },
+                label = stringResource(R.string.upbox_folder_preview_style),
+            )
+        }
+
+        PreferenceGroup(
+            heading = stringResource(R.string.upbox_folder_shape_section),
+            description = stringResource(R.string.upbox_folder_shape_section_description),
+        ) {
             val shapeValue = config.folder.shape.takeIf { it != FolderShapeOption.STOCK }
                 ?: FolderShapeOption.FOLLOW_ICON
             ListPreference(
@@ -159,26 +193,13 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
                 onValueChange = { shape -> updateFolder { it.copy(shape = shape) } },
                 label = stringResource(R.string.upbox_folder_shape),
             )
-            ListPreference(
-                entries = listOf(
-                    ListPreferenceEntry(FolderPreviewStyle.GRID) {
-                        stringResource(R.string.upbox_folder_preview_grid)
-                    },
-                    ListPreferenceEntry(FolderPreviewStyle.STACK) {
-                        stringResource(R.string.upbox_folder_preview_stack)
-                    },
-                    ListPreferenceEntry(FolderPreviewStyle.FIRST_APP) {
-                        stringResource(R.string.upbox_folder_preview_first_app)
-                    },
-                ),
-                value = config.folder.previewStyle,
-                onValueChange = { style -> updateFolder { it.copy(previewStyle = style) } },
-                label = stringResource(R.string.upbox_folder_preview_style),
-            )
         }
 
         val openBorderAdapter = config.folder.openBorderEnabled
-        PreferenceGroup(heading = stringResource(R.string.upbox_folder_open_section)) {
+        PreferenceGroup(
+            heading = stringResource(R.string.upbox_folder_open_section),
+            description = stringResource(R.string.upbox_folder_open_section_description),
+        ) {
             UpboxColorPreference(
                 label = stringResource(R.string.upbox_folder_open_background),
                 color = config.folder.openBackgroundColor,
@@ -194,11 +215,18 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
                     updateFolder { it.copy(openBorderEnabled = enabled) }
                 },
                 label = stringResource(R.string.upbox_folder_open_border),
+                description = stringResource(
+                    if (openBorderAdapter) {
+                        R.string.upbox_folder_open_border_on
+                    } else {
+                        R.string.upbox_folder_open_border_off
+                    },
+                ),
             )
             ExpandAndShrink(visible = openBorderAdapter) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     UpboxColorPreference(
-                        label = stringResource(R.string.upbox_folder_border_color),
+                        label = stringResource(R.string.upbox_folder_open_border_color),
                         color = config.folder.openBorderColor,
                         stockPreviewColor = FolderStyleConfig.DEFAULT_BORDER_COLOR,
                         allowStock = false,
@@ -207,7 +235,7 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
                         },
                     )
                     StyleSliderPreference(
-                        label = stringResource(R.string.upbox_folder_border_width),
+                        label = stringResource(R.string.upbox_folder_open_border_width),
                         value = config.folder.openBorderWidthDp,
                         valueRange = 0.5f..5f,
                         steps = 8,
@@ -222,14 +250,23 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
             }
         }
 
-        PreferenceGroup(heading = stringResource(R.string.upbox_folder_labels_section)) {
+        PreferenceGroup(
+            heading = stringResource(R.string.upbox_folder_labels_section),
+            description = stringResource(R.string.upbox_folder_labels_section_description),
+        ) {
             SwitchPreference(
                 checked = config.labels.hideDockLabels,
                 onCheckedChange = { hidden ->
                     update { it.copy(labels = it.labels.copy(hideDockLabels = hidden)) }
                 },
                 label = stringResource(R.string.upbox_hide_dock_labels),
-                description = stringResource(R.string.upbox_hide_dock_labels_description),
+                description = stringResource(
+                    if (config.labels.hideDockLabels) {
+                        R.string.upbox_hide_dock_labels_on
+                    } else {
+                        R.string.upbox_hide_dock_labels_off
+                    },
+                ),
             )
         }
 

@@ -275,6 +275,20 @@ index eac6f1c..d3d0aa9 100644
          setTextAlpha(visible ? 1 : 0);
      }
  
+diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
+index a3054c7..9965144 100644
+--- a/src/com/android/launcher3/DeviceProfile.java
++++ b/src/com/android/launcher3/DeviceProfile.java
+@@ -734,8 +734,7 @@ public class DeviceProfile {
+         dimensionOverrideProvider.accept(this);
+ 
+         // Check if notification dots should show the notification count
+-        boolean showNotificationCount = PreferenceCacheExtensionsKt
+-                .firstCached(preferenceManager2.getShowNotificationCount());
++        boolean showNotificationCount = app.upbox.style.StyleHooks.showNotificationCount(context); // upbox: unified badge content setting
+ 
+         // Load the default font to use on notification dots
+         Typeface typeface = null;
 diff --git a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 index 97b5871..b9b9fd6 100644
 --- a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java

@@ -6,8 +6,12 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import app.lawnchair.LawnchairApp
 import app.lawnchair.LawnchairLauncher
+import app.lawnchair.preferences2.PreferenceManager2
+import app.upbox.style.model.BadgeContentMigration
+import app.upbox.style.model.BadgeMode
 import app.upbox.style.model.FolderPreviewStyle
 import app.upbox.style.model.StyleConfig
 import app.upbox.style.model.StyleKeyValue
@@ -66,6 +70,9 @@ object StyleRepository {
     @Volatile
     private var listenerInstalled = false
 
+    @Volatile
+    private var legacyBadgeContentChecked = false
+
     @JvmStatic
     fun install(context: Context) {
         val application = context.applicationContext
@@ -82,6 +89,30 @@ object StyleRepository {
     private fun requireContext(context: Context?): Context =
         context?.applicationContext ?: appContext ?: LawnchairApp.instance.applicationContext
 
+    /**
+     * Migrates the old Lawnchair counter switch and the old upbox badge mode key once, before
+     * the first style read. Lawnchair's own preference stays untouched in its DataStore.
+     */
+    private fun ensureLegacyBadgeContentMigrated(context: Context) {
+        if (legacyBadgeContentChecked) return
+        synchronized(this) {
+            if (legacyBadgeContentChecked) return
+            val legacyLawnchairShowCount: Boolean? = try {
+                val dataPrefs = PreferenceManager2.getInstance(context).getCachedPreferences()
+                val key = booleanPreferencesKey(
+                    BadgeContentMigration.LEGACY_LAWNCHAIR_COUNT_KEY,
+                )
+                if (dataPrefs.contains(key)) dataPrefs[key] else null
+            } catch (t: Throwable) {
+                // PreferenceManager2 is not ready yet; retry on the next read.
+                return
+            }
+            val migrated = store(context).migrateBadgeContent(legacyLawnchairShowCount)
+            if (migrated) cached = null
+            legacyBadgeContentChecked = true
+        }
+    }
+
     @JvmStatic
     fun config(context: Context): StyleConfig {
         install(context)
@@ -92,6 +123,7 @@ object StyleRepository {
     fun current(): StyleConfig {
         cached?.let { return it }
         val context = requireContext(null)
+        ensureLegacyBadgeContentMigrated(context)
         val loaded = store(context).read()
         cached = loaded
         return loaded
@@ -133,8 +165,14 @@ object StyleRepository {
     fun folderPreviewStyle(context: Context, folderId: Int): FolderPreviewStyle =
         config(context).folder.previewStyleFor(folderId)
 
+    /** True when notification badges show a number; drives the DotRenderer count setup too. */
+    @JvmStatic
+    fun showNotificationCount(context: Context): Boolean =
+        config(context).badge.mode == BadgeMode.NUMBER
+
     fun reset(context: Context) {
         install(context)
+        ensureLegacyBadgeContentMigrated(context)
         store(context).reset()
         cached = StyleConfig.DEFAULT
         UpboxStyleReloader.reload(context)

@@ -5,8 +5,8 @@ package app.upbox.style.model
  *
  * Everything here is plain Kotlin so defaults, persistence and preview geometry can be tested on
  * the JVM. Unset colour fields and stock enum values mean "leave Lawnchair's stock rendering
- * alone"; the only deliberate stock-default of its own is the badge style (number, as on stock
- * Android), while the other badge fields keep Lawnchair's existing colours until overridden.
+ * alone"; badge content defaults to dot only like stock Lawnchair, badge shape defaults to circle,
+ * and the other badge fields keep Lawnchair's existing colours until overridden.
  */
 enum class FolderShapeOption(val key: String) {
     STOCK("stock"),
@@ -35,13 +35,32 @@ enum class FolderPreviewStyle(val key: String) {
 }
 
 enum class BadgeMode(val key: String) {
-    NUMBER("number"),
     DOT("dot"),
+    NUMBER("number"),
     ;
 
     companion object {
+        /** Stock Lawnchair: notification dots without a counter. */
+        val DEFAULT = DOT
+
         fun fromKey(key: String?): BadgeMode =
-            entries.firstOrNull { it.key == key } ?: NUMBER
+            entries.firstOrNull { it.key == key } ?: DEFAULT
+    }
+}
+
+enum class BadgeShape(val key: String) {
+    CIRCLE("circle"),
+    PILL("pill"),
+    ROUNDED_SQUARE("rounded_square"),
+    SQUARE("square"),
+    ;
+
+    companion object {
+        /** Stock Lawnchair/AOSP: circular badge. */
+        val DEFAULT = CIRCLE
+
+        fun fromKey(key: String?): BadgeShape =
+            entries.firstOrNull { it.key == key } ?: DEFAULT
     }
 }
 
@@ -55,6 +74,32 @@ enum class BadgeBackgroundSource(val key: String) {
         fun fromKey(key: String?): BadgeBackgroundSource =
             entries.firstOrNull { it.key == key } ?: STOCK
     }
+}
+
+/**
+ * upbox: maps the two legacy notification counter preferences to the single badge content
+ * setting. The old Wobblechair value "upbox_badge_mode" wins when valid because it was the value
+ * the overlay actually rendered; otherwise Lawnchair's "show_notification_count" boolean is used;
+ * without either value the stock Lawnchair default (dot only) applies. Lawnchair's preference
+ * stays in its DataStore, it is only read here.
+ */
+object BadgeContentMigration {
+    const val LEGACY_UPBOX_MODE_KEY = "upbox_badge_mode"
+    const val LEGACY_LAWNCHAIR_COUNT_KEY = "show_notification_count"
+
+    fun parseLegacyUpboxMode(value: String?): BadgeMode? = when (value) {
+        BadgeMode.DOT.key -> BadgeMode.DOT
+        BadgeMode.NUMBER.key -> BadgeMode.NUMBER
+        else -> null
+    }
+
+    fun hasLegacyValue(legacyUpboxMode: String?, legacyLawnchairShowCount: Boolean?): Boolean =
+        parseLegacyUpboxMode(legacyUpboxMode) != null || legacyLawnchairShowCount != null
+
+    fun resolve(legacyUpboxMode: String?, legacyLawnchairShowCount: Boolean?): BadgeMode =
+        parseLegacyUpboxMode(legacyUpboxMode)
+            ?: legacyLawnchairShowCount?.let { if (it) BadgeMode.NUMBER else BadgeMode.DOT }
+            ?: BadgeMode.DEFAULT
 }
 
 data class FolderStyleConfig(
@@ -103,15 +148,17 @@ data class LabelStyleConfig(
 }
 
 data class BadgeStyleConfig(
-    /** Default: number, matching stock Android badges. */
-    val mode: BadgeMode = BadgeMode.NUMBER,
+    /** Badge content: dot only (stock Lawnchair) or number. */
+    val mode: BadgeMode = BadgeMode.DEFAULT,
+    /** Badge background and border shape; stock is a circle. */
+    val shape: BadgeShape = BadgeShape.DEFAULT,
     val backgroundSource: BadgeBackgroundSource = BadgeBackgroundSource.STOCK,
     /** Used when [backgroundSource] is CUSTOM; ARGB including alpha. */
     val backgroundColor: Int = DEFAULT_BACKGROUND_COLOR,
     val borderEnabled: Boolean = false,
     val borderColor: Int = DEFAULT_BORDER_COLOR,
     val borderWidthDp: Float = DEFAULT_BORDER_WIDTH_DP,
-    /** ARGB; null keeps Lawnchair's notification dot text colour/contrast fallback. */
+    /** ARGB; null keeps Lawnchair's notification text colour/contrast fallback. */
     val numberColor: Int? = null,
 ) {
     companion object {

@@ -24,7 +24,7 @@ interface StyleKeyValue {
  */
 class StyleStore(private val store: StyleKeyValue) {
 
-    fun read(): StyleConfig = StyleConfig(
+    fun read(legacyLawnchairShowCount: Boolean? = null): StyleConfig = StyleConfig(
         folder = FolderStyleConfig(
             iconBackgroundColor = readOptionalInt(KEY_FOLDER_ICON_BG_COLOR),
             iconBorderEnabled = store.getBoolean(KEY_FOLDER_ICON_BORDER_ENABLED, false),
@@ -55,7 +55,8 @@ class StyleStore(private val store: StyleKeyValue) {
             hiddenFolderIds = readHiddenFolderIds(),
         ),
         badge = BadgeStyleConfig(
-            mode = BadgeMode.fromKey(store.getString(KEY_BADGE_MODE)),
+            mode = readBadgeMode(legacyLawnchairShowCount),
+            shape = BadgeShape.fromKey(store.getString(KEY_BADGE_SHAPE)),
             backgroundSource = BadgeBackgroundSource.fromKey(
                 store.getString(KEY_BADGE_BG_SOURCE),
             ),
@@ -92,13 +93,33 @@ class StyleStore(private val store: StyleKeyValue) {
         store.putBoolean(KEY_HIDE_DOCK_LABELS, config.labels.hideDockLabels)
         writeHiddenFolderIds(config.labels.hiddenFolderIds)
 
-        store.putString(KEY_BADGE_MODE, config.badge.mode.key)
+        store.putString(KEY_BADGE_CONTENT, config.badge.mode.key)
+        store.putString(KEY_BADGE_SHAPE, config.badge.shape.key)
         store.putString(KEY_BADGE_BG_SOURCE, config.badge.backgroundSource.key)
         store.putInt(KEY_BADGE_BG_COLOR, config.badge.backgroundColor)
         store.putBoolean(KEY_BADGE_BORDER_ENABLED, config.badge.borderEnabled)
         store.putInt(KEY_BADGE_BORDER_COLOR, config.badge.borderColor)
         store.putFloat(KEY_BADGE_BORDER_WIDTH, config.badge.borderWidthDp)
         writeOptionalInt(KEY_BADGE_NUMBER_COLOR, config.badge.numberColor)
+    }
+
+    /**
+     * Migrates both legacy counter preferences to [KEY_BADGE_CONTENT] once. The old Lawnchair
+     * "show_notification_count" value is passed in by the Android layer and never modified; the
+     * old Wobblechair mode key stays in storage untouched for downgrade safety. A marker prevents
+     * a reset from picking up the legacy value again.
+     */
+    fun migrateBadgeContent(legacyLawnchairShowCount: Boolean?): Boolean {
+        if (store.contains(KEY_BADGE_CONTENT)) return false
+        if (store.getBoolean(KEY_BADGE_CONTENT_MIGRATED, false)) return false
+        val legacyUpboxMode = store.getString(KEY_BADGE_MODE)
+        if (!BadgeContentMigration.hasLegacyValue(legacyUpboxMode, legacyLawnchairShowCount)) {
+            return false
+        }
+        val mode = BadgeContentMigration.resolve(legacyUpboxMode, legacyLawnchairShowCount)
+        store.putString(KEY_BADGE_CONTENT, mode.key)
+        store.putBoolean(KEY_BADGE_CONTENT_MIGRATED, true)
+        return true
     }
 
     /** Restores every styling field to its stock default. */
@@ -122,6 +143,16 @@ class StyleStore(private val store: StyleKeyValue) {
     }
 
     fun isFolderLabelHidden(folderId: Int): Boolean = folderId in readHiddenFolderIds()
+
+    private fun readBadgeMode(legacyLawnchairShowCount: Boolean?): BadgeMode {
+        val content = store.getString(KEY_BADGE_CONTENT)
+        if (content != null) return BadgeMode.fromKey(content)
+        if (store.getBoolean(KEY_BADGE_CONTENT_MIGRATED, false)) return BadgeMode.DEFAULT
+        return BadgeContentMigration.resolve(
+            legacyUpboxMode = store.getString(KEY_BADGE_MODE),
+            legacyLawnchairShowCount = legacyLawnchairShowCount,
+        )
+    }
 
     private fun readOptionalInt(key: String): Int? =
         if (store.contains(key)) store.getInt(key, 0) else null
@@ -181,7 +212,13 @@ class StyleStore(private val store: StyleKeyValue) {
         const val KEY_FOLDER_OPEN_BORDER_WIDTH = "upbox_folder_open_border_width"
         const val KEY_HIDE_DOCK_LABELS = "upbox_hide_dock_labels"
         const val KEY_HIDDEN_FOLDER_IDS = "upbox_hidden_folder_labels"
+        /** Single badge content setting replacing the two legacy counter preferences. */
+        const val KEY_BADGE_CONTENT = "upbox_badge_content"
+        /** Internal marker: legacy badge content values were already migrated once. */
+        const val KEY_BADGE_CONTENT_MIGRATED = "upbox_badge_content_migrated"
+        /** Legacy Wobblechair key, read and cleaned on reset, never written any more. */
         const val KEY_BADGE_MODE = "upbox_badge_mode"
+        const val KEY_BADGE_SHAPE = "upbox_badge_shape"
         const val KEY_BADGE_BG_SOURCE = "upbox_badge_bg_source"
         const val KEY_BADGE_BG_COLOR = "upbox_badge_bg_color"
         const val KEY_BADGE_BORDER_ENABLED = "upbox_badge_border_enabled"
@@ -203,7 +240,9 @@ class StyleStore(private val store: StyleKeyValue) {
             KEY_FOLDER_OPEN_BORDER_WIDTH,
             KEY_HIDE_DOCK_LABELS,
             KEY_HIDDEN_FOLDER_IDS,
+            KEY_BADGE_CONTENT,
             KEY_BADGE_MODE,
+            KEY_BADGE_SHAPE,
             KEY_BADGE_BG_SOURCE,
             KEY_BADGE_BG_COLOR,
             KEY_BADGE_BORDER_ENABLED,

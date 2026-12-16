@@ -26,7 +26,6 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.ui.preferences.navigation.UpboxFolderStyle
 import app.lawnchair.views.ComposeBottomSheet
 import app.upbox.style.model.FolderPreviewStyle
-import app.upbox.style.model.FolderStyleConfig
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.Launcher
 import com.android.launcher3.R
@@ -92,26 +91,46 @@ private fun UpboxFolderCustomizeSheet(folderId: Int, folderIcon: FolderIcon, onD
         },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            SwitchPreference(
-                checked = hidden,
-                onCheckedChange = { checked ->
-                    hidden = checked
-                    StyleRepository.setFolderLabelHidden(context, folderId, checked)
-                },
-                label = stringResource(R.string.upbox_folder_hide_label),
-                description = stringResource(R.string.upbox_folder_hide_label_description),
-            )
-            SwitchPreference(
-                checked = coverMode,
-                onCheckedChange = { checked ->
-                    coverMode = checked
-                    if (FolderCoverMode.isEnabled(folderIcon.mInfo) != checked) {
-                        folderIcon.toggleCoverMode()
-                    }
-                },
-                label = stringResource(R.string.upbox_folder_cover_mode),
-                description = stringResource(R.string.upbox_folder_cover_mode_description),
-            )
+            PreferenceGroup(
+                heading = stringResource(R.string.upbox_folder_customize_label_section),
+            ) {
+                SwitchPreference(
+                    checked = hidden,
+                    onCheckedChange = { checked ->
+                        hidden = checked
+                        StyleRepository.setFolderLabelHidden(context, folderId, checked)
+                    },
+                    label = stringResource(R.string.upbox_folder_hide_label),
+                    description = stringResource(
+                        if (hidden) {
+                            R.string.upbox_folder_hide_label_on
+                        } else {
+                            R.string.upbox_folder_hide_label_off
+                        },
+                    ),
+                )
+            }
+            PreferenceGroup(
+                heading = stringResource(R.string.upbox_folder_customize_open_section),
+            ) {
+                SwitchPreference(
+                    checked = coverMode,
+                    onCheckedChange = { checked ->
+                        coverMode = checked
+                        if (FolderCoverMode.isEnabled(folderIcon.mInfo) != checked) {
+                            folderIcon.toggleCoverMode()
+                        }
+                    },
+                    label = stringResource(R.string.upbox_folder_cover_mode),
+                    description = stringResource(
+                        if (coverMode) {
+                            R.string.upbox_folder_cover_mode_on
+                        } else {
+                            R.string.upbox_folder_cover_mode_off
+                        },
+                    ),
+                )
+            }
             PreferenceGroup(heading = stringResource(R.string.upbox_folder_preview_style)) {
                 PreviewStyleRow(
                     label = stringResource(R.string.upbox_folder_preview_use_global),

@@ -594,38 +594,64 @@ und wenden Änderungen sofort ohne Launcher-Neustart an:
 - **Ordnerstil** (**Ordner** oder **Dock** > Ordnerstil): Hintergrundfarbe des
   Ordnersymbols mit Alpha inklusive Transparent, Rahmen ein/aus mit Farbe und
   Breite, Form (Form des App-Symbols, Kreis, abgerundetes Quadrat, Quadrat) und
-  Vorschau-Stil (Raster, Stapel, nur erste App). Der geöffnete Ordner hat einen
-  eigenen Hintergrund mit Alpha und einen eigenen Rahmen. Änderungen ordnen alle
+  Vorschau des Ordnersymbols (Raster, Stapel, nur erste App). Der geöffnete
+  Ordner hat einen eigenen Hintergrund mit Alpha und einen eigenen Rahmen; die
+  Form gilt für Ordnersymbol und geöffneten Ordner. Änderungen ordnen alle
   Ordner-Symbole sofort neu an. Der Stapel zeigt größere, diagonal versetzte
   Symbole mit einem dezenten runden Hintergrund pro Symbol, damit auch
-  transparente Icon-Packs erkennbar bleiben.
+  transparente Icon-Packs erkennbar bleiben. Beschriftungen nennen das Ziel
+  (Startbildschirm, Dock, App-Drawer, Ordnersymbol, geöffneter Ordner), und
+  Schalter zeigen ihren aktuellen Ein/Aus-Zustand als Zusammenfassung.
 - **Beschriftungen und Ordner individuell anpassen:** Ein langer Druck auf einen
   Ordner (Startbildschirm, Dock oder App-Drawer) > **Ordner anpassen** bietet
-  **Beschriftung ausblenden**, Cover-Modus, einen Vorschau-Stil pro Ordner
-  (Global verwenden, Raster, Stapel, Nur erste App) und einen Link **Weitere
-  Ordnereinstellungen** zum Ordnerstil. Bei App-Symbolen enthält das
+  **Ordnerbeschriftung ausblenden** (Startbildschirm, Dock und App-Drawer),
+  Cover-Modus mit Ein/Aus-Zusammenfassung, eine Vorschau des Ordnersymbols pro
+  Ordner (Globale Vorschau verwenden, Raster, Stapel, Nur erste App) und einen
+  Link **Alle Ordnereinstellungen** zum Ordnerstil. Bei App-Symbolen enthält das
   Anpassen-Menü einen Link **Symbol-Einstellungen** zu einer Übersicht mit
   Symbolpaket, thematischen Symbolen, Symbolform und erweiterten
-  Symbol-Einstellungen. Der Ordnerstil hat außerdem **Dock-Beschriftungen
-  ausblenden**, was alle Dock-Beschriftungen auch bei aktiviertem Dock >
-  Beschriftungen anzeigen ausblendet. Die bestehenden globalen Optionen bleiben
-  unverändert.
+  Symbol-Einstellungen. Der Ordnerstil hat außerdem **Alle
+  Dock-Beschriftungen ausblenden**, was alle Dock-Beschriftungen auch bei
+  aktiviertem Dock > Beschriftungen anzeigen ausblendet. Die bestehenden
+  globalen Optionen bleiben unverändert.
 - **Benachrichtigungs-Badges** (**Allgemein** > Benachrichtigungspunkte >
-  Benachrichtigungs-Badges): Zahl (Standard wie bei Android) oder einfacher
-  Punkt; Hintergrund in der bestehenden Launcher-Farbe, einer eigenen Farbe
-  oder der Farbe des App-Symbols; Rahmen ein/aus mit Farbe und Breite;
-  Zahlenfarbe. Die bestehenden Lawnchair-Farben für Punkt und Text bleiben
-  Rückfall, wenn keine neue Überschreibung gesetzt ist.
+  Benachrichtigungs-Badges): eine gemeinsame Einstellung **Badge-Inhalt**
+  (**Nur Punkt** = Standard wie bei Lawnchair, oder **Zahl**); **Badge-Form**
+  **Kreis (Original)**, **Pille** (breiter ab zwei Zeichen/Ziffern),
+  **Abgerundetes Quadrat** oder **Quadrat**, gilt für Hintergrund und Rahmen
+  und funktioniert mit Zahl und Punkt; Hintergrund in der bestehenden
+  Launcher-Farbe, einer eigenen Farbe oder der Farbe des App-Symbols;
+  Badge-Rahmen ein/aus mit Farbe und Breite in der gewählten Form;
+  Badge-Zahlenfarbe. Zahlen über 99 werden als `99+` angezeigt; Kreis,
+  abgerundetes Quadrat und Quadrat verkleinern die Beschriftung bei Bedarf. Die
+  bestehenden Lawnchair-Farben für Punkt und Text bleiben Rückfall, wenn keine
+  neue Überschreibung gesetzt ist.
+
+**Eine gemeinsame Badge-Inhalt-Einstellung:** Lawnchairs alter Schalter
+**Benachrichtigungszähler anzeigen** ist in der Oberfläche ausgeblendet, sein
+DataStore-Schlüssel `show_notification_count` bleibt aber unverändert gespeichert
+(damit Upstream-Updates weiter funktionieren). Beim ersten Lesen der Stilwerte
+wird der neue Schlüssel `upbox_badge_content` einmalig aus beiden alten
+Präferenzen migriert, ohne die bisherige Anzeige zu ändern: ein gültiger alter
+Wobblechair-Wert `upbox_badge_mode` (`number`/`dot`) gewinnt, weil das Overlay
+ihn tatsächlich gezeichnet hat; sonst gilt Lawnchairs `show_notification_count`
+(`true` → Zahl, `false` → Nur Punkt); ohne beide Werte gilt der
+Lawnchair-Standard **Nur Punkt**. Auch `upbox_badge_mode` bleibt gespeichert.
+Der Marker `upbox_badge_content_migrated` verhindert, dass ein Zurücksetzen auf
+den Originalwert alte Werte erneut migriert. Die neue Einstellung steuert
+außerdem Lawnchairs `DeviceProfile`-`DotRenderer`-Zählmodus über
+`StyleHooks.showNotificationCount`, sodass beide Codepfade übereinstimmen.
 
 Alle neuen Einstellungen liegen in den normalen, gesicherten
 Launcher-SharedPreferences (`com.android.launcher3.prefs`) unter
-`upbox_`-Schlüsseln. Fehlende Schlüssel bedeuten Originalverhalten;
-`PreferenceManager2.kt` bleibt unberührt. Der Schlüssel
-`upbox_folder_preview_style_overrides` speichert die Vorschau-Stile pro Ordner.
-Das reine Kotlin-Modell und die Vorschau-Geometrie testet `StyleStoreTest`
-(dreizehn JVM-Tests). Die Upstream-Hooks (197 geänderte Zeilen, Budget 200;
-erhöht von 120 für Vorschau-Stile pro Ordner, sofortiges Neuanordnen und
-animierte Ordnerrahmen/-formen) stehen in der englischen README.
+`upbox_`-Schlüsseln. Fehlende Schlüssel bedeuten Originalverhalten (Nur Punkt,
+Kreis, Original-Ordnerform); `PreferenceManager2.kt` bleibt unberührt. Der
+Schlüssel `upbox_folder_preview_style_overrides` speichert die Vorschau-Stile
+pro Ordner. Das reine Kotlin-Modell, die Migration, die Vorschau-Geometrie und
+die Badge-Form-Mathematik testen `StyleStoreTest` (16 JVM-Tests) und
+`BadgeGeometryTest` (6 JVM-Tests). Die Upstream-Hooks (200 geänderte Zeilen,
+Budget 200; erhöht von 120 für Vorschau-Stile pro Ordner, sofortiges
+Neuanordnen und animierte Ordnerrahmen/-formen) stehen in der englischen README.
 
 ## Backup und Wiederherstellung
 
@@ -827,7 +853,7 @@ bereits angefasst haben.
 | `0400`–`0499` | popup | 60 |
 | `0500`–`0599` | backup | 200 |
 | `0600`–`0699` | nogoogle | 150 |
-| `0700`–`0799` | styling | 120 |
+| `0700`–`0799` | styling | 200 |
 | `0800`–`0899` | actions | 120 |
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |
