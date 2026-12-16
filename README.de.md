@@ -662,10 +662,9 @@ und wenden Änderungen sofort ohne Launcher-Neustart an:
   Zusammenfassung. Die Seite „Ordner“ dupliziert **Ordnerform** und
   **Symbol-Hintergrundfarbe** nicht mehr, sondern verlinkt auf **Ordnerstil**;
   **Allgemein > Symbolform** zeigt nur noch die App-Symbolform. Die bestehenden
-  Deckkraft-Regler von Lawnchair bleiben auf der Seite „Ordner“. Emulator-Screenshots
-  liegen unter `docs/upbox/screenshots/folder-style/` (Ordner und Ordnerstil auf
-  Englisch und Deutsch sowie echte geöffnete Ordner auf dem Startbildschirm in allen
-  vier Formen mit sichtbarem Rahmen).
+  Deckkraft-Regler von Lawnchair bleiben auf der Seite „Ordner“. README-Screenshots
+  liegen unter `docs/screenshots/` (`home-dark.png`, `drawer-dark.png`,
+  `folder-style-light.png` und `badge-style-light.png`).
 - **Beschriftungen und Ordner individuell anpassen:** Ein langer Druck auf einen
   Ordner (Startbildschirm, Dock oder App-Drawer) > **Ordner anpassen** bietet
   **Ordnerbeschriftung ausblenden** (Startbildschirm, Dock und App-Drawer),

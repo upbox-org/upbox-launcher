@@ -402,9 +402,8 @@ without a launcher restart:
   current on/off state as summary. The Folders screen no longer duplicates **Folder shape** or
   **Icon background color**; it links to **Folder style** instead, and **General > Icon shape** is
   app-icon-only. The existing upstream opacity sliders remain on the Folders screen.
-  Emulator screenshots are in `docs/upbox/screenshots/folder-style/` (Folders and Folder style in
-  English and German, plus opened folders on the home screen in all four opened shapes with a
-  visible border).
+  README screenshots are in `docs/screenshots/` (`home-dark.png`, `drawer-dark.png`,
+  `folder-style-light.png` and `badge-style-light.png`).
 - **Labels and per-folder customize:** long-pressing a folder (home screen, dock or app drawer) >
   **Customize folder** offers **Hide folder label** (home screen, dock and app drawer), cover mode
   with on/off summary, a per-folder **Folder icon preview** (Use global preview, Grid, Stack, First
