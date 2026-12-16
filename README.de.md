@@ -6,6 +6,8 @@ Icon by Dennis (upbox-org).
 
 > Deutsche Fassung (ergänzend). Die primäre, aktuelle Dokumentation ist [README.md](README.md).
 
+Recents-Anbieter über QuickSwitch auf Android 16 (Untersuchung, Einrichtung, Rückbau und Overview-Karte, englisch): [docs/quickswitch.md](docs/quickswitch.md).
+
 Persönlicher Lawnchair-Build als Overlay – ohne Fork der Lawnchair-Historie.
 Upstream bleibt unangetastet; eigene Änderungen liegen als neue Dateien und als
 minimale, markierte Hooks auf einem gepinnten Commit.

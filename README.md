@@ -12,6 +12,8 @@ Wobblechair is based on [Lawnchair](https://github.com/LawnchairLauncher/lawncha
 
 German version (supplementary): [README.de.md](README.de.md).
 
+Recents provider via QuickSwitch on Android 16 (research, setup, rollback and Overview map): [docs/quickswitch.md](docs/quickswitch.md).
+
 ## Concept
 
 This repo does not contain launcher source code of its own. `upstream.lock` pins a commit from
