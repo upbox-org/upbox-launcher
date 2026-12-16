@@ -5,6 +5,42 @@ A mostly vibe-coded Lawnchair fork. It works, mostly.
 
 Most of the code is AI-generated; changes are reviewed and tested on a real device before release.
 
+## Why Wobblechair?
+
+Wobblechair is a personal, de-Googled Lawnchair 16-dev overlay and patch stack built for daily use on Android 16 (tested on iodeOS with microG). Upstream Lawnchair stays untouched, so new upstream commits remain easy to pin and test, while the launcher works without proprietary Google services and adds the features below.
+
+**Added on top of Lawnchair 16-dev**
+
+- **Work-profile badge:** configurable style with 1,000+ Pixelarticons, custom images, tinting and colors.
+- **Gestures and actions:** 13 home-screen gestures plus app shortcuts, activities, intents and webhooks, including per-icon swipe-up actions.
+- **App drawer:** optional bottom search bar with pinned tabs, app tags, custom tabs and a mixed personal/work list.
+- **Folder and badge styling:** Nova-style folder shapes, colors, borders and previews, plus configurable notification badge content and shapes.
+- **Search:** optional Nextcloud file search, offline unit conversion, ECB currency conversion and calendar results alongside app tags.
+- **Fallback icons and fonts:** optional generated fallback icons for apps missing from an icon pack and Google-free Fontsource font downloads.
+- **Privacy and data:** app privacy screen for hidden apps, automatic backups on change, JSON settings export/import and an optional bitweather Smartspace view.
+- **Releases:** signed APK releases with deterministic versionCodes, compatible with Obtainium updates.
+
+**Intentionally removed or disabled**
+
+- The Google Play Services font provider is replaced by Fontsource, so font downloads do not depend on GMS.
+- Google search defaults are replaced by Brave Search, and the feed/minus-one slot stays open to external feed bridges instead of relying on Google.
+- Broken Google-only At a Glance modes are hidden when their Google app is missing, leaving no dead entries.
+- Hardcoded Play Store web links are replaced by `market://` intents handled by any installed store (for example Aurora Store or F-Droid).
+
+The goal is simple: a launcher that relies on nothing proprietary from Google, behaves the same on de-Googled devices, and keeps the patch surface small enough for routine upstream updates.
+
+## Visual showcase
+
+_Reserved for screenshots and short animated previews. Replace a slot with a Markdown image or GIF and a short caption when available._
+
+| Home screen | App drawer | Folders and badges |
+| :---: | :---: | :---: |
+| Screenshot / preview slot | Screenshot / preview slot | Screenshot / preview slot |
+
+| Gestures and search | Privacy and backups | Settings |
+| :---: | :---: | :---: |
+| Screenshot / preview slot | Screenshot / preview slot | Screenshot / preview slot |
+
 Wobblechair is based on [Lawnchair](https://github.com/LawnchairLauncher/lawnchair), which in turn is based on Android's Launcher3. This repository (`upbox-launcher`) keeps Lawnchair upstream untouched and carries our changes as a new-file overlay plus small, marked hooks on a pinned commit. The package name, repo name and `upbox:` patch marker are kept for continuity.
 
 German version (supplementary): [README.de.md](README.de.md).

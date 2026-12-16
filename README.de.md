@@ -1,8 +1,44 @@
-# upbox-launcher
+# Wobblechair
 
-<img src="art/icon/icon-192.png" width="192" height="192" alt="Wobblechair App-Icon">
+Ein größtenteils vibe-codeter Lawnchair-Fork. Er funktioniert, meistens.
 
-Icon by Dennis (upbox-org).
+Ein Großteil des Codes ist KI-generiert; Änderungen werden vor einem Release auf einem echten Gerät geprüft.
+
+## Warum Wobblechair?
+
+Wobblechair ist mein persönlicher, von Google befreiter Lawnchair-16-dev-Overlay- und Patch-Stack für den täglichen Einsatz auf Android 16 (getestet auf iodeOS mit microG). Upstream Lawnchair bleibt unangetastet, damit sich neue Upstream-Commits weiter leicht pinnen und testen lassen; der Launcher funktioniert ohne proprietäre Google-Dienste und ergänzt die folgenden Funktionen.
+
+**Zusätzlich zu Lawnchair 16-dev**
+
+- **Arbeitsprofil-Badge:** konfigurierbarer Stil mit 1.000+ Pixelarticons, eigenen Bildern, Einfärbung und Farben.
+- **Gesten und Aktionen:** 13 Startbildschirm-Gesten sowie App-Verknüpfungen, Activities, Intents und Webhooks, inklusive Wisch-nach-oben-Aktionen pro Symbol.
+- **App-Drawer:** optionale untere Suchleiste mit fixierten Tabs, App-Tags, eigenen Tabs und gemischter Privat-/Arbeitsliste.
+- **Ordner- und Badge-Stil:** Nova-ähnliche Ordnerformen, Farben, Rahmen und Vorschauen sowie konfigurierbarer Inhalt und Formen für Benachrichtigungs-Badges.
+- **Suche:** optionale Nextcloud-Dateisuche, Offline-Einheitenumrechnung, EZB-Währungsumrechnung und Kalenderergebnisse neben App-Tags.
+- **Fallback-Symbole und Schriften:** optional generierte Fallback-Symbole für Apps ohne Icon-Pack-Eintrag und Google-freie Schrift-Downloads über Fontsource.
+- **Datenschutz und Daten:** Sichtschutz für versteckte Apps, automatische Sicherungen bei Änderungen, JSON-Export und -Import der Einstellungen sowie optionale bitweather-Smartspace-Ansicht.
+- **Releases:** signierte APK-Releases mit deterministischen versionCodes, kompatibel mit Obtainium-Updates.
+
+**Bewusst entfernt oder deaktiviert**
+
+- Der Font-Provider der Google Play-Dienste ist durch Fontsource ersetzt, damit Schrift-Downloads nicht von GMS abhängen.
+- Google-Suchstandardwerte sind durch Brave Search ersetzt; der Feed-/Minus-One-Platz bleibt für externe Feed-Brücken offen, statt auf Google zu setzen.
+- Kaputte reine Google-At-a-Glance-Modi werden ausgeblendet, wenn die Google-App fehlt; es bleiben keine toten Einträge.
+- Fest verdrahtete Play-Store-Weblinks sind durch `market://`-Intents ersetzt, die jeder installierte Store verarbeitet (zum Beispiel Aurora Store oder F-Droid).
+
+Das Ziel ist einfach: ein Launcher, der nicht auf proprietäre Google-Dienste angewiesen ist, auf von Google befreiten Geräten gleich funktioniert und die Patch-Fläche klein genug für regelmäßige Upstream-Updates hält.
+
+## Visuelle Übersicht
+
+_Für Screenshots und kurze animierte Vorschauen reserviert. Ersetze einen Platz bei Bedarf durch ein Markdown-Bild oder GIF mit kurzer Bildunterschrift._
+
+| Startbildschirm | App-Drawer | Ordner und Badges |
+| :---: | :---: | :---: |
+| Screenshot / Vorschauplatz | Screenshot / Vorschauplatz | Screenshot / Vorschauplatz |
+
+| Gesten und Suche | Datenschutz und Sicherungen | Einstellungen |
+| :---: | :---: | :---: |
+| Screenshot / Vorschauplatz | Screenshot / Vorschauplatz | Screenshot / Vorschauplatz |
 
 > Deutsche Fassung (ergänzend). Die primäre, aktuelle Dokumentation ist [README.md](README.md).
 
