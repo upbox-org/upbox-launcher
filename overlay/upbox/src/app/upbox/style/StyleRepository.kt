@@ -26,6 +26,7 @@ import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherFiles
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.folder.FolderIcon
+import com.android.launcher3.util.LockedUserState
 
 /** upbox: SharedPreferences adapter for the plain-Kotlin [StyleStore]. */
 private class SharedPreferencesStyleKeyValue(context: Context) : StyleKeyValue {
@@ -88,10 +89,13 @@ object StyleRepository {
         appContext = application
         if (!listenerInstalled) {
             listenerInstalled = true
-            application.getSharedPreferences(
-                LauncherFiles.SHARED_PREFERENCES_KEY,
-                Context.MODE_PRIVATE,
-            ).registerOnSharedPreferenceChangeListener { _, _ -> cached = null }
+            // Direct Boot: the backed-up preferences are in credential encrypted storage.
+            LockedUserState.get(application).runOnUserUnlocked(Runnable {
+                application.getSharedPreferences(
+                    LauncherFiles.SHARED_PREFERENCES_KEY,
+                    Context.MODE_PRIVATE,
+                ).registerOnSharedPreferenceChangeListener { _, _ -> cached = null }
+            })
         }
     }
 

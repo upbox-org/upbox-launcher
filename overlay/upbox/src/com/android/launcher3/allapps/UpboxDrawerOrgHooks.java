@@ -38,6 +38,7 @@ import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.R;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.util.LockedUserState;
 import com.android.launcher3.workprofile.PersonalWorkSlidingTabStrip;
 
 import java.util.ArrayList;
@@ -83,12 +84,14 @@ public final class UpboxDrawerOrgHooks {
         }
         sInstalled = true;
         Context appContext = context.getApplicationContext();
-        appContext.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY,
-                Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener((prefs, key) -> {
-            if (key == null || key.startsWith("upbox_drawer_")) {
-                requestRefresh();
-            }
-        });
+        // Direct Boot: the backed-up preferences are in credential encrypted storage.
+        LockedUserState.get(appContext).runOnUserUnlocked(() ->
+                appContext.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY,
+                        Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener((prefs, key) -> {
+                    if (key == null || key.startsWith("upbox_drawer_")) {
+                        requestRefresh();
+                    }
+                }));
     }
 
     public static void onPreferencesChanged(Context context) {

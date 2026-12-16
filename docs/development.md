@@ -306,6 +306,20 @@ Together 89 changed lines (budget 120).
 
 Together 55 changed lines (budget 150).
 
+### Direct Boot hooks
+
+| File | Lines | Content |
+| --- | --- | --- |
+| `LawnchairApp.kt` | 84–88 | defers baseline profile install (CE files dir) until unlock |
+| `LawnchairProcessInitializer.kt` | 15–19 | defers bug reporter (CE cache dir) until unlock |
+| `MainProcessInitializer.java` | 80–83 | defers FileLog directory setup (CE files dir) until unlock |
+
+Together 17 changed lines (budget 60). The overlay files `StyleRepository.kt`,
+`AutoBackupManager.kt` and `UpboxDrawerOrgHooks.java` defer their credential-
+encrypted preference/DataStore/file initialization through the same
+`LockedUserState.runOnUserUnlocked` mechanism. Details and the device test are
+in [direct-boot.md](direct-boot.md).
+
 ## App icon
 
 The launcher icon is Dennis's 54×54 pixel-art W (`art/icon/foreground.png`, palette `art/icon/wobblechair.gpl`, drawing guide `art/icon/guide-54.png`), converted into pixel-sharp Android VectorDrawables (1 px = 2 dp in the 108 dp adaptive canvas) in `overlay/upbox/res`: `upbox_ic_launcher_foreground`, `upbox_ic_launcher_monochrome`, colour `upbox_ic_launcher_background` and the adaptive icons `upbox_ic_launcher` / `upbox_ic_launcher_round` with background, foreground and monochrome layers. `scripts/icon/regenerate.sh` regenerates these resources from `art/icon/foreground.png` and fails on semi-transparency or safe-zone warnings; the generator scripts (`png2vd.py`, `preview.py`, `make_guide.py`) live in `scripts/icon/`, and the drawing guide/README is in [art/icon/README.md](../art/icon/README.md) (German original: [art/icon/README.de.md](../art/icon/README.de.md)).
@@ -350,6 +364,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `1200`–`1299` | data | 150 |
 | `1300`–`1399` | smartspace | 150 |
 | `1400`–`1499` | branding | 40 |
+| `1500`–`1599` | directboot | 60 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 

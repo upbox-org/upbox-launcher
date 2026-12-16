@@ -126,6 +126,7 @@ UPBOX_RELEASE_TAG=v0.2.0-beta.1 ./scripts/build.sh
 | [docs/upbox/SMARTSPACE.md](docs/upbox/SMARTSPACE.md) | bitweather Smartspace upstream research and integration details. |
 | [docs/google-dependency-audit.md](docs/google-dependency-audit.md) | Google dependency audit and de-Googling status. |
 | [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch recents provider research, setup, rollback and Overview map on Android 16. |
+| [docs/direct-boot.md](docs/direct-boot.md) | Direct Boot fix for the Recents provider crash loop before first unlock, including the on-device test. |
 | [art/icon/README.md](art/icon/README.md) | App icon pixel-art template, grid and regeneration workflow. |
 
 Suggested reading paths:

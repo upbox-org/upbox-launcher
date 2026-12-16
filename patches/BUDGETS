@@ -21,3 +21,5 @@
 1300 1399 smartspace 150
 # 1300-1399 is already used by smartspace; branding uses the next free range.
 1400 1499 branding 40
+# 1500-1599: Direct Boot guards for CE dependent init.
+1500 1599 directboot 60
