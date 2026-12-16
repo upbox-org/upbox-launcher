@@ -42,6 +42,12 @@ object UpboxBitweather {
         prefs(context).edit().putBoolean(PREFERENCE_ENABLED, enabled).apply()
     }
 
+    /** Lets attached Smartspace hosts re-evaluate immediately after setting/permission changes. */
+    @JvmStatic
+    fun notifyChanged(context: Context) {
+        UpboxBitweatherSmartspaceHost.refreshAll()
+    }
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(
         LauncherFiles.SHARED_PREFERENCES_KEY,
         Context.MODE_PRIVATE,

@@ -193,31 +193,34 @@ Overlay (new files only):
   `nativePx` multiple text-size selection.
 - `overlay/upbox/src/app/upbox/weather/model/WeatherRowMigration.kt` — pure
   occupied-row migration planner.
+- `overlay/upbox/src/app/upbox/weather/model/WeatherDailyFilter.kt` — local-date
+  filtering of daily entries, first five future days and `--` placeholders.
+- `overlay/upbox/src/app/upbox/weather/model/BitweatherSwapStateMachine.kt` —
+  pure original/bitweather swap state machine.
 - `overlay/upbox/src/app/upbox/weather/UpboxBitweather.kt` — provider client,
   settings, permission/availability checks, font/icon caches, observer.
+- `overlay/upbox/src/app/upbox/weather/UpboxBitweatherSmartspaceHost.kt` —
+  live in-place swap host, ContentObserver, permission check on resume,
+  package-removed receiver and runtime row-migration coordination.
 - `overlay/upbox/src/app/upbox/weather/BitweatherSmartspaceView.kt` — native
-  Views (TextViews, pixel icon view, taps, TalkBack, clock tick receiver).
+  Views (TextViews, pixel icon view, taps, TalkBack, clock tick receiver,
+  local-date re-filtering on date/time/timezone changes and midnight ticks).
 - `overlay/upbox/src/app/upbox/weather/BitweatherPreferences.kt` — Compose
-  settings row + runtime permission request.
+  settings row + runtime permission request without launcher recreate.
 - `overlay/upbox/res/values/strings.xml`, `overlay/upbox/res/values-de/strings.xml`
   — labels, TalkBack text, localized "veraltet".
 - `overlay/upbox/tests/src/test/kotlin/app/upbox/weather/*Test.kt` — JVM tests
-  for snapshot parsing, text-size selection and row migration.
-- `docs/upbox/screenshots/` — emulator screenshots:
-  - `01-bitweather-view.png` — active view on the first page (2 rows; Settings
-    icon migrated to the first free cell below it).
-  - `02-smartspace-permission-revoked.png` — original 1-row Smartspace after
-    `pm revoke ... READ_WEATHER`; no crash.
-  - `03-bitweather-time-changed.png` — view after changing the emulator clock
-    via `cmd alarm set-time`: clock/date/forecast labels updated and the stale
-    marker appeared (English locale).
-  - `04-bitweather-german.png` — German app locale: `Di., 15. Dez.`,
-    `Heute`, `Mi.`, `Do.`, … with the provider font.
-  - `05-bitweather-german-time-changed.png` — German stale marker `veraltet`
-    and `Heute` on the new day after the time change.
+  for snapshot parsing, text-size selection, row migration, date filtering and
+  all swap state transitions.
+- `docs/upbox/screenshots/` — emulator screenshots from the fix verification:
+  - `a-bitweather-permission-granted.png` — column 1 shows `Heute` on Wed, 16 Dec after enabling the setting and accepting the real permission dialog (yesterday's 15 Dec entry is dropped; matches expected).
+  - `b-bitweather-next-day-heute.png` — column 1 shows `Heute` (4°/-3°) on Thu, 17 Dec with stale data after `cmd alarm set-time`, and column 5 is `--` because only four future entries remain (matches expected).
+  - `c-before-bitweather-empty.png` — original 1-row Lawnchair Smartspace with no forecast column while bitweather's cache is empty (matches expected).
+  - `c-after-bitweather-refresh.png` — column 1 shows `Today` (9°/3°, localized today label) and five forecast columns appear after bitweather's Refresh now without restarting the launcher (matches expected).
+  - `d-smartspace-permission-revoked.png` — original 1-row Smartspace with no forecast column after `pm revoke ... READ_WEATHER` (matches expected).
 
 Patch (marked `upbox:` lines): `patches/1300-bitweather-smartspace.patch`
-(54 changed lines; budget `1300 1399 smartspace 150` in `patches/BUDGETS`).
+(55 changed lines; budget `1300 1399 smartspace 150` in `patches/BUDGETS`).
 
 ## Verification and remaining limits
 
@@ -227,29 +230,47 @@ SDK) with the debug APK and bitweather 0.3.0:
 - `scripts/apply.sh` applies the full stack including `1300` cleanly;
   `scripts/patch-stats.sh` passes all budgets.
 - `scripts/test.sh` passes all JVM tests including the new
-  `WeatherSnapshotParserTest`, `WeatherTextSizingTest` and
-  `WeatherRowMigrationTest`.
-- `assembleLawnWithQuickstepGithubDebug` builds the debug APK.
-- With bitweather installed, `READ_WEATHER` granted via
-  `adb shell pm grant app.lawnchair.upbox.debug
-  org.upbox.weatherwidget.permission.READ_WEATHER`, a real bitweather cache
-  snapshot and the setting enabled through the At a Glance UI, the bitweather
-  view renders on the home screen in 2 rows.
+  `WeatherSnapshotParserTest`, `WeatherTextSizingTest`, `WeatherRowMigrationTest`,
+  `WeatherDailyFilterTest`, `BitweatherSwapStateMachineTest` and
+  `WeatherRowMigrationIdempotenceTest`.
+- The local `assembleLawnWithQuickstepGithubDebug` task builds the debug APK.
+- Fresh launcher state with the setting off, bitweather installed and
+  `READ_WEATHER` not granted: enabling **bitweather view** showed the real
+  AOSP permission dialog (`Allow Wobblechair to ...`); it was accepted via
+  `uiautomator dump` + `input tap` on `ALLOW` (no `adb grant`), and the
+  launcher process stayed the same PID while the Smartspace swapped in place
+  to the 2-row bitweather view showing `Heute` in column 1.
+- With stale cache data starting on 15 Dec, setting the clock to 16 Dec kept
+  column 1 on `Heute`; setting it to Thu, 17 Dec via `cmd alarm set-time`
+  updated column 1 to `Heute` (4°/-3°) and rendered the fifth column as `--`.
+- With an empty bitweather cache the original 1-row Smartspace returned; tapping
+  **Refresh now** in bitweather populated the cache and the
+  ContentObserver swapped the view to bitweather while the bitweather activity
+  was in front, with the same launcher PID (screenshots before/after).
+- `pm revoke app.lawnchair.upbox.debug
+  org.upbox.weatherwidget.permission.READ_WEATHER` made the original 1-row
+  Smartspace appear again automatically without a manual restart (on this AVD
+  Android killed and recreated the launcher process because its runtime
+  permission was revoked; the launcher's resume check handles both that case and
+  an in-process permission loss).
 - Taps on the AOSP emulator opened DeskClock (`SHOW_ALARMS`, after adding
   `SET_ALARM`), Calendar (`content://com.android.calendar/time/...`) and
   bitweather (Breezy not installed).
-- A real model migration was exercised by placing Settings at `(0, 1)` in the
-  first-page DB before launch: the launcher moved it to `(0, 2)` below the
-  bitweather rows, persisted the move through `ModelWriter`, and the rendered
-  bounds no longer overlap the view.
-- `ContentObserver` reload was observed when bitweather's cache changed while
-  the view was attached; `cmd alarm set-time` updated the clock/date/day labels
-  and stale marker without restarting the launcher.
+- A real model migration was exercised earlier by placing Settings at `(0, 1)`
+  in the first-page DB before launch: the launcher moved it to `(0, 2)` below
+  the bitweather rows, persisted the move through `ModelWriter`, and the
+  rendered bounds no longer overlap the view. Runtime migration is guarded per
+  container and covered as an idempotent no-op by the migration tests.
 - `cmd locale set-app-locales app.lawnchair.upbox.debug --locales de-DE`
-  produced the German date/forecast labels and stale marker `veraltet`.
+  produced German forecast labels and stale marker `veraltet` in the earlier
+  check; the committed screenshots keep the emulator's mixed English/German
+  resource state with localized today labels `Heute` / `Today`.
 
 Not verified on a real device: OEM clock/calendar/Breezy weather apps and their
-intent resolution, the real Android permission dialog and denial flow (adb
-grant/revoke was used), real-device font rasterization/TalkBack focus order,
-and widgets/folders spanning larger areas on other grid sizes beyond the unit
-tests (the planner does not shrink or drop them).
+intent resolution, real-device font rasterization/TalkBack focus order, and
+widgets/folders spanning larger areas on other grid sizes beyond the unit tests
+(the planner does not shrink or drop them). An in-process uninstall swap was
+not observed live on the AVD because uninstalling bitweather also removed the
+permission definition and made Android kill and recreate the launcher process;
+the package-removed receiver path is covered by the state-machine tests and
+code inspection.

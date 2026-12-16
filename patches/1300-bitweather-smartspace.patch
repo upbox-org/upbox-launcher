@@ -27,30 +27,49 @@ index 929dc72..65fa350 100644
      <uses-permission android:name="android.permission.USE_BIOMETRIC" /> <!-- upbox: privacy screen authentication -->
      <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
      <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+diff --git a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
+index 8094cf9..ea04898 100644
+--- a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
++++ b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
+@@ -475,6 +475,7 @@ class LawnchairLauncher : QuickstepLauncher() {
+         restartIfPending()
+         refreshPredictionContainersFromModel()
+         com.android.launcher3.allapps.UpboxDrawerOrgHooks.onLauncherResume(this) // upbox: refresh custom drawer tabs
++        app.upbox.weather.UpboxBitweatherSmartspaceHost.onLauncherResume(this) // upbox: re-check bitweather permission/snapshot
+ 
+         dragLayer.viewTreeObserver.addOnDrawListener(
+             object : ViewTreeObserver.OnDrawListener {
 diff --git a/lawnchair/src/app/lawnchair/smartspace/SmartspaceViewContainer.kt b/lawnchair/src/app/lawnchair/smartspace/SmartspaceViewContainer.kt
-index b5f7da0..51e9488 100644
+index b5f7da0..248ebbd 100644
 --- a/lawnchair/src/app/lawnchair/smartspace/SmartspaceViewContainer.kt
 +++ b/lawnchair/src/app/lawnchair/smartspace/SmartspaceViewContainer.kt
-@@ -29,8 +29,17 @@ class SmartspaceViewContainer @JvmOverloads constructor(
+@@ -25,21 +25,18 @@ class SmartspaceViewContainer @JvmOverloads constructor(
+ ) : FrameLayout(context, attrs) {
+ 
+     private val longPressHelper = CheckLongPressHelper(this) { performLongClick() }
+-    private val smartspaceView: View
++    // upbox: begin - host swaps between native bitweather view and Lawnchair's Smartspace in place
++    private val upboxHost = app.upbox.weather.UpboxBitweatherSmartspaceHost(this, context, previewMode)
++    private val smartspaceView: View get() = upboxHost.currentView
  
      init {
          val inflater = LayoutInflater.from(context)
 -        smartspaceView = inflater.inflate(R.layout.smartspace_enhanced, this, false) as BcSmartspaceView
 -        smartspaceView.previewMode = previewMode
-+        // upbox: begin - use the native bitweather view when active, otherwise keep Lawnchair's Smartspace
-+        val upboxSnapshot = app.upbox.weather.UpboxBitweather.readSnapshot(context)
-+        val upboxTypeface = upboxSnapshot?.let { app.upbox.weather.UpboxBitweather.typeface(context) }
-+        smartspaceView = if (upboxSnapshot != null && upboxTypeface != null) {
-+            app.upbox.weather.BitweatherSmartspaceView(context, upboxSnapshot)
-+        } else {
-+            val original = inflater.inflate(R.layout.smartspace_enhanced, this, false) as BcSmartspaceView
-+            original.previewMode = previewMode
-+            original
-+        }
+-        val dp = InvariantDeviceProfile.INSTANCE.get(context).getDeviceProfile(context)
+-        val leftPadding = dp.widgetPadding.left
+-        val rightPadding = dp.widgetPadding.right
+-        smartspaceView.setPadding(leftPadding, top, rightPadding, bottom)
++        upboxHost.install(inflater)
 +        // upbox: end
-         val dp = InvariantDeviceProfile.INSTANCE.get(context).getDeviceProfile(context)
-         val leftPadding = dp.widgetPadding.left
-         val rightPadding = dp.widgetPadding.right
+         setOnLongClickListener {
+             openOptions()
+             true
+         }
+-        addView(smartspaceView)
+     }
+ 
+     private fun openOptions() {
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
 index 5472b15..a426143 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt

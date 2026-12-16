@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import app.lawnchair.LawnchairLauncher
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import com.android.launcher3.R
 
@@ -19,11 +18,11 @@ import com.android.launcher3.R
 fun UpboxBitweatherPreference(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(UpboxBitweather.isEnabled(context)) }
-    val restart = { LawnchairLauncher.instance?.recreateIfNotScheduled() }
+    val notifyChanged = { UpboxBitweather.notifyChanged(context) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
-        restart()
+        notifyChanged()
     }
 
     SwitchPreference(
@@ -34,7 +33,7 @@ fun UpboxBitweatherPreference(modifier: Modifier = Modifier) {
             if (checked && UpboxBitweather.isInstalled(context) && !UpboxBitweather.hasPermission(context)) {
                 permissionLauncher.launch(UpboxBitweather.PERMISSION_READ_WEATHER)
             } else {
-                restart()
+                notifyChanged()
             }
         },
         label = stringResource(R.string.upbox_bitweather_view_label),

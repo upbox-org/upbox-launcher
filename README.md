@@ -528,29 +528,50 @@ investigation and integration details.
   the provider's file descriptor and cached; every text size is an integer
   multiple of the snapshot's `font.nativePx`. Icons are 16×16 provider PNGs
   drawn at integer scale with filtering and antialiasing off (nearest neighbour).
-- **Live updates:** clock updates from `ACTION_TIME_TICK`, `TIME_SET` and
-  `TIMEZONE_CHANGED` (receiver registered on attach, unregistered on detach; no
-  alarms), and weather data reloads from a `ContentObserver` on
+- **Past days and placeholders:** before rendering, daily entries before today
+  in the device's local time zone are dropped and the first five remaining
+  entries are shown, so column 1 is today (`Heute`/`Today`) whenever today's
+  entry exists. Fewer than five future entries leave `--` placeholders in the
+  remaining columns without gaps or crashes. The filter is re-evaluated on
+  `ACTION_DATE_CHANGED`, `TIME_SET`, `TIMEZONE_CHANGED` and when midnight
+  passes during `ACTION_TIME_TICK`.
+- **Live updates and swap:** clock updates from `ACTION_TIME_TICK`, `TIME_SET`
+  and `TIMEZONE_CHANGED` (receiver registered on attach, unregistered on
+  detach; no alarms), and weather data reloads from a `ContentObserver` on
   `content://org.upbox.weatherwidget.data/v1`. The stale marker is localized
   (`veraltet` in German) and the root has a full TalkBack `contentDescription`.
+  While the original Smartspace is shown because the permission is missing or
+  the snapshot is empty, `UpboxBitweatherSmartspaceHost` keeps observing the
+  provider, re-checks the permission on launcher resume, listens for setting
+  changes and package-removal broadcasts, and swaps to the bitweather view in
+  place as soon as the setting is on, `READ_WEATHER` is granted and a non-empty
+  snapshot exists; it swaps back to the original Smartspace when the permission
+  is revoked or bitweather is removed. No launcher restart is triggered from
+  the setting screen. The pinned item changes between 1 and 2 grid rows in
+  place; the row-2 migration is guarded per page and idempotent.
 - **Taps:** clock opens `AlarmClock.ACTION_SHOW_ALARMS`, date opens
   `ACTION_VIEW content://com.android.calendar/time/<epoch ms>`, weather opens
   Breezy Weather if installed, otherwise bitweather. Unresolvable intents do
   nothing; no crash.
 - **Height and migration:** when active, the pinned item spans 2 grid rows on the
-  first page. Before workspace items are bound, items intersecting those two
-  rows are moved (keeping their span) to the first free cells below the reserved
-  rows on the first page, then later pages, creating a new page via the launcher
-  model if needed. Moves are persisted with `ModelWriter.moveItemInDatabase`
-  (`UpboxBitweatherMigration`), so user items are never dropped or overlapped.
+  first page. Before workspace items are bound (and once when a live swap grows
+  the pinned view from 1 to 2 rows), items intersecting those two rows are moved
+  (keeping their span) to the first free cells below the reserved rows on the
+  first page, then later pages, creating a new page via the launcher model if
+  needed. Moves are persisted with `ModelWriter.moveItemInDatabase`
+  (`UpboxBitweatherMigration`), so user items are never dropped or overlapped;
+  repeating the migration for the same page is a no-op.
 - **Tests and evidence:** `scripts/test.sh` runs `WeatherSnapshotParserTest`,
-  `WeatherTextSizingTest` and `WeatherRowMigrationTest`. Emulator screenshots
-  are in [`docs/upbox/screenshots/`](docs/upbox/screenshots/): active view,
-  original Smartspace after permission revoke, view after a system time change
-  (including the stale marker), and German locale examples. The emulator also
-  verified taps, a real row-2 item migration through the launcher model and the
-  ContentObserver live update. Real-device behaviour (OEM clock/calendar/Breezy
-  apps, permission dialogs, font rendering and TalkBack) is not verified.
+  `WeatherTextSizingTest`, `WeatherRowMigrationTest`, `WeatherDailyFilterTest`,
+  `BitweatherSwapStateMachineTest` and `WeatherRowMigrationIdempotenceTest`.
+  Emulator screenshots are in [`docs/upbox/screenshots/`](docs/upbox/screenshots/):
+  permission granted through the real dialog, next-day `Heute`, empty cache
+  before and after a bitweather refresh, and original Smartspace after
+  permission revoke, each described in one line in
+  `docs/upbox/SMARTSPACE.md`. The emulator also verified taps, a real row-2
+  item migration through the launcher model, same-PID live swaps and date
+  filtering. Real-device behaviour (OEM clock/calendar/Breezy apps, font
+  rendering and TalkBack) is not verified.
 
 ### Upstream hooks
 
@@ -558,11 +579,12 @@ investigation and integration details.
 | --- | --- | --- |
 | `Workspace.java` | 693–699, 716–717 | inflate bitweather container when active; use 2-row span |
 | `ModelCallbacks.kt` | 505–511 | run occupied-row migration before binding |
-| `SmartspaceViewContainer.kt` | 32–42 | choose native bitweather view or original Smartspace |
+| `SmartspaceViewContainer.kt` | 28–38 | delegate bitweather/original view and live swap to the overlay host |
+| `LawnchairLauncher.kt` | 478 | re-check bitweather permission and snapshot on launcher resume |
 | `SmartspacePreferences.kt` | 98–102 | bitweather view setting + runtime permission request |
 | `AndroidManifest.xml` | 30–47 | `READ_WEATHER`, `SET_ALARM`, bitweather/Breezy/clock/calendar `<queries>` |
 
-Together 54 changed lines (budget 150).
+Together 55 changed lines (budget 150).
 
 ## Patch stack
 

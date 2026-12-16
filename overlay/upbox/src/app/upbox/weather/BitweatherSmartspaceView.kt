@@ -23,13 +23,12 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.upbox.weather.model.TextMeasurement
+import app.upbox.weather.model.WeatherDailyFilter
 import app.upbox.weather.model.WeatherSnapshotV1
 import app.upbox.weather.model.WeatherTextSizing
 import com.android.launcher3.R
 import java.text.SimpleDateFormat
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Date
@@ -54,6 +53,9 @@ class BitweatherSmartspaceView(
     private val forecastColumns = List(FORECAST_COLUMNS) { ForecastColumn(context) }
 
     private var snapshot: WeatherSnapshotV1? = null
+    private var snapshotIcons: List<Bitmap?> = emptyList()
+    private val renderedIcons = arrayOfNulls<Bitmap>(FORECAST_COLUMNS)
+    private var lastLocalDate: LocalDate? = null
     private var typeface: Typeface = Typeface.MONOSPACE
     private var nativePx = 8
     private var stale = false
@@ -77,7 +79,15 @@ class BitweatherSmartspaceView(
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_TIME_TICK -> updateClockAndDate(System.currentTimeMillis())
+                Intent.ACTION_TIME_TICK -> {
+                    val now = System.currentTimeMillis()
+                    val previousDate = lastLocalDate
+                    val today = WeatherDailyFilter.localDate(now)
+                    updateClockAndDate(now)
+                    // Re-evaluate forecast columns when midnight passes without a system time change.
+                    if (today != previousDate) reloadFromProvider()
+                }
+                Intent.ACTION_DATE_CHANGED,
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,
                 -> {
@@ -130,6 +140,10 @@ class BitweatherSmartspaceView(
             column.tempView.setOnClickListener { UpboxBitweather.openWeather(context) }
         }
 
+        forecastColumns.forEach { column ->
+            column.labelView.text = PLACEHOLDER
+            column.tempView.text = PLACEHOLDER
+        }
         typeface = UpboxBitweather.typeface(context) ?: Typeface.MONOSPACE
         applyTypeface()
         staleView.visibility = GONE
@@ -281,7 +295,9 @@ class BitweatherSmartspaceView(
             val face = UpboxBitweather.typeface(appContext)
             val variant = if (snap.current.isDay) "day" else "night"
             val current = UpboxBitweather.icon(appContext, snap.current.condition, variant)
-            val dailyIcons = snap.daily.take(FORECAST_COLUMNS).map {
+            // Load icons for every cached day: filtering may skip yesterday's entry, so the
+            // fifth visible column can come from further down the snapshot.
+            val dailyIcons = snap.daily.map {
                 UpboxBitweather.icon(appContext, it.condition, "day")
             }
             post {
@@ -317,9 +333,7 @@ class BitweatherSmartspaceView(
             staleView.text = context.getString(R.string.upbox_bitweather_stale)
         }
         currentIconView.setBitmap(currentIcon)
-        forecastColumns.forEachIndexed { index, column ->
-            column.iconView.setBitmap(dailyIcons.getOrNull(index))
-        }
+        snapshotIcons = dailyIcons
         contentRevision++
         updateClockAndDate(nowMillis)
         updateContentDescription()
@@ -348,21 +362,37 @@ class BitweatherSmartspaceView(
             dateView.text = newDate
             changed = true
         }
+        val today = WeatherDailyFilter.localDate(nowMillis)
+        lastLocalDate = today
         val snap = snapshot
         if (snap != null) {
-            val today = Instant.ofEpochMilli(nowMillis)
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate()
-            snap.daily.take(FORECAST_COLUMNS).forEachIndexed { index, daily ->
-                val column = forecastColumns[index]
-                val label = dayLabel(daily.date, today, locale)
+            val visible = WeatherDailyFilter.filter(snap.daily, today)
+            forecastColumns.forEachIndexed { index, column ->
+                val daily = visible.getOrNull(index)
+                val label: String
+                val range: String
+                val icon: Bitmap?
+                if (daily == null) {
+                    label = PLACEHOLDER
+                    range = PLACEHOLDER
+                    icon = null
+                } else {
+                    label = dayLabel(daily.date, today, locale)
+                    range = "${daily.max}°/${daily.min}°"
+                    val originalIndex = snap.daily.indexOf(daily)
+                    icon = snapshotIcons.getOrNull(originalIndex)
+                }
                 if (column.labelView.text.toString() != label) {
                     column.labelView.text = label
                     changed = true
                 }
-                val range = "${daily.max}°/${daily.min}°"
                 if (column.tempView.text.toString() != range) {
                     column.tempView.text = range
+                    changed = true
+                }
+                if (renderedIcons[index] !== icon) {
+                    renderedIcons[index] = icon
+                    column.iconView.setBitmap(icon)
                     changed = true
                 }
             }
@@ -603,7 +633,8 @@ class BitweatherSmartspaceView(
     }
 
     companion object {
-        private const val FORECAST_COLUMNS = 5
+        private const val FORECAST_COLUMNS = WeatherDailyFilter.FORECAST_COLUMNS
         private const val DATE_SKELETON = "EEE d MMM"
+        private const val PLACEHOLDER = "--"
     }
 }
