@@ -114,25 +114,29 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
                 label = stringResource(R.string.upbox_folder_border),
             )
             ExpandAndShrink(visible = iconBorderAdapter) {
-                UpboxColorPreference(
-                    label = stringResource(R.string.upbox_folder_border_color),
-                    color = config.folder.iconBorderColor,
-                    stockPreviewColor = FolderStyleConfig.DEFAULT_BORDER_COLOR,
-                    allowStock = false,
-                    onColorChange = { color ->
-                        if (color != null) updateFolder { it.copy(iconBorderColor = color) }
-                    },
-                )
-                StyleSliderPreference(
-                    label = stringResource(R.string.upbox_folder_border_width),
-                    value = config.folder.iconBorderWidthDp,
-                    valueRange = 0.5f..5f,
-                    steps = 8,
-                    unit = "dp",
-                    onValueChange = { width ->
-                        updateFolder { it.copy(iconBorderWidthDp = (width * 2f).roundToInt() / 2f) }
-                    },
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    UpboxColorPreference(
+                        label = stringResource(R.string.upbox_folder_border_color),
+                        color = config.folder.iconBorderColor,
+                        stockPreviewColor = FolderStyleConfig.DEFAULT_BORDER_COLOR,
+                        allowStock = false,
+                        onColorChange = { color ->
+                            if (color != null) updateFolder { it.copy(iconBorderColor = color) }
+                        },
+                    )
+                    StyleSliderPreference(
+                        label = stringResource(R.string.upbox_folder_border_width),
+                        value = config.folder.iconBorderWidthDp,
+                        valueRange = 0.5f..5f,
+                        steps = 8,
+                        unit = "dp",
+                        onValueChange = { width ->
+                            updateFolder {
+                                it.copy(iconBorderWidthDp = (width * 2f).roundToInt() / 2f)
+                            }
+                        },
+                    )
+                }
             }
             val shapeValue = config.folder.shape.takeIf { it != FolderShapeOption.STOCK }
                 ?: FolderShapeOption.FOLLOW_ICON
@@ -192,25 +196,29 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
                 label = stringResource(R.string.upbox_folder_open_border),
             )
             ExpandAndShrink(visible = openBorderAdapter) {
-                UpboxColorPreference(
-                    label = stringResource(R.string.upbox_folder_border_color),
-                    color = config.folder.openBorderColor,
-                    stockPreviewColor = FolderStyleConfig.DEFAULT_BORDER_COLOR,
-                    allowStock = false,
-                    onColorChange = { color ->
-                        if (color != null) updateFolder { it.copy(openBorderColor = color) }
-                    },
-                )
-                StyleSliderPreference(
-                    label = stringResource(R.string.upbox_folder_border_width),
-                    value = config.folder.openBorderWidthDp,
-                    valueRange = 0.5f..5f,
-                    steps = 8,
-                    unit = "dp",
-                    onValueChange = { width ->
-                        updateFolder { it.copy(openBorderWidthDp = (width * 2f).roundToInt() / 2f) }
-                    },
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    UpboxColorPreference(
+                        label = stringResource(R.string.upbox_folder_border_color),
+                        color = config.folder.openBorderColor,
+                        stockPreviewColor = FolderStyleConfig.DEFAULT_BORDER_COLOR,
+                        allowStock = false,
+                        onColorChange = { color ->
+                            if (color != null) updateFolder { it.copy(openBorderColor = color) }
+                        },
+                    )
+                    StyleSliderPreference(
+                        label = stringResource(R.string.upbox_folder_border_width),
+                        value = config.folder.openBorderWidthDp,
+                        valueRange = 0.5f..5f,
+                        steps = 8,
+                        unit = "dp",
+                        onValueChange = { width ->
+                            updateFolder {
+                                it.copy(openBorderWidthDp = (width * 2f).roundToInt() / 2f)
+                            }
+                        },
+                    )
+                }
             }
         }
 
@@ -448,7 +456,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFolderPreviewIc
         }
         return
     }
-    val indices = if (style == FolderPreviewStyle.FIRST_APP) listOf(0) else listOf(0, 1, 2)
+    val indices = if (style == FolderPreviewStyle.FIRST_APP) listOf(0) else listOf(2, 1, 0)
     indices.forEach { index ->
         val placement = FolderPreviewLayout.placement(
             style = style,
@@ -460,12 +468,18 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFolderPreviewIc
         ) ?: return@forEach
         if (placement.hidden) return@forEach
         val side = placement.scale * boxSize
+        val left = origin + placement.transX / 100f * boxSize
+        val top = origin + placement.transY / 100f * boxSize
+        if (style == FolderPreviewStyle.STACK) {
+            drawCircle(
+                color = Color(0x2EFFFFFF),
+                radius = side * 0.46f,
+                center = Offset(left + side / 2f, top + side / 2f),
+            )
+        }
         drawRoundRect(
             color = FOLDER_PREVIEW_ICON_COLORS[index % FOLDER_PREVIEW_ICON_COLORS.size],
-            topLeft = Offset(
-                origin + placement.transX / 100f * boxSize,
-                origin + placement.transY / 100f * boxSize,
-            ),
+            topLeft = Offset(left, top),
             size = Size(side, side),
             cornerRadius = CornerRadius(side * 0.28f, side * 0.28f),
         )

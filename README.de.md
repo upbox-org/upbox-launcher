@@ -595,12 +595,21 @@ und wenden Änderungen sofort ohne Launcher-Neustart an:
   Ordnersymbols mit Alpha inklusive Transparent, Rahmen ein/aus mit Farbe und
   Breite, Form (Form des App-Symbols, Kreis, abgerundetes Quadrat, Quadrat) und
   Vorschau-Stil (Raster, Stapel, nur erste App). Der geöffnete Ordner hat einen
-  eigenen Hintergrund mit Alpha und einen eigenen Rahmen.
-- **Beschriftungen:** Das Long-Press-Menü eines Ordners enthält jetzt **Ordner
-  anpassen** mit einem Schalter **Beschriftung ausblenden** pro Ordner. Der
-  Ordnerstil hat außerdem **Dock-Beschriftungen ausblenden**, was alle
-  Dock-Beschriftungen auch bei aktiviertem Dock > Beschriftungen anzeigen
-  ausblendet. Die bestehenden globalen Optionen bleiben unverändert.
+  eigenen Hintergrund mit Alpha und einen eigenen Rahmen. Änderungen ordnen alle
+  Ordner-Symbole sofort neu an. Der Stapel zeigt größere, diagonal versetzte
+  Symbole mit einem dezenten runden Hintergrund pro Symbol, damit auch
+  transparente Icon-Packs erkennbar bleiben.
+- **Beschriftungen und Ordner individuell anpassen:** Ein langer Druck auf einen
+  Ordner (Startbildschirm, Dock oder App-Drawer) > **Ordner anpassen** bietet
+  **Beschriftung ausblenden**, Cover-Modus, einen Vorschau-Stil pro Ordner
+  (Global verwenden, Raster, Stapel, Nur erste App) und einen Link **Weitere
+  Ordnereinstellungen** zum Ordnerstil. Bei App-Symbolen enthält das
+  Anpassen-Menü einen Link **Symbol-Einstellungen** zu einer Übersicht mit
+  Symbolpaket, thematischen Symbolen, Symbolform und erweiterten
+  Symbol-Einstellungen. Der Ordnerstil hat außerdem **Dock-Beschriftungen
+  ausblenden**, was alle Dock-Beschriftungen auch bei aktiviertem Dock >
+  Beschriftungen anzeigen ausblendet. Die bestehenden globalen Optionen bleiben
+  unverändert.
 - **Benachrichtigungs-Badges** (**Allgemein** > Benachrichtigungspunkte >
   Benachrichtigungs-Badges): Zahl (Standard wie bei Android) oder einfacher
   Punkt; Hintergrund in der bestehenden Launcher-Farbe, einer eigenen Farbe
@@ -611,9 +620,12 @@ und wenden Änderungen sofort ohne Launcher-Neustart an:
 Alle neuen Einstellungen liegen in den normalen, gesicherten
 Launcher-SharedPreferences (`com.android.launcher3.prefs`) unter
 `upbox_`-Schlüsseln. Fehlende Schlüssel bedeuten Originalverhalten;
-`PreferenceManager2.kt` bleibt unberührt. Das reine Kotlin-Modell und die
-Vorschau-Geometrie testet `StyleStoreTest` (neun JVM-Tests). Die Upstream-Hooks
-(114 geänderte Zeilen, Budget 120) stehen in der englischen README.
+`PreferenceManager2.kt` bleibt unberührt. Der Schlüssel
+`upbox_folder_preview_style_overrides` speichert die Vorschau-Stile pro Ordner.
+Das reine Kotlin-Modell und die Vorschau-Geometrie testet `StyleStoreTest`
+(dreizehn JVM-Tests). Die Upstream-Hooks (197 geänderte Zeilen, Budget 200;
+erhöht von 120 für Vorschau-Stile pro Ordner, sofortiges Neuanordnen und
+animierte Ordnerrahmen/-formen) stehen in der englischen README.
 
 ## Backup und Wiederherstellung
 

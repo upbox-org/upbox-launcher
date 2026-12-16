@@ -153,22 +153,26 @@ fun UpboxBadgeStylePreferences(modifier: Modifier = Modifier) {
                 label = stringResource(R.string.upbox_badge_style_border),
             )
             ExpandAndShrink(visible = borderAdapter) {
-                UpboxColorPreference(
-                    label = stringResource(R.string.upbox_badge_style_border_color),
-                    color = config.badge.borderColor,
-                    stockPreviewColor = BadgeStyleConfig.DEFAULT_BORDER_COLOR,
-                    allowStock = false,
-                    onColorChange = { color ->
-                        if (color != null) updateBadge { it.copy(borderColor = color) }
-                    },
-                )
-                StyleWidthSlider(
-                    label = stringResource(R.string.upbox_badge_style_border_width),
-                    value = config.badge.borderWidthDp,
-                    onValueChange = { width ->
-                        updateBadge { it.copy(borderWidthDp = (width * 2f).roundToInt() / 2f) }
-                    },
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    UpboxColorPreference(
+                        label = stringResource(R.string.upbox_badge_style_border_color),
+                        color = config.badge.borderColor,
+                        stockPreviewColor = BadgeStyleConfig.DEFAULT_BORDER_COLOR,
+                        allowStock = false,
+                        onColorChange = { color ->
+                            if (color != null) updateBadge { it.copy(borderColor = color) }
+                        },
+                    )
+                    StyleWidthSlider(
+                        label = stringResource(R.string.upbox_badge_style_border_width),
+                        value = config.badge.borderWidthDp,
+                        onValueChange = { width ->
+                            updateBadge {
+                                it.copy(borderWidthDp = (width * 2f).roundToInt() / 2f)
+                            }
+                        },
+                    )
+                }
             }
         }
 

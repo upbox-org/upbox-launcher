@@ -8,7 +8,8 @@
 0400 0499 popup 60
 0500 0599 backup 200
 0600 0699 nogoogle 150
-0700 0799 styling 120
+# styling raised 120 -> 200: per-folder preview overrides, live relayout and animation hooks
+0700 0799 styling 200
 0800 0899 actions 120
 0900 0999 drawerorg 200
 1000 1099 search 150

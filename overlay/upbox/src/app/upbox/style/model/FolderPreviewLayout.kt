@@ -52,16 +52,27 @@ object FolderPreviewLayout {
                         hidden = true,
                     )
                 } else {
-                    // Index 0 is drawn last (on top). Back items peek out to the bottom-right.
-                    val factors = floatArrayOf(0.62f, 0.59f, 0.56f)
-                    val centerX = floatArrayOf(0.42f, 0.52f, 0.60f)[index.coerceIn(0, 2)]
-                    val centerY = floatArrayOf(0.42f, 0.52f, 0.60f)[index.coerceIn(0, 2)]
-                    val factor = factors[index.coerceIn(0, 2)]
-                    val xFraction = if (rtl) 1f - centerX else centerX
+                    // Index 0 is the front card (drawn last), fanned diagonally to the
+                    // bottom-right with enough offset to recognize every icon.
+                    val factors = when (visible) {
+                        1 -> floatArrayOf(0.64f)
+                        2 -> floatArrayOf(0.60f, 0.54f)
+                        else -> floatArrayOf(0.54f, 0.50f, 0.48f)
+                    }
+                    val step = when (visible) {
+                        1 -> 0f
+                        2 -> 0.19f
+                        else -> 0.17f
+                    }
+                    val centering = (factors.first() - factors.last()) / 4f
+                    val center = 0.5f - ((visible - 1) * step) / 2f +
+                        centering + index * step
+                    val factor = factors[index.coerceIn(0, factors.lastIndex)]
+                    val xFraction = if (rtl) 1f - center else center
                     val half = factor * 0.5f
                     PreviewPlacement(
                         transX = (xFraction - half) * availableSpace,
-                        transY = (centerY - half) * availableSpace,
+                        transY = (center - half) * availableSpace,
                         scale = baseline * factor,
                     )
                 }

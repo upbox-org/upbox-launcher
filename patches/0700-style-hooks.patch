@@ -22,6 +22,75 @@ index 13d9fa2..c8e9495 100644
              ),
              true,
          ) ?: return null
+diff --git a/lawnchair/src/app/lawnchair/icons/shape/PathShapeDelegate.kt b/lawnchair/src/app/lawnchair/icons/shape/PathShapeDelegate.kt
+index f3f66cc..f7a5af7 100644
+--- a/lawnchair/src/app/lawnchair/icons/shape/PathShapeDelegate.kt
++++ b/lawnchair/src/app/lawnchair/icons/shape/PathShapeDelegate.kt
+@@ -199,6 +199,9 @@ data class PathShapeDelegate(val iconShape: IconShape) : ShapeDelegate {
+             path.reset()
+             pathProvider.invoke(anim.animatedValue as Float, path)
+             target.setClipPath(path)
++            // upbox: begin
++            app.upbox.style.StyleHooks.setFolderClipProgress(target, anim.animatedValue as Float)
++            // upbox: end
+         }
+ 
+         fun toAnim(isReversed: Boolean) = (if (isReversed) ValueAnimator.ofFloat(1f, 0f) else ValueAnimator.ofFloat(0f, 1f))
+@@ -221,6 +224,9 @@ data class PathShapeDelegate(val iconShape: IconShape) : ShapeDelegate {
+                     path.reset()
+                     pathProvider.invoke(clampedValue, path)
+                     target.setClipPath(path)
++                    // upbox: begin
++                    app.upbox.style.StyleHooks.setFolderClipProgress(target, clampedValue)
++                    // upbox: end
+                 }
+ 
+                 override fun get(obj: ClipSpringAnimBuilder<T>): Float {
+@@ -248,6 +254,9 @@ data class PathShapeDelegate(val iconShape: IconShape) : ShapeDelegate {
+             val mEndValue = if (isReversed) 0f else 1f
+             pathProvider.invoke(mStartValue, path)
+             target.setClipPath(path)
++            // upbox: begin
++            app.upbox.style.StyleHooks.setFolderClipProgress(target, mStartValue)
++            // upbox: end
+             val animator =
+                 animatorBuilder
+                     .setStiffness(SPRING_STIFFNESS_SHAPE_POSITION)
+diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
+index 7a27380..730aa39 100644
+--- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
++++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
+@@ -221,5 +221,18 @@ fun CustomizeAppDialog(
+                 }
+             }
+         }
++        // upbox: begin - link to icon settings
++        PreferenceGroup {
++            app.lawnchair.ui.preferences.components.controls.ClickablePreference(
++                label = stringResource(id = R.string.upbox_icon_settings_title),
++                subtitle = stringResource(id = R.string.upbox_icon_settings_description),
++                onClick = {
++                    onClose()
++                    val route = app.lawnchair.ui.preferences.navigation.UpboxIconSettings
++                    context.startActivity(PreferenceActivity.createIntent(context, route))
++                },
++            )
++        }
++        // upbox: end
+     }
+ }
+diff --git a/lawnchair/src/app/lawnchair/ui/popup/LawnchairShortcut.kt b/lawnchair/src/app/lawnchair/ui/popup/LawnchairShortcut.kt
+index ae25a66..1c86f64 100644
+--- a/lawnchair/src/app/lawnchair/ui/popup/LawnchairShortcut.kt
++++ b/lawnchair/src/app/lawnchair/ui/popup/LawnchairShortcut.kt
+@@ -84,6 +84,7 @@ class LawnchairShortcut {
+                         )
+                         true
+                     },
++                    app.upbox.style.UpboxFolderCustomize.option(launcher, folderIcon), // upbox: folder customize
+                 ),
+                 true,
+             ) != null
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt
 index f3c610e..67e168f 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt
@@ -91,10 +160,10 @@ index 3842dcf..fa506c2 100644
      }
  }
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-index a2b6290..d100233 100644
+index a2b6290..6fd2102 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-@@ -135,6 +135,12 @@ fun PreferenceNavigation(
+@@ -135,6 +135,15 @@ fun PreferenceNavigation(
          composable<GeneralWorkBadge>(
              deepLinks = getDeepLink(GeneralWorkBadge),
          ) { WorkBadgePreferences() }
@@ -104,14 +173,17 @@ index a2b6290..d100233 100644
 +        composable<UpboxBadgeStyle>(
 +            deepLinks = getDeepLink(UpboxBadgeStyle),
 +        ) { app.upbox.style.ui.UpboxBadgeStylePreferences() }
++        composable<UpboxIconSettings>(
++            deepLinks = getDeepLink(UpboxIconSettings),
++        ) { app.upbox.style.ui.UpboxIconSettingsPreferences() }
          // upbox: end
          composable<GeneralIconShape> { backStackEntry ->
              val route: GeneralIconShape = backStackEntry.toRoute()
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-index 3cbfeeb..3b6e66a 100644
+index 3cbfeeb..a48726d 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-@@ -148,6 +148,17 @@ data object GeneralWorkBadge : PreferenceRoute, PreferenceDeepLink {
+@@ -148,6 +148,22 @@ data object GeneralWorkBadge : PreferenceRoute, PreferenceDeepLink {
      override val deepLink = "$URI/general-work-badge"
  }
  // upbox: end
@@ -124,6 +196,11 @@ index 3cbfeeb..3b6e66a 100644
 +@Serializable
 +data object UpboxBadgeStyle : PreferenceRoute, PreferenceDeepLink {
 +    override val deepLink = "$URI/upbox-badge-style"
++}
++
++@Serializable
++data object UpboxIconSettings : PreferenceRoute, PreferenceDeepLink {
++    override val deepLink = "$URI/upbox-icon-settings"
 +}
 +// upbox: end
  @Serializable
@@ -199,16 +276,44 @@ index eac6f1c..d3d0aa9 100644
      }
  
 diff --git a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
-index 97b5871..57b5a40 100644
+index 97b5871..b9b9fd6 100644
 --- a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 +++ b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
-@@ -90,6 +90,13 @@ public class ClippedFolderIconLayoutRule {
+@@ -29,6 +29,13 @@ public class ClippedFolderIconLayoutRule {
+     private int mNumFolderColumns;
+     private boolean mCenterSingleItem;
+ 
++    // upbox: begin
++    private int mUpboxFolderId = -1;
++
++    void setFolderId(int folderId) {
++        mUpboxFolderId = folderId;
++    }
++    // upbox: end
+     /**
+      * LC-Note: App drawer folders may hold a single app when "Hide single-app folders" is off;
+      * center it there. Workspace folders keep the AOSP layout, where a lone item sits in the
+@@ -90,6 +97,13 @@ public class ClippedFolderIconLayoutRule {
          } else {
              params.update(transX, transY, totalScale);
          }
 +        // upbox: begin
 +        if (com.android.launcher3.folder.UpboxFolderStyle.applyPreviewLayout(
-+                index, curNumItems, params, mAvailableSpace, mIconSize,
++                mUpboxFolderId, index, curNumItems, params, mAvailableSpace, mIconSize,
++                mBaselineIconScale, mIsRtl)) {
++            return params;
++        }
++        // upbox: end
+         return params;
+     }
+ 
+@@ -121,6 +135,13 @@ public class ClippedFolderIconLayoutRule {
+         } else {
+             params.update(transX, transY, totalScale);
+         }
++        // upbox: begin
++        if (page == 0 && com.android.launcher3.folder.UpboxFolderStyle.applyPreviewLayout(
++                mUpboxFolderId, index, numItemsInPage, params, mAvailableSpace, mIconSize,
 +                mBaselineIconScale, mIsRtl)) {
 +            return params;
 +        }
@@ -217,7 +322,7 @@ index 97b5871..57b5a40 100644
      }
  
 diff --git a/src/com/android/launcher3/folder/Folder.java b/src/com/android/launcher3/folder/Folder.java
-index 6e958d7..309dccc 100644
+index 6e958d7..b7fe7db 100644
 --- a/src/com/android/launcher3/folder/Folder.java
 +++ b/src/com/android/launcher3/folder/Folder.java
 @@ -342,6 +342,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
@@ -228,11 +333,76 @@ index 6e958d7..309dccc 100644
  
          mContent = findViewById(R.id.folder_content);
          mContent.setPadding(paddingLeftRight, dp.folderContentPaddingTop, paddingLeftRight, 0);
+@@ -981,8 +982,14 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+         boolean shouldUseSpringMotion = Flags.enableLauncherIconShapes()
+                 && Flags.enableExpressiveFolderExpansion();
+         if (shouldUseSpringMotion) {
++            // upbox: begin
+             ShapeDelegate shapeDelegate =
+-                    ThemeManager.INSTANCE.get(mActivityContext.asContext()).getFolderShape();
++                    app.upbox.style.StyleHooks.folderShape(mActivityContext.asContext());
++            if (shapeDelegate == null) {
++                shapeDelegate = ThemeManager.INSTANCE.get(mActivityContext.asContext())
++                        .getFolderShape();
++            }
++            // upbox: end
+             return new FolderAnimationSpringBuilderManager(
+                     this, shapeDelegate, mLauncherDelegate
+             );
+@@ -2045,6 +2052,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+             int count = canvas.save();
+             canvas.clipPath(mClipPath.getPath());
+             mBackground.draw(canvas);
++            // upbox: begin
++            app.upbox.style.StyleHooks.drawFolderAnimationBorder(this, canvas,
++                    mClipPath.getPath());
++            // upbox: end
+             if (!mIsAnimatingClosed) {
+                 // If animating open, clip the content to the clip path to keep in bounds.
+                 super.dispatchDraw(canvas);
+@@ -2056,6 +2067,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+             }
+         } else {
+             mBackground.draw(canvas);
++            // upbox: begin
++            app.upbox.style.StyleHooks.drawOpenFolderBorder(this, canvas);
++            // upbox: end
+             super.dispatchDraw(canvas);
+         }
+     }
+diff --git a/src/com/android/launcher3/folder/FolderAnimationManager.java b/src/com/android/launcher3/folder/FolderAnimationManager.java
+index ca37ad3..c256e35 100644
+--- a/src/com/android/launcher3/folder/FolderAnimationManager.java
++++ b/src/com/android/launcher3/folder/FolderAnimationManager.java
+@@ -243,7 +243,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
+         }
+         play(a, getAnimator(mFolder.mFooter, ALPHA, 0, 1f), footerStartDelay, footerAlphaDuration);
+ 
+-        ShapeDelegate shapeDelegate = ThemeManager.INSTANCE.get(mContext).getFolderShape();
++        // upbox: begin
++        ShapeDelegate shapeDelegate = app.upbox.style.StyleHooks.folderShape(mContext);
++        if (shapeDelegate == null) {
++            shapeDelegate = ThemeManager.INSTANCE.get(mContext).getFolderShape();
++        }
++        // upbox: end
+         // Create reveal animator for the folder background
+         play(a, shapeDelegate.createRevealAnimator(
+                 mFolder, startRect, endRect, finalRadius, !mIsOpening));
 diff --git a/src/com/android/launcher3/folder/FolderIcon.java b/src/com/android/launcher3/folder/FolderIcon.java
-index e9d8b16..6c34228 100644
+index e9d8b16..6a5dc8b 100644
 --- a/src/com/android/launcher3/folder/FolderIcon.java
 +++ b/src/com/android/launcher3/folder/FolderIcon.java
-@@ -704,11 +704,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
+@@ -237,6 +237,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
+         icon.setTag(folderInfo);
+         icon.setOnClickListener(activity.getItemOnClickListener());
+         icon.mInfo = folderInfo;
++        // upbox: begin
++        icon.mPreviewLayoutRule.setFolderId(folderInfo.id);
++        // upbox: end
+         icon.mActivity = activity;
+         icon.mDotRenderer = grid.mDotRendererWorkSpace;
+ 
+@@ -704,11 +707,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                  // not the folder plate's dot color, which doesn't track the same preference.
                  mDotParams.dotColor = Themes.getAttrColor(getContext(), R.attr.notificationDotColor);
                  DotInfo coverDotInfo = mActivity.getDotInfoForItem(mCoverItem);
@@ -255,7 +425,7 @@ index e9d8b16..6c34228 100644
              }
          }
      }
-@@ -729,6 +737,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
+@@ -729,6 +740,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
  
      /** Sets the visibility of the icon's title text */
      public void setTextVisible(boolean visible) {
@@ -306,3 +476,52 @@ index 41dac0e..a0a80b1 100644
          if (!DRAW_STROKE) {
              return;
          }
+diff --git a/src/com/android/launcher3/folder/PreviewItemManager.java b/src/com/android/launcher3/folder/PreviewItemManager.java
+index 2718339..df182a2 100644
+--- a/src/com/android/launcher3/folder/PreviewItemManager.java
++++ b/src/com/android/launcher3/folder/PreviewItemManager.java
+@@ -207,6 +207,10 @@ public class PreviewItemManager {
+         }
+         canvas.translate(offset.x + params.transX, offset.y + params.transY);
+         canvas.scale(params.scale, params.scale);
++        // upbox: begin
++        app.upbox.style.StyleHooks.drawPreviewItemBackdrop(mIcon, canvas, params.index,
++                mIntrinsicIconSize);
++        // upbox: end
+         Drawable d = params.drawable;
+ 
+         if (d != null) {
+diff --git a/src/com/android/launcher3/graphics/ShapeDelegate.kt b/src/com/android/launcher3/graphics/ShapeDelegate.kt
+index 887d790..989ee9b 100644
+--- a/src/com/android/launcher3/graphics/ShapeDelegate.kt
++++ b/src/com/android/launcher3/graphics/ShapeDelegate.kt
+@@ -295,6 +295,9 @@ interface ShapeDelegate {
+             path.reset()
+             pathProvider.invoke(anim.animatedValue as Float, path)
+             target.setClipPath(path)
++            // upbox: begin
++            app.upbox.style.StyleHooks.setFolderClipProgress(target, anim.animatedValue as Float)
++            // upbox: end
+         }
+ 
+         fun toAnim(isReversed: Boolean) =
+@@ -322,6 +325,9 @@ interface ShapeDelegate {
+                     path.reset()
+                     pathProvider.invoke(clampedValue, path)
+                     target.setClipPath(path)
++                    // upbox: begin
++                    app.upbox.style.StyleHooks.setFolderClipProgress(target, clampedValue)
++                    // upbox: end
+                 }
+ 
+                 override fun get(obj: ClipSpringAnimBuilder<T>): Float {
+@@ -349,6 +355,9 @@ interface ShapeDelegate {
+             val mEndValue = if (isReversed) 0f else 1f
+             pathProvider.invoke(mStartValue, path)
+             target.setClipPath(path)
++            // upbox: begin
++            app.upbox.style.StyleHooks.setFolderClipProgress(target, mStartValue)
++            // upbox: end
+             val animator =
+                 animatorBuilder
+                     .setStiffness(SPRING_STIFFNESS_SHAPE_POSITION)

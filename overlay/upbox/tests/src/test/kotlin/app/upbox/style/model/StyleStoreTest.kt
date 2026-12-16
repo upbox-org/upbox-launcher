@@ -170,6 +170,119 @@ class StyleStoreTest {
     }
 
     @Test
+    fun `border colours persist for folder icon and opened folder`() {
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+        val initial = FolderStyleConfig(
+            iconBorderEnabled = true,
+            iconBorderColor = FolderStyleConfig.DEFAULT_BORDER_COLOR,
+            openBorderEnabled = true,
+            openBorderColor = FolderStyleConfig.DEFAULT_BORDER_COLOR,
+        )
+        store.write(StyleConfig(folder = initial))
+
+        val iconColor = 0xFF00E5FF.toInt()
+        val openColor = 0xFFFF00AA.toInt()
+        store.write(
+            StyleConfig(
+                folder = initial.copy(
+                    iconBorderColor = iconColor,
+                    openBorderColor = openColor,
+                ),
+            ),
+        )
+
+        val read = store.read().folder
+        assertEquals(iconColor, read.iconBorderColor)
+        assertEquals(openColor, read.openBorderColor)
+        assertEquals(iconColor, backend.getInt(StyleStore.KEY_FOLDER_ICON_BORDER_COLOR, 0))
+        assertEquals(openColor, backend.getInt(StyleStore.KEY_FOLDER_OPEN_BORDER_COLOR, 0))
+    }
+
+    @Test
+    fun `per folder preview styles resolve with global fallback`() {
+        val folder = FolderStyleConfig(
+            previewStyle = FolderPreviewStyle.STACK,
+            previewStyleOverrides = mapOf(
+                10 to FolderPreviewStyle.GRID,
+                11 to FolderPreviewStyle.FIRST_APP,
+            ),
+        )
+
+        assertEquals(FolderPreviewStyle.GRID, folder.previewStyleFor(10))
+        assertEquals(FolderPreviewStyle.FIRST_APP, folder.previewStyleFor(11))
+        assertEquals(FolderPreviewStyle.STACK, folder.previewStyleFor(12))
+        assertEquals(FolderPreviewStyle.STACK, folder.previewStyleFor(0))
+
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+        store.write(StyleConfig(folder = folder))
+        assertEquals(folder.previewStyleOverrides, store.read().folder.previewStyleOverrides)
+        assertEquals(
+            "10:grid,11:first_app",
+            backend.getString(StyleStore.KEY_FOLDER_PREVIEW_STYLE_OVERRIDES),
+        )
+
+        val resetToGlobal = folder.withPreviewStyle(10, null)
+        assertNull(resetToGlobal.previewStyleOverrides[10])
+        assertEquals(FolderPreviewStyle.STACK, resetToGlobal.previewStyleFor(10))
+        assertEquals(FolderPreviewStyle.GRID, resetToGlobal.withPreviewStyle(12, FolderPreviewStyle.GRID)
+            .previewStyleFor(12))
+    }
+
+    @Test
+    fun `invalid per folder preview overrides are ignored`() {
+        val backend = FakeKeyValue()
+        backend.putString(
+            StyleStore.KEY_FOLDER_PREVIEW_STYLE_OVERRIDES,
+            "0:grid,-3:stack,4:first_app,5:unknown,bad,7:stack",
+        )
+
+        val overrides = StyleStore(backend).read().folder.previewStyleOverrides
+        assertEquals(
+            mapOf(4 to FolderPreviewStyle.FIRST_APP, 7 to FolderPreviewStyle.STACK),
+            overrides,
+        )
+    }
+
+    @Test
+    fun `preview style changes propagate to resolved layout immediately`() {
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+        fun placementFor(folderId: Int = 7) =
+            FolderPreviewLayout.placement(
+                style = store.read().folder.previewStyleFor(folderId),
+                index = 0,
+                count = 3,
+                availableSpace = 100f,
+                intrinsicIconSize = 100f,
+                rtl = false,
+            )
+
+        store.write(StyleConfig(folder = FolderStyleConfig(previewStyle = FolderPreviewStyle.GRID)))
+        assertNull(placementFor(7))
+
+        store.write(StyleConfig(folder = FolderStyleConfig(previewStyle = FolderPreviewStyle.STACK)))
+        val stack = assertNotNull(placementFor(7))
+        assertEquals(0.54f, stack.scale, 0.001f)
+
+        store.write(
+            StyleConfig(
+                folder = FolderStyleConfig(
+                    previewStyle = FolderPreviewStyle.STACK,
+                    previewStyleOverrides = mapOf(7 to FolderPreviewStyle.FIRST_APP),
+                ),
+            ),
+        )
+        val firstApp = assertNotNull(placementFor(7))
+        assertEquals(0.78f, firstApp.scale, 0.001f)
+        assertEquals(11f, firstApp.transX, 0.001f)
+
+        store.write(StyleConfig(folder = FolderStyleConfig(previewStyle = FolderPreviewStyle.GRID)))
+        assertNull(placementFor(7))
+    }
+
+    @Test
     fun `grid preview delegates to stock layout`() {
         assertNull(
             FolderPreviewLayout.placement(
@@ -235,6 +348,11 @@ class StyleStoreTest {
         assertNotEquals(placements[1].transY, placements[2].transY)
         assertTrue(placements[0].scale > placements[1].scale)
         assertTrue(placements[1].scale > placements[2].scale)
+        // Comparable to the grid preview (~0.44-0.51) with a clear diagonal offset.
+        assertTrue(placements[2].scale >= 0.45f)
+        val centers = placements.take(3).map { it.transX + it.scale * 50f }
+        assertTrue(centers[1] - centers[0] >= 16f)
+        assertTrue(centers[2] - centers[1] >= 16f)
 
         val rtl = assertNotNull(
             FolderPreviewLayout.placement(

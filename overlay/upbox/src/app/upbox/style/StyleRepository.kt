@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import app.lawnchair.LawnchairApp
 import app.lawnchair.LawnchairLauncher
+import app.upbox.style.model.FolderPreviewStyle
 import app.upbox.style.model.StyleConfig
 import app.upbox.style.model.StyleKeyValue
 import app.upbox.style.model.StyleStore
@@ -120,6 +121,18 @@ object StyleRepository {
     fun isFolderLabelHidden(context: Context, folderId: Int): Boolean =
         folderId in config(context).labels.hiddenFolderIds
 
+    /** Sets a per-folder preview style; null restores the global style. */
+    fun setFolderPreviewStyle(context: Context, folderId: Int, style: FolderPreviewStyle?) {
+        update(context) { config ->
+            config.copy(
+                folder = config.folder.withPreviewStyle(folderId, style),
+            )
+        }
+    }
+
+    fun folderPreviewStyle(context: Context, folderId: Int): FolderPreviewStyle =
+        config(context).folder.previewStyleFor(folderId)
+
     fun reset(context: Context) {
         install(context)
         store(context).reset()
@@ -149,6 +162,8 @@ object UpboxStyleReloader {
         when (view) {
             is FolderIcon -> {
                 view.setTextVisible(true)
+                // Rebuild cached preview item params so preview style/shape changes apply at once.
+                view.onItemsChanged(false)
                 view.invalidate()
             }
             is BubbleTextView -> {

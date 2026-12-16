@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,8 +18,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.folder.FolderCoverMode
 import app.lawnchair.ui.ModalBottomSheetContent
+import app.lawnchair.ui.preferences.PreferenceActivity
+import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
+import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
+import app.lawnchair.ui.preferences.navigation.UpboxFolderStyle
 import app.lawnchair.views.ComposeBottomSheet
+import app.upbox.style.model.FolderPreviewStyle
+import app.upbox.style.model.FolderStyleConfig
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.Launcher
 import com.android.launcher3.R
@@ -62,6 +70,15 @@ private fun UpboxFolderCustomizeSheet(folderId: Int, folderIcon: FolderIcon, onD
     var coverMode by remember(folderId) {
         mutableStateOf(FolderCoverMode.isEnabled(folderIcon.mInfo))
     }
+    var folderConfig by remember(folderId) {
+        mutableStateOf(StyleRepository.config(context).folder)
+    }
+    val previewOverride = folderConfig.previewStyleOverrides[folderId]
+    val globalPreview = folderConfig.previewStyle
+    val setPreviewStyle: (FolderPreviewStyle?) -> Unit = { style ->
+        StyleRepository.setFolderPreviewStyle(context, folderId, style)
+        folderConfig = StyleRepository.config(context).folder
+    }
 
     ModalBottomSheetContent(
         title = { Text(stringResource(R.string.upbox_folder_customize)) },
@@ -95,6 +112,63 @@ private fun UpboxFolderCustomizeSheet(folderId: Int, folderIcon: FolderIcon, onD
                 label = stringResource(R.string.upbox_folder_cover_mode),
                 description = stringResource(R.string.upbox_folder_cover_mode_description),
             )
+            PreferenceGroup(heading = stringResource(R.string.upbox_folder_preview_style)) {
+                PreviewStyleRow(
+                    label = stringResource(R.string.upbox_folder_preview_use_global),
+                    description = stringResource(
+                        R.string.upbox_folder_preview_global_description,
+                        previewStyleLabel(globalPreview),
+                    ),
+                    selected = previewOverride == null,
+                    onClick = { setPreviewStyle(null) },
+                )
+                FolderPreviewStyle.entries.forEach { style ->
+                    PreviewStyleRow(
+                        label = previewStyleLabel(style),
+                        selected = previewOverride == style,
+                        onClick = { setPreviewStyle(style) },
+                    )
+                }
+            }
+            PreferenceGroup {
+                ClickablePreference(
+                    label = stringResource(R.string.upbox_folder_more_settings),
+                    subtitle = stringResource(R.string.upbox_folder_more_settings_description),
+                    onClick = {
+                        onDone()
+                        context.startActivity(
+                            PreferenceActivity.createIntent(context, UpboxFolderStyle),
+                        )
+                    },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun PreviewStyleRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    description: String? = null,
+) {
+    PreferenceTemplate(
+        title = { Text(label) },
+        description = description?.let { { Text(it) } },
+        startWidget = {
+            RadioButton(
+                selected = selected,
+                onClick = null,
+            )
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun previewStyleLabel(style: FolderPreviewStyle): String = when (style) {
+    FolderPreviewStyle.GRID -> stringResource(R.string.upbox_folder_preview_grid)
+    FolderPreviewStyle.STACK -> stringResource(R.string.upbox_folder_preview_stack)
+    FolderPreviewStyle.FIRST_APP -> stringResource(R.string.upbox_folder_preview_first_app)
 }

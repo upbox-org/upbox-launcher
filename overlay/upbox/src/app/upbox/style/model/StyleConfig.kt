@@ -65,12 +65,26 @@ data class FolderStyleConfig(
     val iconBorderWidthDp: Float = DEFAULT_BORDER_WIDTH_DP,
     val shape: FolderShapeOption = FolderShapeOption.STOCK,
     val previewStyle: FolderPreviewStyle = FolderPreviewStyle.GRID,
+    /** Per-folder preview style overrides keyed by folder id; missing ids use [previewStyle]. */
+    val previewStyleOverrides: Map<Int, FolderPreviewStyle> = emptyMap(),
     /** ARGB including alpha; null keeps Lawnchair's opened-folder colour/opacity settings. */
     val openBackgroundColor: Int? = null,
     val openBorderEnabled: Boolean = false,
     val openBorderColor: Int = DEFAULT_BORDER_COLOR,
     val openBorderWidthDp: Float = DEFAULT_BORDER_WIDTH_DP,
 ) {
+    /** Resolves the preview style for a folder, falling back to the global style. */
+    fun previewStyleFor(folderId: Int): FolderPreviewStyle =
+        if (folderId > 0) previewStyleOverrides[folderId] ?: previewStyle else previewStyle
+
+    /** Returns a copy with a per-folder override; null removes the override (use global). */
+    fun withPreviewStyle(folderId: Int, style: FolderPreviewStyle?): FolderStyleConfig {
+        if (folderId <= 0) return this
+        val overrides = previewStyleOverrides.toMutableMap()
+        if (style == null) overrides.remove(folderId) else overrides[folderId] = style
+        return copy(previewStyleOverrides = overrides)
+    }
+
     companion object {
         const val DEFAULT_BORDER_COLOR: Int = 0xFFFFFFFF.toInt()
         const val DEFAULT_BORDER_WIDTH_DP: Float = 1.5f

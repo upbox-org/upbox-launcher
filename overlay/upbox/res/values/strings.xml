@@ -128,6 +128,12 @@
     <string name="upbox_folder_preview_grid">Grid</string>
     <string name="upbox_folder_preview_stack">Stack</string>
     <string name="upbox_folder_preview_first_app">First app only</string>
+    <string name="upbox_folder_preview_use_global">Use global</string>
+    <string name="upbox_folder_preview_global_description">Global: %1$s</string>
+    <string name="upbox_folder_more_settings">More folder settings</string>
+    <string name="upbox_folder_more_settings_description">Colors, borders, shape and global preview style.</string>
+    <string name="upbox_icon_settings_title">Icon settings</string>
+    <string name="upbox_icon_settings_description">Icon pack, themed icons and shape.</string>
     <string name="upbox_folder_open_section">Opened folder</string>
     <string name="upbox_folder_open_background">Background color</string>
     <string name="upbox_folder_open_border">Border</string>

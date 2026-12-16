@@ -125,6 +125,12 @@
     <string name="upbox_folder_preview_grid">Raster</string>
     <string name="upbox_folder_preview_stack">Stapel</string>
     <string name="upbox_folder_preview_first_app">Nur erste App</string>
+    <string name="upbox_folder_preview_use_global">Global verwenden</string>
+    <string name="upbox_folder_preview_global_description">Global: %1$s</string>
+    <string name="upbox_folder_more_settings">Weitere Ordnereinstellungen</string>
+    <string name="upbox_folder_more_settings_description">Farben, Rahmen, Form und globaler Vorschau-Stil.</string>
+    <string name="upbox_icon_settings_title">Symbol-Einstellungen</string>
+    <string name="upbox_icon_settings_description">Symbolpaket, thematische Symbole und Form.</string>
     <string name="upbox_folder_open_section">Geöffneter Ordner</string>
     <string name="upbox_folder_open_background">Hintergrundfarbe</string>
     <string name="upbox_folder_open_border">Rahmen</string>

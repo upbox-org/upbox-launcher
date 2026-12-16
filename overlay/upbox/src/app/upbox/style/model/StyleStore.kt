@@ -38,6 +38,7 @@ class StyleStore(private val store: StyleKeyValue) {
             ),
             shape = FolderShapeOption.fromKey(store.getString(KEY_FOLDER_SHAPE)),
             previewStyle = FolderPreviewStyle.fromKey(store.getString(KEY_FOLDER_PREVIEW_STYLE)),
+            previewStyleOverrides = readPreviewStyleOverrides(),
             openBackgroundColor = readOptionalInt(KEY_FOLDER_OPEN_BG_COLOR),
             openBorderEnabled = store.getBoolean(KEY_FOLDER_OPEN_BORDER_ENABLED, false),
             openBorderColor = store.getInt(
@@ -82,6 +83,7 @@ class StyleStore(private val store: StyleKeyValue) {
         store.putFloat(KEY_FOLDER_ICON_BORDER_WIDTH, config.folder.iconBorderWidthDp)
         store.putString(KEY_FOLDER_SHAPE, config.folder.shape.key)
         store.putString(KEY_FOLDER_PREVIEW_STYLE, config.folder.previewStyle.key)
+        writePreviewStyleOverrides(config.folder.previewStyleOverrides)
         writeOptionalInt(KEY_FOLDER_OPEN_BG_COLOR, config.folder.openBackgroundColor)
         store.putBoolean(KEY_FOLDER_OPEN_BORDER_ENABLED, config.folder.openBorderEnabled)
         store.putInt(KEY_FOLDER_OPEN_BORDER_COLOR, config.folder.openBorderColor)
@@ -137,6 +139,33 @@ class StyleStore(private val store: StyleKeyValue) {
         }
     }
 
+    private fun readPreviewStyleOverrides(): Map<Int, FolderPreviewStyle> {
+        val raw = store.getString(KEY_FOLDER_PREVIEW_STYLE_OVERRIDES) ?: return emptyMap()
+        val result = linkedMapOf<Int, FolderPreviewStyle>()
+        raw.split(',').forEach { entry ->
+            val parts = entry.split(':')
+            if (parts.size != 2) return@forEach
+            val folderId = parts[0].trim().toIntOrNull() ?: return@forEach
+            if (folderId <= 0) return@forEach
+            val value = parts[1].trim()
+            val style = FolderPreviewStyle.entries.firstOrNull { it.key == value } ?: return@forEach
+            result[folderId] = style
+        }
+        return result
+    }
+
+    private fun writePreviewStyleOverrides(overrides: Map<Int, FolderPreviewStyle>) {
+        val entries = overrides.filterKeys { it > 0 }.toSortedMap().entries
+        if (entries.isEmpty()) {
+            store.remove(KEY_FOLDER_PREVIEW_STYLE_OVERRIDES)
+        } else {
+            store.putString(
+                KEY_FOLDER_PREVIEW_STYLE_OVERRIDES,
+                entries.joinToString(",") { "${it.key}:${it.value.key}" },
+            )
+        }
+    }
+
     companion object {
         const val KEY_FOLDER_ICON_BG_COLOR = "upbox_folder_icon_bg_color"
         const val KEY_FOLDER_ICON_BORDER_ENABLED = "upbox_folder_icon_border_enabled"
@@ -144,6 +173,8 @@ class StyleStore(private val store: StyleKeyValue) {
         const val KEY_FOLDER_ICON_BORDER_WIDTH = "upbox_folder_icon_border_width"
         const val KEY_FOLDER_SHAPE = "upbox_folder_shape"
         const val KEY_FOLDER_PREVIEW_STYLE = "upbox_folder_preview_style"
+        const val KEY_FOLDER_PREVIEW_STYLE_OVERRIDES =
+            "upbox_folder_preview_style_overrides"
         const val KEY_FOLDER_OPEN_BG_COLOR = "upbox_folder_open_bg_color"
         const val KEY_FOLDER_OPEN_BORDER_ENABLED = "upbox_folder_open_border_enabled"
         const val KEY_FOLDER_OPEN_BORDER_COLOR = "upbox_folder_open_border_color"
@@ -165,6 +196,7 @@ class StyleStore(private val store: StyleKeyValue) {
             KEY_FOLDER_ICON_BORDER_WIDTH,
             KEY_FOLDER_SHAPE,
             KEY_FOLDER_PREVIEW_STYLE,
+            KEY_FOLDER_PREVIEW_STYLE_OVERRIDES,
             KEY_FOLDER_OPEN_BG_COLOR,
             KEY_FOLDER_OPEN_BORDER_ENABLED,
             KEY_FOLDER_OPEN_BORDER_COLOR,
