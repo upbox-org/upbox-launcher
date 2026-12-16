@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.PathShapeDelegate
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
@@ -17,8 +18,10 @@ import app.lawnchair.util.resolveFolderBackgroundColor
 import app.upbox.style.model.BadgeBackgroundSource
 import app.upbox.style.model.BadgeGeometry
 import app.upbox.style.model.BadgeMode
+import app.upbox.style.model.FolderIconShapeKeys
+import app.upbox.style.model.FolderOpenShape
 import app.upbox.style.model.FolderPreviewStyle
-import app.upbox.style.model.FolderShapeOption
+import app.upbox.style.model.FolderStyleConfig
 import com.android.launcher3.LauncherSettings
 import com.android.launcher3.R
 import com.android.launcher3.folder.Folder
@@ -58,17 +61,20 @@ object StyleHooks {
         StyleRepository.config(context).folder.openBackgroundColor
 
     @JvmStatic
-    fun folderShape(context: Context): ShapeDelegate? {
-        return when (StyleRepository.config(context).folder.shape) {
-            FolderShapeOption.STOCK -> null
-            FolderShapeOption.FOLLOW_ICON -> {
-                val prefs2 = PreferenceManager2.getInstance(context)
-                PathShapeDelegate(prefs2.iconShape.firstCached(prefs2))
-            }
-            FolderShapeOption.CIRCLE -> ShapeDelegate.Circle()
-            FolderShapeOption.ROUNDED_SQUARE -> ShapeDelegate.RoundedSquare(0.28f)
-            FolderShapeOption.SQUARE -> ShapeDelegate.RoundedSquare(0f)
+    fun folderShape(context: Context): ShapeDelegate? =
+        folderShape(context, StyleRepository.config(context).folder)
+
+    /** Resolves the closed folder icon shape for both the live preview and real folder icons. */
+    @JvmStatic
+    fun folderShape(context: Context, folder: FolderStyleConfig): ShapeDelegate? {
+        val key = FolderIconShapeKeys.sanitize(folder.iconShape)
+        val shape = if (key == FolderIconShapeKeys.FOLLOW_APP_ICON) {
+            val prefs2 = PreferenceManager2.getInstance(context)
+            prefs2.iconShape.firstCached(prefs2)
+        } else {
+            IconShape.fromString(key, context.applicationContext) ?: return null
         }
+        return PathShapeDelegate(shape)
     }
 
     @JvmStatic
@@ -98,23 +104,144 @@ object StyleHooks {
         return true
     }
 
+    private val stockOpenCornerRadius = WeakHashMap<GradientDrawable, Float>()
+
     @JvmStatic
     fun applyOpenFolderBackground(context: Context, background: GradientDrawable): Boolean {
         val folder = StyleRepository.config(context).folder
+        val stockRadius = stockOpenCornerRadius.getOrPut(background) { background.cornerRadius }
         val customColor = folder.openBackgroundColor
-        val hasBorder = folder.openBorderEnabled
-        if (customColor == null && !hasBorder) return false
-        val base = customColor ?: resolveFolderBackgroundColor(context)
-        val alpha = if (customColor != null) {
-            Color.alpha(customColor)
+        if (customColor != null) {
+            val alpha = Color.alpha(customColor)
+            background.setAlpha(255)
+            background.setColor(ColorUtils.setAlphaComponent(customColor, alpha))
         } else {
-            getFolderBackgroundAlpha(context)
+            background.setColor(resolveFolderBackgroundColor(context))
+            background.setAlpha(getFolderBackgroundAlpha(context))
         }
-        background.setAlpha(255)
-        background.setColor(ColorUtils.setAlphaComponent(base, alpha))
         // The custom border is drawn in Folder.dispatchDraw so it follows the clip path
         // and the folder icon border smoothly during open and close animations.
         background.setStroke(0, Color.TRANSPARENT)
+        when (folder.openShape) {
+            FolderOpenShape.SQUARE -> {
+                background.setShape(GradientDrawable.RECTANGLE)
+                background.setCornerRadius(0f)
+            }
+            FolderOpenShape.ROUNDED_SQUARE -> {
+                background.setShape(GradientDrawable.RECTANGLE)
+                background.setCornerRadius(stockRadius)
+            }
+            FolderOpenShape.OVAL, FolderOpenShape.CIRCLE -> {
+                background.setShape(GradientDrawable.OVAL)
+                background.setCornerRadius(0f)
+            }
+        }
+        return true
+    }
+
+    private fun openFolderRadius(folder: Folder): Float {
+        val background = folder.background as? GradientDrawable ?: return 0f
+        stockOpenCornerRadius[background]?.let { return it }
+        val stock = background.cornerRadius
+        stockOpenCornerRadius[background] = stock
+        return stock
+    }
+
+    private fun openFolderPath(
+        shape: FolderOpenShape,
+        width: Float,
+        height: Float,
+        cornerRadius: Float,
+        inset: Float = 0f,
+    ): Path {
+        val path = Path()
+        val left = inset
+        val top = inset
+        val right = width - inset
+        val bottom = height - inset
+        val w = (right - left).coerceAtLeast(0f)
+        val h = (bottom - top).coerceAtLeast(0f)
+        when (shape) {
+            FolderOpenShape.SQUARE -> path.addRect(left, top, right, bottom, Path.Direction.CW)
+            FolderOpenShape.ROUNDED_SQUARE -> {
+                val radius = (cornerRadius - inset).coerceIn(0f, min(w, h) / 2f)
+                path.addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW)
+            }
+            FolderOpenShape.OVAL -> path.addOval(left, top, right, bottom, Path.Direction.CW)
+            FolderOpenShape.CIRCLE -> {
+                val radius = min(w, h) / 2f
+                path.addCircle(width / 2f, height / 2f, radius, Path.Direction.CW)
+            }
+        }
+        return path
+    }
+
+    private data class OpenClipCache(
+        val shape: FolderOpenShape,
+        val width: Int,
+        val height: Int,
+        val radius: Float,
+        val path: Path,
+    )
+
+    private val openClipPaths = WeakHashMap<Folder, OpenClipCache>()
+
+    private fun openFolderClipPath(folder: Folder): Path {
+        val shape = StyleRepository.config(folder.context).folder.openShape
+        val radius = openFolderRadius(folder)
+        val cached = openClipPaths[folder]
+        if (cached != null &&
+            cached.shape == shape &&
+            cached.width == folder.width &&
+            cached.height == folder.height &&
+            cached.radius == radius
+        ) {
+            return cached.path
+        }
+        val path = openFolderPath(
+            shape = shape,
+            width = folder.width.toFloat(),
+            height = folder.height.toFloat(),
+            cornerRadius = radius,
+        )
+        openClipPaths[folder] = OpenClipCache(shape, folder.width, folder.height, radius, path)
+        return path
+    }
+
+    @JvmStatic
+    fun clipOpenFolder(folder: Folder, canvas: Canvas): Int {
+        if (folder.width <= 0 || folder.height <= 0) return -1
+        val save = canvas.save()
+        canvas.clipPath(openFolderClipPath(folder))
+        return save
+    }
+
+    @JvmStatic
+    fun restoreOpenFolderClip(canvas: Canvas, saveCount: Int) {
+        if (saveCount >= 0) canvas.restoreToCount(saveCount)
+    }
+
+    @JvmStatic
+    fun drawOpenFolderBackground(folder: Folder, canvas: Canvas): Boolean {
+        val shape = StyleRepository.config(folder.context).folder.openShape
+        if (shape != FolderOpenShape.CIRCLE) return false
+        val background = folder.background as? GradientDrawable ?: return false
+        val colorState = background.color ?: return false
+        val baseColor = colorState.defaultColor
+        val alpha = (Color.alpha(baseColor) * background.alpha / 255f).roundToInt()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = ColorUtils.setAlphaComponent(baseColor, alpha)
+        }
+        canvas.drawPath(
+            openFolderPath(
+                shape = shape,
+                width = folder.width.toFloat(),
+                height = folder.height.toFloat(),
+                cornerRadius = 0f,
+            ),
+            paint,
+        )
         return true
     }
 
@@ -179,19 +306,17 @@ object StyleHooks {
         val width = config.openBorderWidthDp * folder.resources.displayMetrics.density
         if (width <= 0f || folder.width <= 0 || folder.height <= 0) return
         val inset = width / 2f
-        val background = folder.background as? GradientDrawable
-        val corner = background?.cornerRadius ?: 0f
-        val radius = max(0f, corner - inset)
         val paint = borderPaint()
         paint.color = config.openBorderColor
         paint.strokeWidth = width
-        canvas.drawRoundRect(
-            inset,
-            inset,
-            folder.width - inset,
-            folder.height - inset,
-            radius,
-            radius,
+        canvas.drawPath(
+            openFolderPath(
+                shape = config.openShape,
+                width = folder.width.toFloat(),
+                height = folder.height.toFloat(),
+                cornerRadius = openFolderRadius(folder),
+                inset = inset,
+            ),
             paint,
         )
     }

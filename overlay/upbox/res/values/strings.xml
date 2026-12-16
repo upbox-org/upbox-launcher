@@ -116,7 +116,7 @@
     <string name="upbox_folder_preview_section">Preview</string>
     <string name="upbox_folder_preview_description">Live preview. Folder icon settings apply on the home screen, in the dock and in the app drawer; opened folder settings apply while a folder is open.</string>
     <string name="upbox_folder_icon_section">Folder icon</string>
-    <string name="upbox_folder_icon_section_description">Background, border and preview of folder icons on the home screen, in the dock and in the app drawer.</string>
+    <string name="upbox_folder_icon_section_description">Shape, background, border and preview of folder icons on the home screen, in the dock and in the app drawer.</string>
     <string name="upbox_folder_icon_background">Folder icon background</string>
     <string name="upbox_folder_border">Folder icon border</string>
     <string name="upbox_folder_border_on">On — border around folder icons follows the selected shape.</string>
@@ -124,8 +124,8 @@
     <string name="upbox_folder_border_color">Folder icon border color</string>
     <string name="upbox_folder_border_width">Folder icon border width</string>
     <string name="upbox_folder_shape_section">Shape</string>
-    <string name="upbox_folder_shape_section_description">Applies to folder icons on the home screen, in the dock and in the app drawer, and to opened folders.</string>
-    <string name="upbox_folder_shape">Folder icon and opened folder shape</string>
+    <string name="upbox_folder_shape_section_description">Applies to folder icons on the home screen, in the dock and in the app drawer.</string>
+    <string name="upbox_folder_shape">Folder icon shape</string>
     <string name="upbox_folder_shape_follow_icon">Follow app icon shape</string>
     <string name="upbox_folder_shape_circle">Circle</string>
     <string name="upbox_folder_shape_rounded_square">Rounded square</string>
@@ -138,10 +138,16 @@
     <string name="upbox_folder_preview_global_description">Global: %1$s</string>
     <string name="upbox_folder_more_settings">All folder style settings</string>
     <string name="upbox_folder_more_settings_description">Folder icon and opened folder colors, borders, shape and preview.</string>
+    <string name="upbox_folder_style_entry_description">Shape, background, border and preview for folder icons and opened folders.</string>
     <string name="upbox_icon_settings_title">Icon settings</string>
     <string name="upbox_icon_settings_description">Icon pack, themed icons, icon shape and advanced icon settings.</string>
     <string name="upbox_folder_open_section">Opened folder</string>
-    <string name="upbox_folder_open_section_description">Background and border shown while a folder is open.</string>
+    <string name="upbox_folder_open_section_description">Shape, background and border shown while a folder is open.</string>
+    <string name="upbox_folder_open_shape">Opened folder shape</string>
+    <string name="upbox_folder_open_shape_square">Square (sharp corners)</string>
+    <string name="upbox_folder_open_shape_rounded_square">Rounded square</string>
+    <string name="upbox_folder_open_shape_oval">Oval</string>
+    <string name="upbox_folder_open_shape_circle">Circle</string>
     <string name="upbox_folder_open_background">Opened folder background</string>
     <string name="upbox_folder_open_border">Opened folder border</string>
     <string name="upbox_folder_open_border_on">On — border around opened folders.</string>

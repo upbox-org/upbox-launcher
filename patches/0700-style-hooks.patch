@@ -109,22 +109,60 @@ index f3c610eb4b..67e168f1b3 100644
          }
      }
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
-index cb902a30fd..3a6581893a 100644
+index cb902a30fd..865dbd4c38 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
-@@ -75,6 +75,12 @@ fun FolderPreferences(
-                 valueRange = 0F..1F,
-                 showAsPercentage = true,
-             )
-+            // upbox: begin
-+            NavigationActionPreference(
+@@ -18,20 +18,17 @@ package app.lawnchair.ui.preferences.destinations
+ 
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
+-import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.res.stringResource
+ import app.lawnchair.preferences.getAdapter
+ import app.lawnchair.preferences.preferenceManager
+ import app.lawnchair.preferences2.preferenceManager2
+ import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+ import app.lawnchair.ui.preferences.components.NavigationActionPreference
+-import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
+ import app.lawnchair.ui.preferences.components.controls.SliderPreference
+ import app.lawnchair.ui.preferences.components.controls.SwitchPreference
+ import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
+ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+-import app.lawnchair.ui.preferences.navigation.GeneralIconShape
+ import com.android.launcher3.R
+ 
+ @Composable
+@@ -43,24 +40,16 @@ fun FolderPreferences(
+         backArrowVisible = !LocalIsExpandedScreen.current,
+         modifier = modifier,
+     ) {
+-        val context = LocalContext.current
+         val prefs = preferenceManager()
+         val prefs2 = preferenceManager2()
+-        val folderIconShapeAdapter = prefs2.folderShape.getAdapter()
+-        val folderIconShapeSubtitle = iconShapeEntries(context)
+-            .firstOrNull { it.value == folderIconShapeAdapter.state.value }
+-            ?.label?.invoke()
+-            ?: stringResource(id = R.string.custom)
+         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
++            // upbox: begin - folder shape and background live only in Folder style now
+             NavigationActionPreference(
+-                label = stringResource(id = R.string.folder_shape_label),
+-                destination = GeneralIconShape(ShapeRoute.FOLDER_SHAPE),
+-                subtitle = folderIconShapeSubtitle,
+-                endWidget = {
+-                    IconShapePreview(iconShape = folderIconShapeAdapter.state.value)
+-                },
 +                label = stringResource(id = R.string.upbox_folder_style_title),
 +                destination = app.lawnchair.ui.preferences.navigation.UpboxFolderStyle,
-+            )
++                subtitle = stringResource(id = R.string.upbox_folder_style_entry_description),
+             )
+-            ColorPreference(preference = prefs2.folderColor)
 +            // upbox: end
-         }
-         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
              SliderPreference(
+                 label = stringResource(id = R.string.folder_preview_bg_opacity_label),
+                 adapter = prefs2.folderPreviewBackgroundOpacity.getAdapter(),
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt
 index 3842dcfe29..fa506c2a3b 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt
@@ -159,6 +197,29 @@ index 3842dcfe29..fa506c2a3b 100644
          }
      }
  }
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/IconShapePreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/IconShapePreference.kt
+index 8a2eac72de..c6dee3cf32 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/IconShapePreference.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/IconShapePreference.kt
+@@ -104,6 +104,18 @@ fun ShapePreference(
+     modifier: Modifier = Modifier,
+     currentTab: ShapeRoute = ShapeRoute.APP_SHAPE,
+ ) {
++    // upbox: begin - folder shape lives in Folder style; keep this screen app-icon-only
++    if (currentTab == ShapeRoute.APP_SHAPE) {
++        app.lawnchair.ui.preferences.components.layout.PreferenceLayout(
++            label = stringResource(id = R.string.icon_shape_label),
++            backArrowVisible = !LocalIsExpandedScreen.current,
++            modifier = modifier,
++        ) {
++            ShapeTabContent(currentTab = ShapeRoute.APP_SHAPE)
++        }
++        return
++    }
++    // upbox: end
+     TwoTabPreferenceLayout(
+         label = stringResource(id = R.string.icon_shape_label),
+         backArrowVisible = !LocalIsExpandedScreen.current,
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
 index a2b6290642..6fd2102032 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
@@ -336,7 +397,7 @@ index 97b58714be..b9b9fd6664 100644
      }
  
 diff --git a/src/com/android/launcher3/folder/Folder.java b/src/com/android/launcher3/folder/Folder.java
-index 6e958d7365..b7fe7db3ec 100644
+index 6e958d7365..9864a357f9 100644
 --- a/src/com/android/launcher3/folder/Folder.java
 +++ b/src/com/android/launcher3/folder/Folder.java
 @@ -342,6 +342,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
@@ -374,16 +435,25 @@ index 6e958d7365..b7fe7db3ec 100644
              if (!mIsAnimatingClosed) {
                  // If animating open, clip the content to the clip path to keep in bounds.
                  super.dispatchDraw(canvas);
-@@ -2056,6 +2067,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+@@ -2055,8 +2066,17 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+                 super.dispatchDraw(canvas);
              }
          } else {
-             mBackground.draw(canvas);
-+            // upbox: begin
+-            mBackground.draw(canvas);
++            // upbox: begin - opened folder shape background, clip path and border
++            int upboxClipSave = app.upbox.style.StyleHooks.clipOpenFolder(this, canvas);
++            if (!app.upbox.style.StyleHooks.drawOpenFolderBackground(this, canvas)) {
++                mBackground.draw(canvas);
++            }
 +            app.upbox.style.StyleHooks.drawOpenFolderBorder(this, canvas);
 +            // upbox: end
              super.dispatchDraw(canvas);
++            // upbox: begin
++            app.upbox.style.StyleHooks.restoreOpenFolderClip(canvas, upboxClipSave);
++            // upbox: end
          }
      }
+ 
 diff --git a/src/com/android/launcher3/folder/FolderAnimationManager.java b/src/com/android/launcher3/folder/FolderAnimationManager.java
 index ca37ad3bdd..41e06cff21 100644
 --- a/src/com/android/launcher3/folder/FolderAnimationManager.java

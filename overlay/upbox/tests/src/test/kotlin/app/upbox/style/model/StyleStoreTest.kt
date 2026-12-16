@@ -53,10 +53,11 @@ class StyleStoreTest {
         // Folder icon: no colour override, no border, stock shape and grid preview.
         assertNull(config.folder.iconBackgroundColor)
         assertFalse(config.folder.iconBorderEnabled)
-        assertEquals(FolderShapeOption.STOCK, config.folder.shape)
+        assertEquals(FolderIconShapeKeys.DEFAULT, config.folder.iconShape)
         assertEquals(FolderPreviewStyle.GRID, config.folder.previewStyle)
         assertNull(config.folder.openBackgroundColor)
         assertFalse(config.folder.openBorderEnabled)
+        assertEquals(FolderOpenShape.ROUNDED_SQUARE, config.folder.openShape)
         // Labels: dock labels keep the existing Lawnchair toggle; no hidden folders.
         assertFalse(config.labels.hideDockLabels)
         assertTrue(config.labels.hiddenFolderIds.isEmpty())
@@ -78,12 +79,13 @@ class StyleStoreTest {
                 iconBorderEnabled = true,
                 iconBorderColor = 0xFF00E5FF.toInt(),
                 iconBorderWidthDp = 3.5f,
-                shape = FolderShapeOption.ROUNDED_SQUARE,
+                iconShape = "teardrop",
                 previewStyle = FolderPreviewStyle.STACK,
                 openBackgroundColor = 0x80112233.toInt(),
                 openBorderEnabled = true,
                 openBorderColor = 0xFFFF00AA.toInt(),
                 openBorderWidthDp = 2.5f,
+                openShape = FolderOpenShape.OVAL,
             ),
             labels = LabelStyleConfig(
                 hideDockLabels = true,
@@ -136,6 +138,8 @@ class StyleStoreTest {
     fun `unknown stored enum values fall back to stock`() {
         val backend = FakeKeyValue()
         backend.putString(StyleStore.KEY_FOLDER_SHAPE, "triangle")
+        backend.putString(StyleStore.KEY_FOLDER_ICON_SHAPE, "triangle")
+        backend.putString(StyleStore.KEY_FOLDER_OPEN_SHAPE, "hexagon")
         backend.putString(StyleStore.KEY_FOLDER_PREVIEW_STYLE, "carousel")
         backend.putString(StyleStore.KEY_BADGE_CONTENT, "star")
         backend.putString(StyleStore.KEY_BADGE_SHAPE, "triangle")
@@ -143,11 +147,158 @@ class StyleStoreTest {
 
         val config = StyleStore(backend).read()
 
-        assertEquals(FolderShapeOption.STOCK, config.folder.shape)
+        assertEquals(FolderIconShapeKeys.DEFAULT, config.folder.iconShape)
+        assertEquals(FolderOpenShape.ROUNDED_SQUARE, config.folder.openShape)
         assertEquals(FolderPreviewStyle.GRID, config.folder.previewStyle)
         assertEquals(BadgeMode.DOT, config.badge.mode)
         assertEquals(BadgeShape.CIRCLE, config.badge.shape)
         assertEquals(BadgeBackgroundSource.STOCK, config.badge.backgroundSource)
+    }
+
+    @Test
+    fun `closed and opened folder shapes resolve independently`() {
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+        store.write(
+            StyleConfig(
+                folder = FolderStyleConfig(
+                    iconShape = FolderIconShapeKeys.FOLLOW_APP_ICON,
+                    openShape = FolderOpenShape.CIRCLE,
+                ),
+            ),
+        )
+        assertEquals(FolderIconShapeKeys.FOLLOW_APP_ICON, store.read().folder.iconShape)
+        assertEquals(FolderOpenShape.CIRCLE, store.read().folder.openShape)
+
+        store.write(StyleConfig(folder = FolderStyleConfig(iconShape = "sharpSquare")))
+        val next = store.read().folder
+        assertEquals("sharpSquare", next.iconShape)
+        assertEquals(FolderOpenShape.ROUNDED_SQUARE, next.openShape)
+        assertEquals("sharpSquare", backend.getString(StyleStore.KEY_FOLDER_ICON_SHAPE))
+        assertEquals("rounded_square", backend.getString(StyleStore.KEY_FOLDER_OPEN_SHAPE))
+    }
+
+    @Test
+    fun `legacy folder shape values migrate into closed and opened shapes`() {
+        val cases = listOf(
+            Triple("circle", "circle", FolderOpenShape.CIRCLE),
+            Triple("rounded_square", "roundedSquare", FolderOpenShape.ROUNDED_SQUARE),
+            Triple("square", "sharpSquare", FolderOpenShape.SQUARE),
+            Triple("follow_icon", FolderIconShapeKeys.FOLLOW_APP_ICON, FolderOpenShape.ROUNDED_SQUARE),
+            Triple("stock", "system", FolderOpenShape.ROUNDED_SQUARE),
+        )
+        for ((legacy, expectedClosed, expectedOpen) in cases) {
+            val backend = FakeKeyValue()
+            backend.putString(StyleStore.KEY_FOLDER_SHAPE, legacy)
+            val store = StyleStore(backend)
+
+            assertTrue(store.migrateFolderStyle(null, null, null))
+            val folder = store.read().folder
+            assertEquals(expectedClosed, folder.iconShape, "closed for $legacy")
+            assertEquals(expectedOpen, folder.openShape, "opened for $legacy")
+            assertTrue(backend.getBoolean(StyleStore.KEY_FOLDER_STYLE_MIGRATED, false))
+            assertEquals(legacy, backend.getString(StyleStore.KEY_FOLDER_SHAPE))
+        }
+    }
+
+    @Test
+    fun `migration respects legacy upbox shape over Lawnchair shape and maps open shape`() {
+        val backend = FakeKeyValue()
+        backend.putString(StyleStore.KEY_FOLDER_SHAPE, "circle")
+        val store = StyleStore(backend)
+
+        assertTrue(store.migrateFolderStyle(legacyLawnchairShape = "teardrop", null, null))
+        val folder = store.read().folder
+        assertEquals("circle", folder.iconShape)
+        assertEquals(FolderOpenShape.CIRCLE, folder.openShape)
+    }
+
+    @Test
+    fun `migration imports Lawnchair folder shape and custom shape when no upbox shape exists`() {
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+
+        assertTrue(store.migrateFolderStyle(legacyLawnchairShape = "teardrop", null, null))
+        assertEquals("teardrop", store.read().folder.iconShape)
+        assertEquals(FolderOpenShape.ROUNDED_SQUARE, store.read().folder.openShape)
+
+        val custom = FakeKeyValue()
+        val customStore = StyleStore(custom)
+        val customShape = "v1|arc,0.5,0.5|arc,0.5,0.5|arc,0.5,0.5|arc,0.5,0.5"
+        assertTrue(customStore.migrateFolderStyle(customShape, null, null))
+        assertEquals(customShape, customStore.read().folder.iconShape)
+        assertEquals("v1|", customStore.read().folder.iconShape.substring(0, 3))
+    }
+
+    @Test
+    fun `migration does not overwrite new keys and keeps Lawnchair colours separate`() {
+        val backend = FakeKeyValue()
+        backend.putString(StyleStore.KEY_FOLDER_SHAPE, "square")
+        backend.putString(StyleStore.KEY_FOLDER_ICON_SHAPE, "heart")
+        backend.putString(StyleStore.KEY_FOLDER_OPEN_SHAPE, "oval")
+        backend.putInt(StyleStore.KEY_FOLDER_ICON_BG_COLOR, 0xFF112233.toInt())
+        val store = StyleStore(backend)
+
+        assertTrue(
+            store.migrateFolderStyle(
+                legacyLawnchairShape = "circle",
+                legacyLawnchairIconColor = 0xAA445566.toInt(),
+                legacyLawnchairOpenColor = 0xBB778899.toInt(),
+            ),
+        )
+        val folder = store.read().folder
+        assertEquals("heart", folder.iconShape)
+        assertEquals(FolderOpenShape.OVAL, folder.openShape)
+        assertEquals(0xFF112233.toInt(), folder.iconBackgroundColor)
+        assertEquals(0xBB778899.toInt(), folder.openBackgroundColor)
+    }
+
+    @Test
+    fun `migration fills missing background colours with Lawnchair values and runs once`() {
+        val backend = FakeKeyValue()
+        val store = StyleStore(backend)
+
+        assertTrue(
+            store.migrateFolderStyle(
+                legacyLawnchairShape = "squircle",
+                legacyLawnchairIconColor = 0x80123456.toInt(),
+                legacyLawnchairOpenColor = 0xCC654321.toInt(),
+            ),
+        )
+        val folder = store.read().folder
+        assertEquals("squircle", folder.iconShape)
+        assertEquals(0x80123456.toInt(), folder.iconBackgroundColor)
+        assertEquals(0xCC654321.toInt(), folder.openBackgroundColor)
+
+        assertFalse(store.migrateFolderStyle("circle", 0xFF000000.toInt(), 0xFF000000.toInt()))
+        assertEquals("squircle", store.read().folder.iconShape)
+    }
+
+    @Test
+    fun `folder reset stays reset and does not re-run legacy migration`() {
+        val backend = FakeKeyValue()
+        backend.putString(StyleStore.KEY_FOLDER_SHAPE, "square")
+        val store = StyleStore(backend)
+        assertTrue(store.migrateFolderStyle("teardrop", null, null))
+
+        store.reset()
+        assertFalse(store.migrateFolderStyle("teardrop", null, null))
+        val folder = store.read().folder
+        assertEquals(FolderIconShapeKeys.DEFAULT, folder.iconShape)
+        assertEquals(FolderOpenShape.ROUNDED_SQUARE, folder.openShape)
+    }
+
+    @Test
+    fun `shape key validation accepts built-ins and custom shapes`() {
+        assertTrue(FolderIconShapeKeys.isValid(FolderIconShapeKeys.FOLLOW_APP_ICON))
+        assertTrue(FolderIconShapeKeys.isValid("sharpSquare"))
+        assertTrue(FolderIconShapeKeys.isValid("teardrop"))
+        assertTrue(FolderIconShapeKeys.isValid("v1|arc,0.5,0.5|arc,0.5,0.5|arc,0.5,0.5|arc,0.5,0.5"))
+        assertFalse(FolderIconShapeKeys.isValid(null))
+        assertFalse(FolderIconShapeKeys.isValid("triangle"))
+        assertEquals(FolderIconShapeKeys.DEFAULT, FolderIconShapeKeys.sanitize("triangle"))
+        assertEquals("sharpSquare", FolderStyleMigration.mapLegacyClosedShape("square", "circle"))
+        assertEquals(FolderOpenShape.SQUARE, FolderStyleMigration.mapLegacyOpenShape("square"))
     }
 
     @Test

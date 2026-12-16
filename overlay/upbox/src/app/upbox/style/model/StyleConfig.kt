@@ -8,17 +8,95 @@ package app.upbox.style.model
  * alone"; badge content defaults to dot only like stock Lawnchair, badge shape defaults to circle,
  * and the other badge fields keep Lawnchair's existing colours until overridden.
  */
-enum class FolderShapeOption(val key: String) {
-    STOCK("stock"),
-    FOLLOW_ICON("follow_icon"),
-    CIRCLE("circle"),
-    ROUNDED_SQUARE("rounded_square"),
+/**
+ * upbox: closed folder icon shapes. [FOLLOW_APP_ICON] resolves to Lawnchair's app icon shape
+ * preference; every other value is an [app.lawnchair.icons.shape.IconShape] serialized key (or a
+ * custom `v1|...` corner shape).
+ */
+object FolderIconShapeKeys {
+    const val FOLLOW_APP_ICON = "follow_icon"
+    const val DEFAULT = "system"
+
+    val BUILT_IN = setOf(
+        "system",
+        "circle",
+        "square",
+        "sharpSquare",
+        "roundedSquare",
+        "squircle",
+        "sammy",
+        "teardrop",
+        "cylinder",
+        "cupertino",
+        "octagon",
+        "hexagon",
+        "diamond",
+        "egg",
+        "verysunny",
+        "complexclover",
+        "foursidedcookie",
+        "sevensidedcookie",
+        "arch",
+        "cloudy",
+        "flower",
+        "heart",
+        "leaf",
+        "meow",
+        "pebble",
+        "roundedhexagon",
+        "stretched",
+        "vessel",
+    )
+
+    fun isValid(key: String?): Boolean =
+        key != null && (
+            key == FOLLOW_APP_ICON ||
+                key in BUILT_IN ||
+                key.startsWith("v1|")
+            )
+
+    fun sanitize(key: String?): String = if (isValid(key)) key!! else DEFAULT
+}
+
+/** upbox: shape of the opened folder container. */
+enum class FolderOpenShape(val key: String) {
     SQUARE("square"),
+    ROUNDED_SQUARE("rounded_square"),
+    OVAL("oval"),
+    CIRCLE("circle"),
     ;
 
     companion object {
-        fun fromKey(key: String?): FolderShapeOption =
-            entries.firstOrNull { it.key == key } ?: STOCK
+        /** Stock Lawnchair: rounded rectangle. */
+        val DEFAULT = ROUNDED_SQUARE
+
+        fun fromKey(key: String?): FolderOpenShape =
+            entries.firstOrNull { it.key == key } ?: DEFAULT
+    }
+}
+
+/**
+ * upbox: maps the legacy Wobblechair `upbox_folder_shape` values and Lawnchair's old
+ * `folder_shape` value to the new closed and opened folder shape settings. The legacy values are
+ * only migrated once; the old keys stay in storage untouched.
+ */
+object FolderStyleMigration {
+    fun mapLegacyClosedShape(
+        legacyUpboxShape: String?,
+        legacyLawnchairShape: String?,
+    ): String = when (legacyUpboxShape) {
+        "follow_icon" -> FolderIconShapeKeys.FOLLOW_APP_ICON
+        "circle" -> "circle"
+        "rounded_square" -> "roundedSquare"
+        "square" -> "sharpSquare"
+        else -> FolderIconShapeKeys.sanitize(legacyLawnchairShape)
+    }
+
+    fun mapLegacyOpenShape(legacyUpboxShape: String?): FolderOpenShape = when (legacyUpboxShape) {
+        "square" -> FolderOpenShape.SQUARE
+        "circle" -> FolderOpenShape.CIRCLE
+        "rounded_square" -> FolderOpenShape.ROUNDED_SQUARE
+        else -> FolderOpenShape.DEFAULT
     }
 }
 
@@ -108,7 +186,8 @@ data class FolderStyleConfig(
     val iconBorderEnabled: Boolean = false,
     val iconBorderColor: Int = DEFAULT_BORDER_COLOR,
     val iconBorderWidthDp: Float = DEFAULT_BORDER_WIDTH_DP,
-    val shape: FolderShapeOption = FolderShapeOption.STOCK,
+    /** Closed folder icon shape: [FolderIconShapeKeys.FOLLOW_APP_ICON] or an IconShape key. */
+    val iconShape: String = FolderIconShapeKeys.DEFAULT,
     val previewStyle: FolderPreviewStyle = FolderPreviewStyle.GRID,
     /** Per-folder preview style overrides keyed by folder id; missing ids use [previewStyle]. */
     val previewStyleOverrides: Map<Int, FolderPreviewStyle> = emptyMap(),
@@ -117,6 +196,8 @@ data class FolderStyleConfig(
     val openBorderEnabled: Boolean = false,
     val openBorderColor: Int = DEFAULT_BORDER_COLOR,
     val openBorderWidthDp: Float = DEFAULT_BORDER_WIDTH_DP,
+    /** Shape of the opened folder container; independent of [iconShape]. */
+    val openShape: FolderOpenShape = FolderOpenShape.DEFAULT,
 ) {
     /** Resolves the preview style for a folder, falling back to the global style. */
     fun previewStyleFor(folderId: Int): FolderPreviewStyle =

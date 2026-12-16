@@ -36,7 +36,7 @@ class StyleStore(private val store: StyleKeyValue) {
                 KEY_FOLDER_ICON_BORDER_WIDTH,
                 FolderStyleConfig.DEFAULT_BORDER_WIDTH_DP,
             ),
-            shape = FolderShapeOption.fromKey(store.getString(KEY_FOLDER_SHAPE)),
+            iconShape = readFolderIconShape(),
             previewStyle = FolderPreviewStyle.fromKey(store.getString(KEY_FOLDER_PREVIEW_STYLE)),
             previewStyleOverrides = readPreviewStyleOverrides(),
             openBackgroundColor = readOptionalInt(KEY_FOLDER_OPEN_BG_COLOR),
@@ -49,6 +49,7 @@ class StyleStore(private val store: StyleKeyValue) {
                 KEY_FOLDER_OPEN_BORDER_WIDTH,
                 FolderStyleConfig.DEFAULT_BORDER_WIDTH_DP,
             ),
+            openShape = readFolderOpenShape(),
         ),
         labels = LabelStyleConfig(
             hideDockLabels = store.getBoolean(KEY_HIDE_DOCK_LABELS, false),
@@ -82,13 +83,14 @@ class StyleStore(private val store: StyleKeyValue) {
         store.putBoolean(KEY_FOLDER_ICON_BORDER_ENABLED, config.folder.iconBorderEnabled)
         store.putInt(KEY_FOLDER_ICON_BORDER_COLOR, config.folder.iconBorderColor)
         store.putFloat(KEY_FOLDER_ICON_BORDER_WIDTH, config.folder.iconBorderWidthDp)
-        store.putString(KEY_FOLDER_SHAPE, config.folder.shape.key)
+        store.putString(KEY_FOLDER_ICON_SHAPE, config.folder.iconShape)
         store.putString(KEY_FOLDER_PREVIEW_STYLE, config.folder.previewStyle.key)
         writePreviewStyleOverrides(config.folder.previewStyleOverrides)
         writeOptionalInt(KEY_FOLDER_OPEN_BG_COLOR, config.folder.openBackgroundColor)
         store.putBoolean(KEY_FOLDER_OPEN_BORDER_ENABLED, config.folder.openBorderEnabled)
         store.putInt(KEY_FOLDER_OPEN_BORDER_COLOR, config.folder.openBorderColor)
         store.putFloat(KEY_FOLDER_OPEN_BORDER_WIDTH, config.folder.openBorderWidthDp)
+        store.putString(KEY_FOLDER_OPEN_SHAPE, config.folder.openShape.key)
 
         store.putBoolean(KEY_HIDE_DOCK_LABELS, config.labels.hideDockLabels)
         writeHiddenFolderIds(config.labels.hiddenFolderIds)
@@ -122,6 +124,45 @@ class StyleStore(private val store: StyleKeyValue) {
         return true
     }
 
+    /**
+     * Migrates the old Wobblechair folder shape and Lawnchair's `folder_shape`/`folder_color`
+     * values once into the consolidated folder style keys. Existing new keys always win; the
+     * legacy keys stay in storage untouched. Returns true when the migration ran.
+     */
+    fun migrateFolderStyle(
+        legacyLawnchairShape: String?,
+        legacyLawnchairIconColor: Int?,
+        legacyLawnchairOpenColor: Int?,
+    ): Boolean {
+        if (store.getBoolean(KEY_FOLDER_STYLE_MIGRATED, false)) return false
+        val legacyShape = store.getString(KEY_FOLDER_SHAPE)
+        val hasLegacy = legacyShape != null ||
+            legacyLawnchairShape != null ||
+            legacyLawnchairIconColor != null ||
+            legacyLawnchairOpenColor != null
+        if (!hasLegacy) return false
+        if (!store.contains(KEY_FOLDER_ICON_SHAPE)) {
+            store.putString(
+                KEY_FOLDER_ICON_SHAPE,
+                FolderStyleMigration.mapLegacyClosedShape(legacyShape, legacyLawnchairShape),
+            )
+        }
+        if (!store.contains(KEY_FOLDER_OPEN_SHAPE)) {
+            store.putString(
+                KEY_FOLDER_OPEN_SHAPE,
+                FolderStyleMigration.mapLegacyOpenShape(legacyShape).key,
+            )
+        }
+        if (!store.contains(KEY_FOLDER_ICON_BG_COLOR) && legacyLawnchairIconColor != null) {
+            store.putInt(KEY_FOLDER_ICON_BG_COLOR, legacyLawnchairIconColor)
+        }
+        if (!store.contains(KEY_FOLDER_OPEN_BG_COLOR) && legacyLawnchairOpenColor != null) {
+            store.putInt(KEY_FOLDER_OPEN_BG_COLOR, legacyLawnchairOpenColor)
+        }
+        store.putBoolean(KEY_FOLDER_STYLE_MIGRATED, true)
+        return true
+    }
+
     /** Restores every styling field to its stock default. */
     fun reset() {
         KEYS.forEach(store::remove)
@@ -143,6 +184,19 @@ class StyleStore(private val store: StyleKeyValue) {
     }
 
     fun isFolderLabelHidden(folderId: Int): Boolean = folderId in readHiddenFolderIds()
+
+    private fun readFolderIconShape(): String {
+        val explicit = store.getString(KEY_FOLDER_ICON_SHAPE)
+        if (explicit != null) return FolderIconShapeKeys.sanitize(explicit)
+        val legacy = store.getString(KEY_FOLDER_SHAPE)
+        return FolderStyleMigration.mapLegacyClosedShape(legacy, null)
+    }
+
+    private fun readFolderOpenShape(): FolderOpenShape {
+        val explicit = store.getString(KEY_FOLDER_OPEN_SHAPE)
+        if (explicit != null) return FolderOpenShape.fromKey(explicit)
+        return FolderStyleMigration.mapLegacyOpenShape(store.getString(KEY_FOLDER_SHAPE))
+    }
 
     private fun readBadgeMode(legacyLawnchairShowCount: Boolean?): BadgeMode {
         val content = store.getString(KEY_BADGE_CONTENT)
@@ -202,7 +256,9 @@ class StyleStore(private val store: StyleKeyValue) {
         const val KEY_FOLDER_ICON_BORDER_ENABLED = "upbox_folder_icon_border_enabled"
         const val KEY_FOLDER_ICON_BORDER_COLOR = "upbox_folder_icon_border_color"
         const val KEY_FOLDER_ICON_BORDER_WIDTH = "upbox_folder_icon_border_width"
+        /** Legacy Wobblechair shape key, read once for migration, never written any more. */
         const val KEY_FOLDER_SHAPE = "upbox_folder_shape"
+        const val KEY_FOLDER_ICON_SHAPE = "upbox_folder_icon_shape"
         const val KEY_FOLDER_PREVIEW_STYLE = "upbox_folder_preview_style"
         const val KEY_FOLDER_PREVIEW_STYLE_OVERRIDES =
             "upbox_folder_preview_style_overrides"
@@ -210,6 +266,9 @@ class StyleStore(private val store: StyleKeyValue) {
         const val KEY_FOLDER_OPEN_BORDER_ENABLED = "upbox_folder_open_border_enabled"
         const val KEY_FOLDER_OPEN_BORDER_COLOR = "upbox_folder_open_border_color"
         const val KEY_FOLDER_OPEN_BORDER_WIDTH = "upbox_folder_open_border_width"
+        const val KEY_FOLDER_OPEN_SHAPE = "upbox_folder_open_shape"
+        /** Internal marker: legacy folder shape/color values were already migrated once. */
+        const val KEY_FOLDER_STYLE_MIGRATED = "upbox_folder_style_migrated"
         const val KEY_HIDE_DOCK_LABELS = "upbox_hide_dock_labels"
         const val KEY_HIDDEN_FOLDER_IDS = "upbox_hidden_folder_labels"
         /** Single badge content setting replacing the two legacy counter preferences. */
@@ -232,12 +291,14 @@ class StyleStore(private val store: StyleKeyValue) {
             KEY_FOLDER_ICON_BORDER_COLOR,
             KEY_FOLDER_ICON_BORDER_WIDTH,
             KEY_FOLDER_SHAPE,
+            KEY_FOLDER_ICON_SHAPE,
             KEY_FOLDER_PREVIEW_STYLE,
             KEY_FOLDER_PREVIEW_STYLE_OVERRIDES,
             KEY_FOLDER_OPEN_BG_COLOR,
             KEY_FOLDER_OPEN_BORDER_ENABLED,
             KEY_FOLDER_OPEN_BORDER_COLOR,
             KEY_FOLDER_OPEN_BORDER_WIDTH,
+            KEY_FOLDER_OPEN_SHAPE,
             KEY_HIDE_DOCK_LABELS,
             KEY_HIDDEN_FOLDER_IDS,
             KEY_BADGE_CONTENT,

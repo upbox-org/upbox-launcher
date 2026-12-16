@@ -6,10 +6,16 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.graphics.ColorUtils
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.lawnchair.LawnchairApp
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
+import app.lawnchair.util.getCustomFolderColor
+import app.lawnchair.util.getFolderBackgroundAlpha
+import app.lawnchair.util.getFolderPreviewAlpha
 import app.upbox.style.model.BadgeContentMigration
 import app.upbox.style.model.BadgeMode
 import app.upbox.style.model.FolderPreviewStyle
@@ -73,6 +79,9 @@ object StyleRepository {
     @Volatile
     private var legacyBadgeContentChecked = false
 
+    @Volatile
+    private var legacyFolderStyleChecked = false
+
     @JvmStatic
     fun install(context: Context) {
         val application = context.applicationContext
@@ -113,6 +122,63 @@ object StyleRepository {
         }
     }
 
+    /**
+     * Migrates the old Wobblechair folder shape and Lawnchair's folder shape/color/opacity
+     * preferences once into the consolidated folder style keys. Lawnchair's own keys stay
+     * untouched in DataStore.
+     */
+    private fun ensureLegacyFolderStyleMigrated(context: Context) {
+        if (legacyFolderStyleChecked) return
+        synchronized(this) {
+            if (legacyFolderStyleChecked) return
+            val prefs2 = try {
+                PreferenceManager2.getInstance(context)
+            } catch (t: Throwable) {
+                return
+            }
+            val dataPrefs = try {
+                prefs2.getCachedPreferences()
+            } catch (t: Throwable) {
+                return
+            }
+            val legacyShape = if (dataPrefs.contains(stringPreferencesKey("folder_shape"))) {
+                try {
+                    prefs2.folderShape.firstCached(prefs2).toString()
+                } catch (t: Throwable) {
+                    return
+                }
+            } else {
+                null
+            }
+            var legacyIconColor: Int? = null
+            var legacyOpenColor: Int? = null
+            if (dataPrefs.contains(stringPreferencesKey("folder_color"))) {
+                val custom = try {
+                    getCustomFolderColor(context)
+                } catch (t: Throwable) {
+                    return
+                }
+                if (custom != 0) {
+                    legacyIconColor = ColorUtils.setAlphaComponent(
+                        custom,
+                        getFolderPreviewAlpha(context),
+                    )
+                    legacyOpenColor = ColorUtils.setAlphaComponent(
+                        custom,
+                        getFolderBackgroundAlpha(context),
+                    )
+                }
+            }
+            val migrated = store(context).migrateFolderStyle(
+                legacyLawnchairShape = legacyShape,
+                legacyLawnchairIconColor = legacyIconColor,
+                legacyLawnchairOpenColor = legacyOpenColor,
+            )
+            if (migrated) cached = null
+            legacyFolderStyleChecked = true
+        }
+    }
+
     @JvmStatic
     fun config(context: Context): StyleConfig {
         install(context)
@@ -124,6 +190,7 @@ object StyleRepository {
         cached?.let { return it }
         val context = requireContext(null)
         ensureLegacyBadgeContentMigrated(context)
+        ensureLegacyFolderStyleMigrated(context)
         val loaded = store(context).read()
         cached = loaded
         return loaded

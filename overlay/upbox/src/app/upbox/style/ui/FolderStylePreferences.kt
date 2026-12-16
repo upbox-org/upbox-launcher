@@ -34,9 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.lawnchair.icons.shape.PathShapeDelegate
-import app.lawnchair.preferences2.PreferenceManager2
-import app.lawnchair.preferences2.firstCached
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
@@ -46,17 +43,19 @@ import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
+import app.lawnchair.ui.preferences.destinations.iconShapeEntries
 import app.lawnchair.util.getFolderBackgroundAlpha
 import app.lawnchair.util.resolveFolderBackgroundColor
 import app.lawnchair.util.resolveFolderPreviewColor
+import app.upbox.style.StyleHooks
 import app.upbox.style.StyleRepository
+import app.upbox.style.model.FolderIconShapeKeys
+import app.upbox.style.model.FolderOpenShape
 import app.upbox.style.model.FolderPreviewLayout
 import app.upbox.style.model.FolderPreviewStyle
-import app.upbox.style.model.FolderShapeOption
 import app.upbox.style.model.FolderStyleConfig
 import app.upbox.style.model.StyleConfig
 import com.android.launcher3.R
-import com.android.launcher3.graphics.ShapeDelegate
 import com.android.launcher3.graphics.ThemeManager
 import androidx.core.graphics.ColorUtils
 import kotlin.math.min
@@ -105,6 +104,29 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
             heading = stringResource(R.string.upbox_folder_icon_section),
             description = stringResource(R.string.upbox_folder_icon_section_description),
         ) {
+            val iconShapes = iconShapeEntries(context)
+            val closedShapeEntries = buildList {
+                add(ListPreferenceEntry(FolderIconShapeKeys.FOLLOW_APP_ICON) {
+                    stringResource(R.string.upbox_folder_shape_follow_icon)
+                })
+                iconShapes.forEach { entry ->
+                    add(ListPreferenceEntry(entry.value.toString()) { entry.label() })
+                }
+                val current = config.folder.iconShape
+                if (current != FolderIconShapeKeys.FOLLOW_APP_ICON &&
+                    none { it.value == current }
+                ) {
+                    add(ListPreferenceEntry(current) {
+                        stringResource(R.string.custom)
+                    })
+                }
+            }
+            ListPreference(
+                entries = closedShapeEntries,
+                value = config.folder.iconShape,
+                onValueChange = { shape -> updateFolder { it.copy(iconShape = shape) } },
+                label = stringResource(R.string.upbox_folder_shape),
+            )
             UpboxColorPreference(
                 label = stringResource(R.string.upbox_folder_icon_background),
                 color = config.folder.iconBackgroundColor,
@@ -168,38 +190,30 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
             )
         }
 
-        PreferenceGroup(
-            heading = stringResource(R.string.upbox_folder_shape_section),
-            description = stringResource(R.string.upbox_folder_shape_section_description),
-        ) {
-            val shapeValue = config.folder.shape.takeIf { it != FolderShapeOption.STOCK }
-                ?: FolderShapeOption.FOLLOW_ICON
-            ListPreference(
-                entries = listOf(
-                    ListPreferenceEntry(FolderShapeOption.FOLLOW_ICON) {
-                        stringResource(R.string.upbox_folder_shape_follow_icon)
-                    },
-                    ListPreferenceEntry(FolderShapeOption.CIRCLE) {
-                        stringResource(R.string.upbox_folder_shape_circle)
-                    },
-                    ListPreferenceEntry(FolderShapeOption.ROUNDED_SQUARE) {
-                        stringResource(R.string.upbox_folder_shape_rounded_square)
-                    },
-                    ListPreferenceEntry(FolderShapeOption.SQUARE) {
-                        stringResource(R.string.upbox_folder_shape_square)
-                    },
-                ),
-                value = shapeValue,
-                onValueChange = { shape -> updateFolder { it.copy(shape = shape) } },
-                label = stringResource(R.string.upbox_folder_shape),
-            )
-        }
-
         val openBorderAdapter = config.folder.openBorderEnabled
         PreferenceGroup(
             heading = stringResource(R.string.upbox_folder_open_section),
             description = stringResource(R.string.upbox_folder_open_section_description),
         ) {
+            ListPreference(
+                entries = listOf(
+                    ListPreferenceEntry(FolderOpenShape.SQUARE) {
+                        stringResource(R.string.upbox_folder_open_shape_square)
+                    },
+                    ListPreferenceEntry(FolderOpenShape.ROUNDED_SQUARE) {
+                        stringResource(R.string.upbox_folder_open_shape_rounded_square)
+                    },
+                    ListPreferenceEntry(FolderOpenShape.OVAL) {
+                        stringResource(R.string.upbox_folder_open_shape_oval)
+                    },
+                    ListPreferenceEntry(FolderOpenShape.CIRCLE) {
+                        stringResource(R.string.upbox_folder_open_shape_circle)
+                    },
+                ),
+                value = config.folder.openShape,
+                onValueChange = { shape -> updateFolder { it.copy(openShape = shape) } },
+                label = stringResource(R.string.upbox_folder_open_shape),
+            )
             UpboxColorPreference(
                 label = stringResource(R.string.upbox_folder_open_background),
                 color = config.folder.openBackgroundColor,
@@ -329,17 +343,8 @@ fun FolderStylePreview(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val prefs2 = remember { PreferenceManager2.getInstance(context) }
-    val shape = remember(config.shape) {
-        when (config.shape) {
-            FolderShapeOption.STOCK -> ThemeManager.INSTANCE.get(context).folderShape
-            FolderShapeOption.FOLLOW_ICON -> PathShapeDelegate(
-                prefs2.iconShape.firstCached(prefs2),
-            )
-            FolderShapeOption.CIRCLE -> ShapeDelegate.Circle()
-            FolderShapeOption.ROUNDED_SQUARE -> ShapeDelegate.RoundedSquare(0.28f)
-            FolderShapeOption.SQUARE -> ShapeDelegate.RoundedSquare(0f)
-        }
+    val shape = remember(config.iconShape) {
+        StyleHooks.folderShape(context, config) ?: ThemeManager.INSTANCE.get(context).folderShape
     }
     val stockPreviewColor = remember {
         resolveFolderPreviewColor(context)
@@ -415,21 +420,71 @@ fun FolderStylePreview(
                         .semantics { contentDescription = openDescription },
                 ) {
                     val radius = 22.dp.toPx()
-                    val inset = config.openBorderWidthDp.dp.toPx() / 2f
-                    drawRoundRect(
-                        color = Color(openColor),
-                        topLeft = Offset(inset, inset),
-                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
-                        cornerRadius = CornerRadius(radius, radius),
+                    val borderWidth = if (config.openBorderEnabled) {
+                        config.openBorderWidthDp.dp.toPx()
+                    } else {
+                        0f
+                    }
+                    val inset = borderWidth / 2f
+                    val shapeTopLeft = Offset(inset, inset)
+                    val shapeSize = Size(
+                        size.width - inset * 2f,
+                        size.height - inset * 2f,
                     )
-                    if (config.openBorderEnabled) {
-                        drawRoundRect(
-                            color = Color(config.openBorderColor),
-                            topLeft = Offset(inset, inset),
-                            size = Size(size.width - inset * 2f, size.height - inset * 2f),
-                            cornerRadius = CornerRadius(radius, radius),
-                            style = Stroke(width = config.openBorderWidthDp.dp.toPx()),
-                        )
+                    val borderColor = Color(config.openBorderColor)
+                    when (config.openShape) {
+                        FolderOpenShape.SQUARE -> {
+                            drawRect(Color(openColor), shapeTopLeft, shapeSize)
+                            if (borderWidth > 0f) {
+                                drawRect(
+                                    color = borderColor,
+                                    topLeft = shapeTopLeft,
+                                    size = shapeSize,
+                                    style = Stroke(width = borderWidth),
+                                )
+                            }
+                        }
+                        FolderOpenShape.ROUNDED_SQUARE -> {
+                            drawRoundRect(
+                                color = Color(openColor),
+                                topLeft = shapeTopLeft,
+                                size = shapeSize,
+                                cornerRadius = CornerRadius(radius, radius),
+                            )
+                            if (borderWidth > 0f) {
+                                drawRoundRect(
+                                    color = borderColor,
+                                    topLeft = shapeTopLeft,
+                                    size = shapeSize,
+                                    cornerRadius = CornerRadius(radius, radius),
+                                    style = Stroke(width = borderWidth),
+                                )
+                            }
+                        }
+                        FolderOpenShape.OVAL -> {
+                            drawOval(Color(openColor), shapeTopLeft, shapeSize)
+                            if (borderWidth > 0f) {
+                                drawOval(
+                                    color = borderColor,
+                                    topLeft = shapeTopLeft,
+                                    size = shapeSize,
+                                    style = Stroke(width = borderWidth),
+                                )
+                            }
+                        }
+                        FolderOpenShape.CIRCLE -> {
+                            val circleRadius = min(size.width, size.height) / 2f - inset
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            drawCircle(Color(openColor), circleRadius, center)
+                            if (borderWidth > 0f) {
+                                drawCircle(
+                                    color = borderColor,
+                                    radius = circleRadius,
+                                    center = center,
+                                    style = Stroke(width = borderWidth),
+                                )
+                            }
+                        }
                     }
                     val cell = min(size.width, size.height) * 0.22f
                     val gap = cell * 0.35f
