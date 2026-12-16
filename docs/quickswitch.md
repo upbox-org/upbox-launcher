@@ -591,3 +591,180 @@ Public sources accessed 2026-12-16:
 - <https://docs.lawnchair.app/integrations/quickswitch>
 - <https://kernelsu.org/guide/module.html> and <https://kernelsu.org/guide/metamodule.html> and <https://kernelsu.org/guide/rescue-from-bootloop.html>
 - <https://github.com/KernelSU-Next/KernelSU-Next> (README, `userspace/ksud/src/module.rs`, `userspace/ksud/src/cli.rs` at dev `27f6c02a92446178d48e685abb76899e4be0562d`, and docs `website/docs/guide/metamodule.md`)
+
+## 10. Crash analysis
+
+**Incident (2026-12-16, no logs captured).** Dennis set `app.lawnchair.upbox` as Recents provider with
+the QuickSwitch fork (`4osme/j7b3y`, v4.0.4f), rebooted, and the system booted. A loop of crash
+dialogs from several different processes then made the phone unusable until
+`/data/adb/modules/quickswitch/disable` was created via adb and the phone rebooted; afterwards
+everything was normal. The crash-dialog process names/texts, the installed Wobblechair build, and
+all logcat/kernel logs are **unknown**. The ranking below is a hypothesis ranking from static
+evidence and public reports, not a confirmed diagnosis. Confidence means confidence that the entry
+is relevant to this incident (high/medium/low).
+
+### Evidence added beyond sections 1–7
+
+1. **Android 16 transition AIDL is selected by Pixel build fingerprint.**
+   `work/lawnchair/src/app/lawnchair/util/Compatibility.kt:47,121-124` defines
+   `isAndroidBaklavaInitial` only when `Build.FINGERPRINT` contains `BP2A.` or `BD1A.`. That flag
+   gates `usesAOSPBaklavaInitialRecentsTransitionAidl()` in
+   `work/quickstep/src/com/android/quickstep/SystemUiProxy.kt:1385-1410,1590-1600,1619-1626`: on
+   Android 16.0 it chooses between a manual 5-argument `IRecentTasks.startRecentsTransition` parcel
+   and the newer 6-argument layout with `WindowContainerTransaction`
+   (`work/wmshell/src/com/android/wm/shell/recents/IRecentTasks.aidl:58-60`). Non-Pixel Android 16.0
+   builds (Sony, LineageOS/iodeOS, ...) are misdetected by construction. Public issue
+   [#7532](https://github.com/LawnchairLauncher/lawnchair/issues/7532) (Sony Xperia Android 16.0)
+   shows the consequence with the same code: SystemUI logs
+   `BadParcelableException: Parcel data not fully consumed, unread size: 12` in
+   `RecentTasksController$IRecentTasksImpl.onTransact`, the recents transition never starts and
+   times out after 5000 ms. That report describes broken gestures/timeouts, **not** a boot crash
+   loop; whether the same mismatch can crash SystemUI/`system_server` during boot on iodeOS is
+   unknown. **[verified file:line + public URL; causal link to this incident unknown]**
+
+2. **Compile-time framework/SystemUI/WM Shell stubs are AOSP `android-16.0.0_r3`.**
+   `work/prebuilts/libs/README.md:12-15` lists `framework-16.jar`, `SystemUI-statsd-16.jar`,
+   `WindowManager-Shell-16.jar` and `SystemUI-core-16.jar` built from AOSP tag
+   `android-16.0.0_r3`. `work/compatLib/compatLibVBaklava` only subclasses Android 15 compat
+   (`QuickstepCompatFactoryVBaklava.java`, `ActivityOptionsCompatVBaklava.java`,
+   `ActivityManagerCompatVBaklava.java`) and has no iodeOS/LineageOS branch; the compat layer
+   selects it only by `SDK_INT >= 36`
+   (`work/systemUI/shared/src/app/lawnchair/compat/LawnchairQuickstepCompat.kt:52-62`, already in
+   section 3). Public iodeOS device table lists Fairphone 6 on iodéOS 7 (LineageOS 23, Android 16):
+   <https://iode.tech/iodeos-official-supported-devices/>. The exact iodeOS build fingerprint, QPR
+   level and SystemUI/WM Shell AIDL on Dennis's phone are **unknown**. **[verified file:line +
+   public URL; device values unknown]**
+
+3. **Public QuickSwitch reports on LineageOS 23.2 / Android 16.**
+   Lawnchair's open tracking issue
+   [#6646](https://github.com/LawnchairLauncher/lawnchair/issues/6646) lists open QuickSwitch issues
+   for Android 16. A 2026-11-10 comment there reports that on LineageOS 23.2 (Android 16) after
+   `quickswitch --ch=app.lawnchair.nightly` and reboot, Lawnchair crashed continuously
+   ("black screen, ANR, homescreen showing for a second, repeat"), the navigation bar disappeared
+   and performance collapsed until the user switched back. Issue
+   [#6071](https://github.com/LawnchairLauncher/lawnchair/issues/6071) also has a 2026-07-03
+   LineageOS 23.2 report of Lawnchair crashing when gestures are used with QuickSwitch. Neither
+   report contains a logcat/root cause, so this is symptom-level similarity only.
+   **[public URL; not proof for Dennis's phone]**
+
+4. **Known startup crash fixed before the pinned tree, plus the path that can still crash at boot.**
+   Issue [#7508](https://github.com/LawnchairLauncher/lawnchair/issues/7508) showed
+   `TouchInteractionService` crash-looping on startup with `Resources$NotFoundException` in
+   `TaskbarStashController`; PR
+   [#7634](https://github.com/LawnchairLauncher/lawnchair/pull/7634) fixed it by setting
+   `taskbar_phone_size` to 48dp in the app package. The pinned tree already contains that fix
+   (`work/lawnchair/res/values/dimens.xml:133`, read at
+   `work/quickstep/src/com/android/launcher3/taskbar/TaskbarStashController.java:321-322`), so a
+   fresh `out/upbox-0437e04.apk` should not have that exact defect; an older installed APK would be
+   a separate unknown. The boot-time path still starts at SystemUI binding
+   `TouchInteractionService`: `TISBinder.onInitialize`
+   (`work/quickstep/src/com/android/quickstep/TouchInteractionService.java:189-220`) calls
+   `initInputMonitor` (`:831-845`), which constructs `InputMonitorCompat`
+   (`work/systemUI/shared/src/com/android/systemui/shared/system/InputMonitorCompat.java:42-46`)
+   calling hidden `android.hardware.input.InputManagerGlobal.monitorGestureInput` and requiring
+   `android.permission.MONITOR_INPUT` (`work/quickstep/AndroidManifest.xml:39`); `onUserUnlocked`
+   (`TouchInteractionService.java:863-895`) runs `TaskbarManager.onUserUnlocked()` and other
+   Quickstep startup work. Exceptions on these paths are not caught by the service and kill the
+   launcher process. QuickSwitch writes the privapp allowlist and hidden-API whitelist
+   (`4osme/QuickSwitch` `module/quickswitch:276-291`), but whether those files were present, parsed
+   and effective on Dennis's iodeOS boot is **unknown**. **[verified file:line + public URLs]**
+
+5. **Other candidate causes are statically weak or ruled out.** The compat layer has no
+   package-name or signature check against `app.lawnchair.upbox` (section 3). The built APK has the
+   full Quickstep sources (section 1). QuickSwitch copies the APK to
+   `/system/priv-app/QuickSwitch-<pkg>-<rand>/...` while leaving the `/data/app` copy in place
+   (`module/quickswitch:253,261-274`; the `DATAAPKPATH` removal block is conditioned on an unset
+   variable, section 4); Android 16 behavior for that duplicate is **unknown**. **[verified
+   file:lines; duplicate-package behavior unknown]**
+
+### Ranked causes
+
+| Rank | Likely cause | Evidence | Log line(s) that would confirm it | Confidence |
+| --- | --- | --- | --- | --- |
+| 1 | Quickstep (`TouchInteractionService`, `RecentsActivity`) vs iodeOS Android 16 framework mismatch | AOSP `android-16.0.0_r3` prebuilts (`work/prebuilts/libs/README.md:12-15`); fingerprint-only Android 16.0 AIDL switch (`Compatibility.kt:47,121-124`; `SystemUiProxy.kt:1385-1410,1619-1626`; `IRecentTasks.aidl:58-60`); known `BadParcelableException` on non-Pixel Android 16 in [#7532](https://github.com/LawnchairLauncher/lawnchair/issues/7532); LineageOS 23.2 crash-loop report in [#6646](https://github.com/LawnchairLauncher/lawnchair/issues/6646); iodeOS 7 = LOS 23 Android 16 ([iode table](https://iode.tech/iodeos-official-supported-devices/)). Exact boot crash frame on iodeOS is **unknown**. | `FATAL EXCEPTION` in `app.lawnchair.upbox` (`TouchInteractionService`/`RecentsActivity`) or `com.android.systemui` with `NoSuchMethodError`/`NoSuchFieldError`/`Resources$NotFoundException`/`BadParcelableException`; `E/Binder (systemui): ... BadParcelableException: Parcel data not fully consumed` at `RecentTasksController$IRecentTasksImpl.onTransact`; `TaskAnimationManager: Recents animation start has been pending for over 5000ms`; `SystemUiProxy`/`LauncherProxyService` binder errors. | medium |
+| 2 | SystemUI or launcher process crash loop taking others with it (cascade mechanism; root trigger unknown) | Multi-process crash dialogs fit persistent SystemUI/launcher restarting; SystemUI binds `TouchInteractionService` at boot (`TouchInteractionService.java:189-220,740-895`; manifest `work/quickstep/AndroidManifest.xml:73-80`); public [#7508](https://github.com/LawnchairLauncher/lawnchair/issues/7508) shows `LauncherProxyService: Binding died of 'ComponentInfo{.../com.android.quickstep.TouchInteractionService}', try reconnecting`; [#6646](https://github.com/LawnchairLauncher/lawnchair/issues/6646) reports ANR/navbar loss/crash loop on LOS 23.2. Whether other processes crashed independently or were dragged down is **unknown**. | Repeating `FATAL EXCEPTION` blocks for `app.lawnchair.upbox` and/or `com.android.systemui` (or other processes), `LauncherProxyService: Binding died of ...`, `ActivityManager: Process ... has died`, `ANR in ...`; the first fatal stack identifies the trigger. | high |
+| 3 | Missing privapp-permissions or hidden-API allowlist entry for `app.lawnchair.upbox` | Boot path needs hidden `InputManagerGlobal.monitorGestureInput` (`InputMonitorCompat.java:42-46`) and `MONITOR_INPUT` (`quickstep/AndroidManifest.xml:39`); QuickSwitch writes `privapp-permissions-app.lawnchair.upbox.xml` and `<pkg>-hiddenapi-package-whitelist.xml` (`module/quickswitch:276-291`), but presence/effectiveness on iodeOS and KernelSU-Next mount state are **unknown**; section 2 lists other privileged permissions. | `FATAL EXCEPTION` in `TouchInteractionService` at `initInputMonitor`/`InputMonitorCompat.<init>` with `SecurityException: Permission Denial: ... requires android.permission.MONITOR_INPUT` or `NoSuchMethodError`/`NoSuchFieldError` for `InputManagerGlobal.monitorGestureInput`; `PackageManager: Privileged permission ... for package app.lawnchair.upbox ... not in privapp-permissions allowlist` / `PermissionManagerService` privapp violation; `Accessing hidden ...` warnings. | medium |
+| 4 | Systemized copy vs user copy conflict (two APKs, same package) | QuickSwitch systemizes one copy into `/system/priv-app/QuickSwitch-...apk` and leaves the `/data/app` copy (`module/quickswitch:253,261-274`); Android 16 duplicate/systemized update behavior is **unknown** (section 5). No evidence in this incident that both copies conflicted; could also demote the active copy out of priv-app and cause row 3. | `PackageManager` scan/duplicate/signature lines naming `app.lawnchair.upbox` or `QuickSwitch-app.lawnchair.upbox-*`/`DuplicatePackage`; `dumpsys package app.lawnchair.upbox` showing a `/data/app/...` `codePath` without privileged flags while `/system/priv-app/...` copy exists (exact PM log wording on Android 16 **unknown**). | low |
+| 5 | Package or signature checks in the compat layer | Section 3 verified no self-package/signature check in `compatLib`/`LawnchairQuickstepCompat.kt:52-62`; `LawnchairApp.checkRecentsComponent()` uses runtime `packageName` (`LawnchairApp.kt:253-275`); QuickSwitch `--ch` accepts arbitrary package and hardcodes `com.android.quickstep.RecentsActivity` (`module/quickswitch:242-253,302-305`). Only platform signature/overlay trust and signature-only permission grants remain possible, not compat-layer code. | Absence of a compat-layer signature exception; if present: `FATAL EXCEPTION` with `SecurityException`/`signature` or `PackageManager: ... signatures do not match`; `config_recentsComponentName (...) is not Lawnchair, disabling recents` (`LawnchairApp.kt:270`) would mean detection/package mismatch (not crash). | low |
+| 6 | A build without Quickstep sources (ruled out for the documented build) | Section 1 verified `assembleLawnWithQuickstepGithubRelease`, `withQuickstep` source sets, and the built APK contains 941 `com.android.quickstep.*` classes including `TouchInteractionService`/`RecentsActivity`; `out/upbox-0437e04.apk` manifest has both components. Only installing a different/wrong APK could invalidate this (**unknown** which APK was installed). | `ClassNotFoundException: com.android.quickstep.TouchInteractionService` / `RecentsActivity`, `Unable to instantiate service com.android.quickstep.TouchInteractionService`, `ActivityNotFoundException`, or missing component in `dumpsys package`. | low |
+
+### Still unknown
+
+- Which process produced the first fatal exception, which other processes showed dialogs, and the
+  exact dialog texts; no logcat, pstore/console-ramoops or tombstone was captured.
+- Which Wobblechair APK/versionCode was installed and whether it was the fresh
+  `out/upbox-0437e04.apk`; whether Wobblechair was also the default Home app; gesture vs 3-button
+  navigation mode; whether taskbar was enabled.
+- iodeOS build fingerprint, `SDK_INT`/`SDK_INT_FULL` and whether its SystemUI/WM Shell uses the
+  Android 16.0-initial or newer AIDL; whether iodeOS modified any hidden API/SystemUI resource
+  used by Quickstep.
+- Whether QuickSwitch `--ch` succeeded cleanly, what `module/quickswitch` logs/`/sdcard/Documents/quickswitch/`
+  contain, whether the overlay/priv-app copy/allowlist XMLs were actually mounted and parsed, and
+  which APK copy (`/data/app` vs `/system/priv-app`) PackageManager selected.
+- KernelSU-Next version/metamodule state and whether SELinux denied any access to the module files.
+
+## 11. Attempt checklist
+
+Work through in order; stop and roll back at the first sign of a crash-dialog loop. Logs may
+contain personal data: the capture helper writes only to `~/qs-logs` (never inside this repo), and
+logs must never be committed or shared unreviewed.
+
+1. **Wobblechair backup first.** Create a current Wobblechair backup (Settings > Backup and
+   restore) and verify the backup file exists; also keep a full device backup if available. Record
+   the installed APK path/versionCode (`adb shell dumpsys package app.lawnchair.upbox | grep -E
+   'versionCode|versionName|codePath'`) and keep the APK file used for the test.
+2. **Keep the stock launcher.** Confirm the stock launcher is installed and enabled (Settings >
+   Apps > Default apps > Home app shows it) and do not uninstall or freeze it. Note how to switch
+   the Home app back.
+3. **Start capture before activation.** On Dennis's computer, from this repo:
+   ```bash
+   ./scripts/quickswitch-capture.sh
+   ```
+   The script checks that `adb` exists and that exactly one authorized device is listed, then runs
+   `adb logcat -b all -v threadtime` into `~/qs-logs/<timestamp>.log`; Ctrl-C stops it and prints
+   `PASS` or `FAIL` with the log path. Because `adb logcat` ends when USB drops during reboot, start
+   the script again as soon as adb sees the phone after reboot and keep it running through
+   unlock/any crash loop.
+4. **Record state and old QuickSwitch logs before changing anything** (second terminal):
+   ```bash
+   adb shell pm path app.lawnchair.upbox
+   adb shell getprop ro.build.version.sdk
+   adb shell getprop ro.build.fingerprint
+   adb shell su -c 'ksud module list'
+   adb shell su -c 'cmd overlay list | grep -i QuickSwitch'
+   adb shell ls -la /sdcard/Documents/quickswitch/ 2>/dev/null
+   ```
+   If `/sdcard/Documents/quickswitch/` still holds logs from the failed 2026-12-16 attempt, copy
+   them off and inspect them (QuickSwitch copies module logs there on invocation).
+5. **Activate:**
+   ```bash
+   adb shell su -c '/data/adb/modules/quickswitch/quickswitch --ch=app.lawnchair.upbox'
+   adb shell su -c reboot
+   ```
+   Keep capture running/restart it when adb reconnects; let the system boot and watch the log for
+   the first fatal exception. If the phone becomes unusable, stop and roll back immediately:
+   ```bash
+   # Rollback option A: disable the module via ksud
+   adb shell su -c 'ksud module disable quickswitch'
+   adb shell su -c reboot
+
+   # Rollback option B: create the disable file directly
+   adb shell su -c 'touch /data/adb/modules/quickswitch/disable'
+   adb shell su -c reboot
+   ```
+   (`/data/adb/modules/quickswitch/quickswitch --reset` also removes overlay/privapp copy/allowlists;
+   existing section 7 notes `--reset` deletes `disable`, so reset first and then disable if a full
+   rollback is wanted. If adb is unavailable, use KernelSU-Next safe mode/recovery as in section 7.)
+6. **Stop capture with Ctrl-C** and note the printed `PASS: log saved to ...` path. Keep the log
+   outside git; never commit or share it unreviewed.
+7. **Find the first fatal exception** (replace `$LOG` with the printed path):
+   ```bash
+   LOG=~/qs-logs/<timestamp>.log
+   grep -nE 'FATAL EXCEPTION|AndroidRuntime|avc: denied|PackageManager|privapp-permissions|Privileged permission' "$LOG" | head -100
+   grep -nE 'app\.lawnchair\.upbox|com\.android\.systemui|TouchInteractionService|RecentsActivity|LauncherProxyService|BadParcelableException|NoSuchMethodError|NoSuchFieldError|SecurityException|Resources\$NotFoundException|ANR in' "$LOG" | head -100
+   ```
+   Open the log around the earliest `FATAL EXCEPTION` / `AndroidRuntime` line and record the process
+   name, exception, stack frames, any `PackageManager`/privapp-permission line and any
+   `avc: denied` line. Also record whether the first crash is in `app.lawnchair.upbox`,
+   `com.android.systemui` or another process, and whether `cmd overlay list` showed the QuickSwitch
+   overlay enabled after reboot.

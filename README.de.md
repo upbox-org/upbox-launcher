@@ -8,6 +8,8 @@ Icon by Dennis (upbox-org).
 
 Recents-Anbieter über QuickSwitch auf Android 16 (Untersuchung, Einrichtung, Rückbau und Overview-Karte, englisch): [docs/quickswitch.md](docs/quickswitch.md).
 
+Kurzfassung Crashanalyse (16.12.2026, keine Logs): Wahrscheinlichste Auslöser sind ein Quickstep-/Android-16-Framework-Mismatch auf iodéOS (u. a. fingerprint-abhängige Recents-AIDL und bekannte Lawnchair-16-QuickSwitch-Crashmeldungen auf LineageOS 23.2) sowie eine davon ausgelöste SystemUI-/Launcher-Crash-Schleife. Fehlende Privapp-/Hidden-API-Allowlist-Einträge sind mittel wahrscheinlich; Konflikt zwischen systemisierter und Daten-App-Kopie sowie Paket-/Signaturprüfungen sind schwach belegt, ein Build ohne Quickstep ist ausgeschlossen. Vor dem nächsten Versuch Backup anlegen, Stock-Launcher behalten, `scripts/quickswitch-capture.sh` starten (schreibt nur nach `~/qs-logs`, nie ins Repo) und Logs nie ungeprüft teilen oder committen; Ablauf, Rollback und Suchmuster stehen in [docs/quickswitch.md](docs/quickswitch.md).
+
 Persönlicher Lawnchair-Build als Overlay – ohne Fork der Lawnchair-Historie.
 Upstream bleibt unangetastet; eigene Änderungen liegen als neue Dateien und als
 minimale, markierte Hooks auf einem gepinnten Commit.
