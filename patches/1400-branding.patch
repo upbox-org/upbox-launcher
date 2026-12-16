@@ -1,0 +1,192 @@
+diff --git a/AndroidManifest-common.xml b/AndroidManifest-common.xml
+index efaca3a..74debdb 100644
+--- a/AndroidManifest-common.xml
++++ b/AndroidManifest-common.xml
+@@ -74,6 +74,7 @@
+     <uses-permission android:name="${applicationId}.permission.WRITE_SETTINGS" />
+     <uses-permission android:name="${applicationId}.permission.GRID_CONTROL" />
+ 
++    <!-- upbox: begin - Wobblechair adaptive launcher icon -->
+     <application
+         android:backupAgent="com.android.launcher3.LauncherBackupAgent"
+         android:name="app.lawnchair.LawnchairApp"
+@@ -81,12 +82,14 @@
+         android:backupInForeground="true"
+         android:fullBackupContent="@xml/backupscheme"
+         android:hardwareAccelerated="true"
+-        android:icon="@drawable/ic_launcher_home"
++        android:icon="@mipmap/upbox_ic_launcher"
++        android:roundIcon="@mipmap/upbox_ic_launcher_round"
+         android:label="@string/derived_app_name"
+         android:largeHeap="@bool/config_largeHeap"
+         android:restoreAnyVersion="true"
+         android:supportsRtl="true"
+         tools:replace="android:label">
++    <!-- upbox: end -->
+ 
+         <!-- Intent received when a session is committed -->
+         <receiver
+diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
+index 65fa350..ae9d5d6 100644
+--- a/lawnchair/AndroidManifest.xml
++++ b/lawnchair/AndroidManifest.xml
+@@ -87,15 +87,17 @@
+             android:name="preloaded_fonts"
+             android:resource="@array/preloaded_fonts" />
+ 
++        <!-- upbox: begin - Wobblechair settings icon -->
+         <activity
+             android:name="app.lawnchair.ui.preferences.PreferenceActivity"
+             android:autoRemoveFromRecents="true"
+             android:exported="true"
+             android:label="@string/settings_button_text"
+-            android:icon="@mipmap/ic_settings"
++            android:icon="@mipmap/upbox_ic_launcher"
+             android:theme="@style/Theme.Lawnchair"
+             android:windowSoftInputMode="adjustResize"
+             android:enableOnBackInvokedCallback="true">
++        <!-- upbox: end -->
+             <intent-filter android:priority="1">
+                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                 <category android:name="android.intent.category.DEFAULT" />
+@@ -109,12 +111,14 @@
+             </intent-filter>
+         </activity>
+ 
++        <!-- upbox: begin - Wobblechair shortcut activity icon -->
+         <activity
+             android:label="@string/lawnchair_actions"
+-            android:icon="@mipmap/ic_launcher_home"
++            android:icon="@mipmap/upbox_ic_launcher"
+             android:name="app.lawnchair.gestures.ui.LawnchairShortcutActivity"
+             android:exported="true"
+             android:theme="@style/Theme.Lawnchair">
++        <!-- upbox: end -->
+             <intent-filter>
+                 <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                 <category android:name="android.intent.category.DEFAULT" />
+diff --git a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt
+index 9a6bc0e..15db129 100644
+--- a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt
++++ b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt
+@@ -37,7 +37,7 @@ import kotlinx.serialization.Transient
+ sealed class GestureHandlerConfig {
+ 
+     @get:DrawableRes
+-    open val iconRes: Int = R.drawable.ic_launcher_home
++    open val iconRes: Int = R.mipmap.upbox_ic_launcher // upbox: Wobblechair icon
+ 
+     abstract fun getIcon(context: Context): Icon
+     abstract fun getLabel(context: Context): String
+diff --git a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerOption.kt b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerOption.kt
+index 833f4fc..f22e633 100644
+--- a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerOption.kt
++++ b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerOption.kt
+@@ -34,7 +34,7 @@ sealed class GestureHandlerOption(
+ 
+     data object OpenApp : GestureHandlerOption(
+         R.string.gesture_handler_open_app_option,
+-        R.drawable.ic_launcher_home,
++        R.mipmap.upbox_ic_launcher, // upbox: Wobblechair icon
+         GestureHandlerConfig.OpenApp::class.java,
+     ) {
+         override suspend fun buildConfig(activity: Activity): GestureHandlerConfig? {
+diff --git a/lawnchair/src/app/lawnchair/search/adapter/SearchTargetFactory.kt b/lawnchair/src/app/lawnchair/search/adapter/SearchTargetFactory.kt
+index 3c63c3b..6f715f4 100644
+--- a/lawnchair/src/app/lawnchair/search/adapter/SearchTargetFactory.kt
++++ b/lawnchair/src/app/lawnchair/search/adapter/SearchTargetFactory.kt
+@@ -219,7 +219,7 @@ class SearchTargetFactory(
+             id,
+             context.getString(R.string.all_apps_search_market_message),
+         )
+-            .setIcon(Icon.createWithResource(context, R.drawable.ic_launcher_home))
++            .setIcon(Icon.createWithResource(context, R.mipmap.upbox_ic_launcher)) // upbox: Wobblechair icon
+             .setIntent(PackageManagerHelper.getMarketSearchIntent(context, query))
+             .build()
+         val extras = bundleOf(
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/PreferenceViewModel.kt b/lawnchair/src/app/lawnchair/ui/preferences/PreferenceViewModel.kt
+index af38518..ae66609 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/PreferenceViewModel.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/PreferenceViewModel.kt
+@@ -57,7 +57,7 @@ class PreferenceViewModel(private val app: Application) :
+                 )
+             }
+         val lawnchairIcon = CustomAdaptiveIconDrawable.wrapNonNull(
+-            ContextCompat.getDrawable(app, R.drawable.ic_launcher_home)!!,
++            ContextCompat.getDrawable(app, R.mipmap.upbox_ic_launcher)!!, // upbox: Wobblechair icon
+         )
+         val defaultIconPack = IconPackInfo(
+             name = app.getString(R.string.system_icons),
+@@ -83,7 +83,7 @@ class PreferenceViewModel(private val app: Application) :
+                 )
+             }
+         val lawnchairIcon = CustomAdaptiveIconDrawable.wrapNonNull(
+-            ContextCompat.getDrawable(app, R.drawable.ic_launcher_home)!!,
++            ContextCompat.getDrawable(app, R.mipmap.upbox_ic_launcher)!!, // upbox: Wobblechair icon
+         )
+         var defaultIconPack = listOf(
+             IconPackInfo(
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt b/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
+index 2e7d551..64175ff 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
+@@ -112,7 +112,7 @@ fun About(
+                 horizontalArrangement = Arrangement.Center,
+             ) {
+                 Image(
+-                    painter = painterResource(id = R.drawable.ic_launcher_home_comp),
++                    painter = painterResource(id = R.drawable.upbox_ic_launcher_comp), // upbox: Wobblechair icon
+                     contentDescription = null,
+                     modifier = Modifier
+                         .size(72.dp)
+diff --git a/quickstep/AndroidManifest-launcher.xml b/quickstep/AndroidManifest-launcher.xml
+index 8cae175..7c85b2b 100644
+--- a/quickstep/AndroidManifest-launcher.xml
++++ b/quickstep/AndroidManifest-launcher.xml
+@@ -31,18 +31,20 @@
+     Refer comments around specific entries on how to extend individual components.
+     -->
+ 
++    <!-- upbox: begin - Wobblechair adaptive launcher icon -->
+     <application
+         android:name="app.lawnchair.LawnchairApp"
+         android:backupAgent="com.android.launcher3.LauncherBackupAgent"
+         android:fullBackupOnly="true"
+         android:fullBackupContent="@xml/backupscheme"
+         android:hardwareAccelerated="true"
+-        android:icon="@drawable/ic_launcher_home"
++        android:icon="@mipmap/upbox_ic_launcher"
+         android:label="@string/derived_app_name"
+         android:theme="@style/AppTheme"
+         android:largeHeap="@bool/config_largeHeap"
+         android:restoreAnyVersion="true"
+         android:supportsRtl="true" >
++    <!-- upbox: end -->
+ 
+         <!--
+         Main launcher activity. When extending only change the name, and keep all the
+diff --git a/quickstep/AndroidManifest.xml b/quickstep/AndroidManifest.xml
+index f159638..0207327 100644
+--- a/quickstep/AndroidManifest.xml
++++ b/quickstep/AndroidManifest.xml
+@@ -56,17 +56,19 @@
+     <permission android:name="${applicationId}.permission.START_WIDGET_PICKER_ACTIVITY"
+         android:protectionLevel="signature|privileged" />
+ 
++    <!-- upbox: begin - Wobblechair adaptive launcher icon -->
+     <application android:backupAgent="com.android.launcher3.LauncherBackupAgent"
+          android:enableOnBackInvokedCallback="true"
+          android:fullBackupOnly="true"
+          android:fullBackupContent="@xml/backupscheme"
+          android:hardwareAccelerated="true"
+-         android:icon="@drawable/ic_launcher_home"
++         android:icon="@mipmap/upbox_ic_launcher"
+          android:label="@string/derived_app_name"
+          android:theme="@style/AppTheme"
+          android:largeHeap="@bool/config_largeHeap"
+          android:restoreAnyVersion="true"
+          android:supportsRtl="true">
++    <!-- upbox: end -->
+ 
+         <service android:name="com.android.quickstep.TouchInteractionService"
+              android:permission="android.permission.STATUS_BAR_SERVICE"

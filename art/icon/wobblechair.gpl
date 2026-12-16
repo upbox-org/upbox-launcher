@@ -1,0 +1,14 @@
+GIMP Palette
+Name: Wobblechair
+Columns: 5
+#
+ 30  27  46	Background
+ 14  12  23	Floor shadow
+ 20  17  31	Outline
+138  75  42	Wood dark
+201 119  59	Wood mid
+242 165  65	Wood light
+255 211 138	Wood highlight
+ 46 140 134	Accent dark
+ 79 209 197	Accent light
+232 226 208	Coaster

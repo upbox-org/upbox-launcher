@@ -1,5 +1,9 @@
 # Wobblechair
 
+<img src="art/icon/icon-192.png" width="192" height="192" alt="Wobblechair app icon">
+
+Icon by Dennis (upbox-org).
+
 A mostly vibe-coded Lawnchair fork. It works, mostly.
 
 Most of the code is AI-generated; changes are reviewed and tested on a real device before release.
@@ -586,6 +590,28 @@ investigation and integration details.
 
 Together 55 changed lines (budget 150).
 
+## App icon
+
+The launcher icon is Dennis's 54×54 pixel-art W (`art/icon/foreground.png`, palette `art/icon/wobblechair.gpl`, drawing guide `art/icon/guide-54.png`), converted into pixel-sharp Android VectorDrawables (1 px = 2 dp in the 108 dp adaptive canvas) in `overlay/upbox/res`: `upbox_ic_launcher_foreground`, `upbox_ic_launcher_monochrome`, colour `upbox_ic_launcher_background` and the adaptive icons `upbox_ic_launcher` / `upbox_ic_launcher_round` with background, foreground and monochrome layers. `scripts/icon/regenerate.sh` regenerates these resources from `art/icon/foreground.png` and fails on semi-transparency or safe-zone warnings; the generator scripts (`png2vd.py`, `preview.py`, `make_guide.py`) live in `scripts/icon/`, and the drawing guide/README is in `art/icon/README.md` (German original: `art/icon/README.de.md`).
+
+The manifest points `android:icon` to `@mipmap/upbox_ic_launcher` and `android:roundIcon` to `@mipmap/upbox_ic_launcher_round`. `minSdk` is 26, so adaptive icons need no legacy PNG fallback; debug builds use the same manifest/resources and differ only by their `.debug` package suffix. Upstream Lawnchair icon files are kept untouched. Patch `1400-branding` also replaces the Lawnchair logo shown as the app's own identity on the About screen, settings/shortcut activities, System icons pack placeholder, market search result and gesture action icons; Lawnchair attribution text and licence notices are unchanged. The unbuilt `nightly`/`go` source sets and the legacy root `AndroidManifest.xml` keep their upstream icon references.
+
+### Upstream hooks
+
+| File | Lines | Content |
+| --- | --- | --- |
+| `AndroidManifest-common.xml` | 77, 85–86, 92 | `icon`/`roundIcon` to the `upbox_` adaptive icon |
+| `quickstep/AndroidManifest-launcher.xml` | 34, 41, 47 | `icon` to the `upbox_` adaptive icon |
+| `quickstep/AndroidManifest.xml` | 59, 65, 71 | `icon` to the `upbox_` adaptive icon |
+| `lawnchair/AndroidManifest.xml` | 90, 96, 100, 114, 117, 121 | settings and shortcut activity icons |
+| `About.kt` | 115 | About header uses `upbox_ic_launcher_comp` |
+| `PreferenceViewModel.kt` | 60, 86 | System icons pack placeholder uses `upbox_ic_launcher` |
+| `SearchTargetFactory.kt` | 222 | market search result icon |
+| `GestureHandlerConfig.kt` | 40 | default gesture handler icon |
+| `GestureHandlerOption.kt` | 37 | Open app gesture option icon |
+
+Together 33 changed lines (budget 40).
+
 ## Patch stack
 
 Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is authoritative; they are applied lexicographically. One topic may have multiple patches (`0010-badge-drawable`, `0011-badge-...`). Each patch may change any upstream file, even if other patches already touched the same file.
@@ -607,6 +633,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `1100`–`1199` | fallbackicons | 80 |
 | `1200`–`1299` | data | 150 |
 | `1300`–`1399` | smartspace | 150 |
+| `1400`–`1499` | branding | 40 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 

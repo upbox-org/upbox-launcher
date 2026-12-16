@@ -1,5 +1,9 @@
 # upbox-launcher
 
+<img src="art/icon/icon-192.png" width="192" height="192" alt="Wobblechair App-Icon">
+
+Icon by Dennis (upbox-org).
+
 > Deutsche Fassung (ergänzend). Die primäre, aktuelle Dokumentation ist [README.md](README.md).
 
 Persönlicher Lawnchair-Build als Overlay – ohne Fork der Lawnchair-Historie.
@@ -835,6 +839,14 @@ TTF-Dateien zusammen 311.564 Bytes (rund 304 KiB).
 | `FontPreference.kt` | 29–36 | Beschreibung der gewählten Schrift nutzt die Fontsource-Vorschau |
 | `FontSelectionPreference.kt` | 224–230, 326–332 | Picker-Vorschau mit Lade-, Fehler- und Fehlt-Zustand |
 
+## App-Icon
+
+Das Launcher-Icon ist Dennis' 54×54-Pixel-Art-W (`art/icon/foreground.png`, Palette `art/icon/wobblechair.gpl`, Zeichenhilfe `art/icon/guide-54.png`), umgewandelt in pixelscharfe Android-VectorDrawables (1 px = 2 dp auf der 108-dp-Leinwand des adaptiven Icons) unter `overlay/upbox/res`: `upbox_ic_launcher_foreground`, `upbox_ic_launcher_monochrome`, Farbe `upbox_ic_launcher_background` sowie die adaptiven Icons `upbox_ic_launcher` / `upbox_ic_launcher_round` mit Hintergrund-, Vordergrund- und Monochrome-Ebene. `scripts/icon/regenerate.sh` erzeugt diese Ressourcen aus `art/icon/foreground.png` neu und bricht bei Warnungen zu Halbtransparenz oder Sicherheitszone ab; die Generator-Skripte (`png2vd.py`, `preview.py`, `make_guide.py`) liegen in `scripts/icon/`, Zeichenhilfe und englische Anleitung in `art/icon/README.md` (deutsches Original: `art/icon/README.de.md`).
+
+Das Manifest verweist bei `android:icon` auf `@mipmap/upbox_ic_launcher` und bei `android:roundIcon` auf `@mipmap/upbox_ic_launcher_round`. `minSdk` ist 26, daher brauchen adaptive Icons keinen alten PNG-Fallback; Debug-Builds nutzen dasselbe Manifest und dieselben Ressourcen und unterscheiden sich nur durch das Paket-Suffix `.debug`. Die Icon-Dateien von Lawnchair bleiben unangetastet. Patch `1400-branding` ersetzt außerdem das Lawnchair-Logo als App-Identität auf dem Über-Bildschirm, bei Einstellungen-/Kurzbefehl-Aktivitäten, im Platzhalter für das System-Icon-Pack, im Markt-Suchergebnis und bei Gestenaktions-Symbolen; Lawnchair-Attributionstexte und Lizenzhinweise bleiben unverändert. Die nicht gebauten `nightly`/`go`-Source-Sets und das alte Root-`AndroidManifest.xml` behalten ihre Upstream-Icon-Verweise.
+
+Die 33 geänderten Upstream-Zeilen (Budget 40) stehen in der englischen README.
+
 ## Patch-Stack
 
 Die Patches bilden einen geordneten Stapel. Maßgeblich ist der Dateiname
@@ -859,6 +871,8 @@ bereits angefasst haben.
 | `1000`–`1099` | search | 150 |
 | `1100`–`1199` | fallbackicons | 80 |
 | `1200`–`1299` | data | 150 |
+| `1300`–`1399` | smartspace | 150 |
+| `1400`–`1499` | branding | 40 |
 
 `patches/BUDGETS` enthält diese Bereiche. `mkpatch.sh` verweigert Namen außerhalb
 der Bereiche und leere Diffs; `patch-stats.sh` prüft die Budgets.
