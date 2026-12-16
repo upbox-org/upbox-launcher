@@ -135,6 +135,13 @@ Suggested reading paths:
 - Building, patching or releasing: read [docs/development.md](docs/development.md).
 - Recents provider on Android 16: see [docs/quickswitch.md](docs/quickswitch.md).
 
+## Recents provider
+
+Wobblechair as Recents provider on Android 16 uses QuickSwitch plus the KernelSU module
+[`tools/kernelsu/upbox_recents_overlay`](tools/kernelsu/upbox_recents_overlay/README.md). The module
+README covers root cause, requirements, adb install, verification and rescue. Background:
+[docs/quickswitch.md](docs/quickswitch.md).
+
 ## Credits and License
 
 - **Lawnchair 16-dev:** [LawnchairLauncher/lawnchair](https://github.com/LawnchairLauncher/lawnchair), GPL-3.0, which builds on Android's Launcher3. The pinned upstream checkout's `LICENSE.txt` carries the Apache License 2.0 for the Lawnchair/Launcher3 base.

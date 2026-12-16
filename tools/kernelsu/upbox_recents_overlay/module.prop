@@ -1,0 +1,6 @@
+id=upbox_recents_overlay
+name=Wobblechair Recents Overlay
+version=v0.1
+versionCode=1
+author=Dennis
+description=Bindet das QuickSwitch-Overlay per eigenem tmpfs an Magic Mount vorbei ein, damit es nicht ausgehaengt wird.
