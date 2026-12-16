@@ -1,8 +1,5 @@
 # Wobblechair
 
-<img src="art/icon/icon-192.png" width="192" height="192" alt="Wobblechair app icon">
-
-Icon by Dennis (upbox-org).
 
 A mostly vibe-coded Lawnchair fork. It works, mostly.
 
