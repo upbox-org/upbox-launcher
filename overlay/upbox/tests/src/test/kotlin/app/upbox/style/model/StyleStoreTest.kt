@@ -268,7 +268,7 @@ class StyleStoreTest {
 
         store.write(StyleConfig(folder = FolderStyleConfig(previewStyle = FolderPreviewStyle.STACK)))
         val stack = assertNotNull(placementFor(7))
-        assertEquals(0.54f, stack.scale, 0.001f)
+        assertEquals(0.68f, stack.scale, 0.001f)
 
         store.write(
             StyleConfig(
@@ -328,6 +328,52 @@ class StyleStoreTest {
             ),
         )
         assertTrue(second.hidden)
+        assertEquals(50f, second.transX + second.scale * 50f, 0.001f)
+        assertEquals(50f, second.transY + second.scale * 50f, 0.001f)
+    }
+
+    @Test
+    fun `hidden preview items beyond maxNumItems stay hidden and centered`() {
+        for (styleAndMax in listOf(
+            FolderPreviewStyle.STACK to 3,
+            FolderPreviewStyle.FIRST_APP to 1,
+        )) {
+            val (style, maxVisible) = styleAndMax
+            for (index in 0 until 4) {
+                val placement = assertNotNull(
+                    FolderPreviewLayout.placement(
+                        style = style,
+                        index = index,
+                        count = 4,
+                        availableSpace = 200f,
+                        intrinsicIconSize = 100f,
+                        rtl = false,
+                    ),
+                )
+                assertEquals(index >= maxVisible, placement.hidden)
+                if (placement.hidden) {
+                    // Hidden items are not drawn and their animation anchor is the preview center.
+                    assertEquals(100f, placement.transX + placement.scale * 50f, 0.001f)
+                    assertEquals(100f, placement.transY + placement.scale * 50f, 0.001f)
+                    assertEquals(0.88f, placement.scale, 0.001f)
+                }
+            }
+        }
+        for (index in 1 until 4) {
+            val hidden = assertNotNull(
+                FolderPreviewLayout.placement(
+                    style = FolderPreviewStyle.FIRST_APP,
+                    index = index,
+                    count = 2,
+                    availableSpace = 100f,
+                    intrinsicIconSize = 100f,
+                    rtl = false,
+                ),
+            )
+            assertTrue(hidden.hidden)
+            assertEquals(50f, hidden.transX + hidden.scale * 50f, 0.001f)
+            assertEquals(0.51f, hidden.scale, 0.001f)
+        }
     }
 
     @Test
@@ -350,13 +396,40 @@ class StyleStoreTest {
         assertTrue(placements[3].hidden)
         assertNotEquals(placements[0].transX, placements[1].transX)
         assertNotEquals(placements[1].transY, placements[2].transY)
+        // Larger stack preview scales than the previous 0.54/0.50/0.48 set.
+        assertEquals(0.68f, placements[0].scale, 0.001f)
+        assertEquals(0.62f, placements[1].scale, 0.001f)
+        assertEquals(0.56f, placements[2].scale, 0.001f)
         assertTrue(placements[0].scale > placements[1].scale)
         assertTrue(placements[1].scale > placements[2].scale)
-        // Comparable to the grid preview (~0.44-0.51) with a clear diagonal offset.
-        assertTrue(placements[2].scale >= 0.45f)
         val centers = placements.take(3).map { it.transX + it.scale * 50f }
-        assertTrue(centers[1] - centers[0] >= 16f)
-        assertTrue(centers[2] - centers[1] >= 16f)
+        assertTrue(centers[1] - centers[0] >= 18.9f)
+        assertTrue(centers[2] - centers[1] >= 18.9f)
+        val twoApps = (0 until 2).map { index ->
+            assertNotNull(
+                FolderPreviewLayout.placement(
+                    style = FolderPreviewStyle.STACK,
+                    index = index,
+                    count = 2,
+                    availableSpace = 100f,
+                    intrinsicIconSize = 100f,
+                    rtl = false,
+                ),
+            )
+        }
+        assertEquals(0.72f, twoApps[0].scale, 0.001f)
+        assertEquals(0.64f, twoApps[1].scale, 0.001f)
+        val oneApp = assertNotNull(
+            FolderPreviewLayout.placement(
+                style = FolderPreviewStyle.STACK,
+                index = 0,
+                count = 1,
+                availableSpace = 100f,
+                intrinsicIconSize = 100f,
+                rtl = false,
+            ),
+        )
+        assertEquals(0.74f, oneApp.scale, 0.001f)
 
         val rtl = assertNotNull(
             FolderPreviewLayout.placement(
@@ -369,6 +442,55 @@ class StyleStoreTest {
             ),
         )
         assertNotEquals(placements[0].transX, rtl.transX)
+    }
+
+    @Test
+    fun `open and close animation anchors use preview centers and valid positions`() {
+        for (style in listOf(FolderPreviewStyle.STACK, FolderPreviewStyle.FIRST_APP)) {
+            for (index in 0 until 4) {
+                val placement = assertNotNull(
+                    FolderPreviewLayout.placement(
+                        style = style,
+                        index = index,
+                        count = 4,
+                        availableSpace = 100f,
+                        intrinsicIconSize = 100f,
+                        rtl = false,
+                    ),
+                )
+                val anchor = assertNotNull(
+                    FolderPreviewLayout.animationAnchor(
+                        style = style,
+                        index = index,
+                        count = 4,
+                        availableSpace = 100f,
+                        intrinsicIconSize = 100f,
+                        rtl = false,
+                    ),
+                )
+                assertEquals(placement, anchor)
+                val centerX = anchor.transX + anchor.scale * 50f
+                val centerY = anchor.transY + anchor.scale * 50f
+                if (anchor.hidden) {
+                    assertEquals(50f, centerX, 0.001f)
+                    assertEquals(50f, centerY, 0.001f)
+                } else {
+                    assertTrue(centerX in 0f..100f)
+                    assertTrue(centerY in 0f..100f)
+                    assertEquals(centerX - 50f, centerY - 50f, 0.001f)
+                }
+            }
+        }
+        assertNull(
+            FolderPreviewLayout.animationAnchor(
+                style = FolderPreviewStyle.GRID,
+                index = 0,
+                count = 4,
+                availableSpace = 100f,
+                intrinsicIconSize = 100f,
+                rtl = false,
+            ),
+        )
     }
 
     @Test

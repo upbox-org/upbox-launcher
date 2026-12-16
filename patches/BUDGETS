@@ -8,8 +8,9 @@
 0400 0499 popup 60
 0500 0599 backup 200
 0600 0699 nogoogle 150
-# styling raised 120 -> 200: per-folder preview overrides, live relayout and animation hooks
-0700 0799 styling 200
+# styling raised 120 -> 200 -> 260: per-folder preview overrides, live relayout, animation hooks
+# and stack/first-app hidden preview skipping plus per-item open/close animation anchors
+0700 0799 styling 260
 0800 0899 actions 120
 0900 0999 drawerorg 200
 1000 1099 search 150

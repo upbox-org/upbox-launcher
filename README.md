@@ -400,7 +400,9 @@ under `upbox_` keys: `upbox_folder_icon_bg_color`, `upbox_folder_icon_border_ena
 `upbox_badge_number_color` and the internal `upbox_badge_content_migrated` marker. Missing keys
 mean stock behavior (dot only, circle badge, stock folder shape); `PreferenceManager2.kt` is
 untouched. The pure-Kotlin model, migration, preview geometry and badge shape math are tested by
-`StyleStoreTest` (16 JVM tests) and `BadgeGeometryTest` (6 JVM tests).
+`StyleStoreTest` (18 JVM tests) and `BadgeGeometryTest` (6 JVM tests). The preview tests cover
+hidden items beyond the active stack/first-app count, the enlarged stack scales and the folder
+open/close animation anchor coordinates.
 
 ### Upstream hooks
 
@@ -412,9 +414,10 @@ untouched. The pure-Kotlin model, migration, preview geometry and badge shape ma
 | `ClippedFolderIconLayoutRule.java` | 32–38, 100–106, 138–144 | per-folder preview id, stack/first-app preview and spring animation layout |
 | `FolderIcon.java` | 240–242, 710–722, 743–747 | folder id for per-folder preview, badges, per-folder label visibility |
 | `BubbleTextView.java` | 945–950, 1205–1209, 1225–1232 | badges and dock/folder labels |
-| `PreviewItemManager.java` | 210–213 | subtle backdrop behind stacked preview icons |
+| `PreviewItemManager.java` | 170, 210–213 | skip hidden stack/first-app preview items; subtle backdrop behind stacked preview icons |
 | `Folder.java` | 345, 985–992, 2055–2058, 2070–2072 | opened folder background color/alpha and border; custom shape and animated border |
-| `FolderAnimationManager.java` | 246–251 | custom shape for the non-spring folder animation |
+| `FolderAnimationManager.java` | 246–251, 398–419 | custom shape and per-item preview scale/center anchors for the non-spring folder animation |
+| `IconAnimationData.kt` | 76–79, 103, 112 | per-item preview scale/center anchors for the spring folder animation |
 | `ShapeDelegate.kt` | 298–300, 328–330, 358–360 | clip progress hooks for the animated border |
 | `PathShapeDelegate.kt` | 202–204, 227–229, 257–259 | clip progress hooks for path-shaped custom folder shapes |
 | `CustomizeDialog.kt` | 229–241 | **Icon settings** link in the app Customize sheet |
@@ -427,8 +430,9 @@ untouched. The pure-Kotlin model, migration, preview geometry and badge shape ma
 | `PreferenceRoutes.kt` | 161–172 | routes for both style screens and icon settings |
 | `PreferenceNavigation.kt` | 139–153 | registers both style screens and icon settings |
 
-Together 200 changed lines (budget 200; raised from 120 earlier for per-folder preview styles, live
-re-layout of cached previews, and animated folder borders/shapes).
+Together 227 changed lines (budget 260; raised from 120 -> 200 -> 260 for per-folder preview
+styles, live re-layout of cached previews, animated folder borders/shapes, hidden stack/first-app
+preview items and center-anchored per-item folder open/close animation).
 
 ## Backup and restore
 
@@ -625,7 +629,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `0400`–`0499` | popup | 60 |
 | `0500`–`0599` | backup | 200 |
 | `0600`–`0699` | nogoogle | 150 |
-| `0700`–`0799` | styling | 200 |
+| `0700`–`0799` | styling | 260 |
 | `0800`–`0899` | actions | 120 |
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |

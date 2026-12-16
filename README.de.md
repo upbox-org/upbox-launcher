@@ -664,10 +664,12 @@ Launcher-SharedPreferences (`com.android.launcher3.prefs`) unter
 Kreis, Original-Ordnerform); `PreferenceManager2.kt` bleibt unberührt. Der
 Schlüssel `upbox_folder_preview_style_overrides` speichert die Vorschau-Stile
 pro Ordner. Das reine Kotlin-Modell, die Migration, die Vorschau-Geometrie und
-die Badge-Form-Mathematik testen `StyleStoreTest` (16 JVM-Tests) und
-`BadgeGeometryTest` (6 JVM-Tests). Die Upstream-Hooks (200 geänderte Zeilen,
-Budget 200; erhöht von 120 für Vorschau-Stile pro Ordner, sofortiges
-Neuanordnen und animierte Ordnerrahmen/-formen) stehen in der englischen README.
+die Badge-Form-Mathematik testen `StyleStoreTest` (18 JVM-Tests) und
+`BadgeGeometryTest` (6 JVM-Tests). Die Upstream-Hooks (227 geänderte Zeilen,
+Budget 260; erhöht von 120 über 200 auf 260 für Vorschau-Stile pro Ordner,
+sofortiges Neuanordnen, animierte Ordnerrahmen/-formen, ausgeblendete
+Stack/First-App-Vorschauelemente und mittig verankerte Animationen pro Element)
+stehen in der englischen README.
 
 ## Backup und Wiederherstellung
 
@@ -877,7 +879,7 @@ bereits angefasst haben.
 | `0400`–`0499` | popup | 60 |
 | `0500`–`0599` | backup | 200 |
 | `0600`–`0699` | nogoogle | 150 |
-| `0700`–`0799` | styling | 200 |
+| `0700`–`0799` | styling | 260 |
 | `0800`–`0899` | actions | 120 |
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |

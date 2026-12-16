@@ -1,5 +1,5 @@
 diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
-index 02609ac..f93bdde 100644
+index 02609ac888..f93bdde97e 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
 @@ -73,6 +73,7 @@ class LawnchairApp : LauncherApplication() {
@@ -11,7 +11,7 @@ index 02609ac..f93bdde 100644
          Flowerpot.Manager.getInstance(this)
          registerActivityLifecycleCallbacks(activityHandler)
 diff --git a/lawnchair/src/app/lawnchair/folder/FolderLongPress.kt b/lawnchair/src/app/lawnchair/folder/FolderLongPress.kt
-index 13d9fa2..c8e9495 100644
+index 13d9fa2c78..c8e94952f4 100644
 --- a/lawnchair/src/app/lawnchair/folder/FolderLongPress.kt
 +++ b/lawnchair/src/app/lawnchair/folder/FolderLongPress.kt
 @@ -52,6 +52,7 @@ object FolderLongPress {
@@ -23,7 +23,7 @@ index 13d9fa2..c8e9495 100644
              true,
          ) ?: return null
 diff --git a/lawnchair/src/app/lawnchair/icons/shape/PathShapeDelegate.kt b/lawnchair/src/app/lawnchair/icons/shape/PathShapeDelegate.kt
-index f3f66cc..f7a5af7 100644
+index f3f66cc91d..f7a5af77f4 100644
 --- a/lawnchair/src/app/lawnchair/icons/shape/PathShapeDelegate.kt
 +++ b/lawnchair/src/app/lawnchair/icons/shape/PathShapeDelegate.kt
 @@ -199,6 +199,9 @@ data class PathShapeDelegate(val iconShape: IconShape) : ShapeDelegate {
@@ -57,7 +57,7 @@ index f3f66cc..f7a5af7 100644
                  animatorBuilder
                      .setStiffness(SPRING_STIFFNESS_SHAPE_POSITION)
 diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-index 7a27380..730aa39 100644
+index 93815cc6b9..44cf126c3b 100644
 --- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
 +++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
 @@ -221,5 +221,18 @@ fun CustomizeAppDialog(
@@ -80,7 +80,7 @@ index 7a27380..730aa39 100644
      }
  }
 diff --git a/lawnchair/src/app/lawnchair/ui/popup/LawnchairShortcut.kt b/lawnchair/src/app/lawnchair/ui/popup/LawnchairShortcut.kt
-index ae25a66..1c86f64 100644
+index ae25a66480..1c86f649c6 100644
 --- a/lawnchair/src/app/lawnchair/ui/popup/LawnchairShortcut.kt
 +++ b/lawnchair/src/app/lawnchair/ui/popup/LawnchairShortcut.kt
 @@ -84,6 +84,7 @@ class LawnchairShortcut {
@@ -92,7 +92,7 @@ index ae25a66..1c86f64 100644
                  true,
              ) != null
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt
-index f3c610e..67e168f 100644
+index f3c610eb4b..67e168f1b3 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/DockPreferences.kt
 @@ -86,6 +86,12 @@ fun DockPreferences(modifier: Modifier = Modifier) {
@@ -109,7 +109,7 @@ index f3c610e..67e168f 100644
          }
      }
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
-index cb902a3..3a65818 100644
+index cb902a30fd..3a6581893a 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FolderPreferences.kt
 @@ -75,6 +75,12 @@ fun FolderPreferences(
@@ -126,7 +126,7 @@ index cb902a3..3a65818 100644
          PreferenceGroup(heading = stringResource(id = R.string.grid)) {
              SliderPreference(
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt
-index 3842dcf..fa506c2 100644
+index 3842dcfe29..fa506c2a3b 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/GeneralPreferences.kt
 @@ -185,21 +185,21 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
@@ -160,7 +160,7 @@ index 3842dcf..fa506c2 100644
      }
  }
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-index a2b6290..6fd2102 100644
+index a2b6290642..6fd2102032 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
 @@ -135,6 +135,15 @@ fun PreferenceNavigation(
@@ -180,7 +180,7 @@ index a2b6290..6fd2102 100644
          composable<GeneralIconShape> { backStackEntry ->
              val route: GeneralIconShape = backStackEntry.toRoute()
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-index 3cbfeeb..a48726d 100644
+index 3cbfeebf10..a48726d198 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
 @@ -148,6 +148,22 @@ data object GeneralWorkBadge : PreferenceRoute, PreferenceDeepLink {
@@ -207,7 +207,7 @@ index 3cbfeeb..a48726d 100644
  data class GeneralIconShape(val selectedId: ShapeRoute = ShapeRoute.APP_SHAPE) : PreferenceRoute
  
 diff --git a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
-index 6bc5235..034f99a 100644
+index 6bc52358fa..034f99a7b7 100644
 --- a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
 +++ b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
 @@ -217,6 +217,9 @@ fun getCustomFolderColor(context: Context): Int {
@@ -231,7 +231,7 @@ index 6bc5235..034f99a 100644
      return if (custom != 0) {
          custom
 diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
-index eac6f1c..d3d0aa9 100644
+index eac6f1ce33..d3d0aa9bcd 100644
 --- a/src/com/android/launcher3/BubbleTextView.java
 +++ b/src/com/android/launcher3/BubbleTextView.java
 @@ -942,7 +942,12 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
@@ -276,7 +276,7 @@ index eac6f1c..d3d0aa9 100644
      }
  
 diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
-index a3054c7..9965144 100644
+index a3054c7add..996514438a 100644
 --- a/src/com/android/launcher3/DeviceProfile.java
 +++ b/src/com/android/launcher3/DeviceProfile.java
 @@ -734,8 +734,7 @@ public class DeviceProfile {
@@ -290,7 +290,7 @@ index a3054c7..9965144 100644
          // Load the default font to use on notification dots
          Typeface typeface = null;
 diff --git a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
-index 97b5871..b9b9fd6 100644
+index 97b58714be..b9b9fd6664 100644
 --- a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 +++ b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 @@ -29,6 +29,13 @@ public class ClippedFolderIconLayoutRule {
@@ -336,7 +336,7 @@ index 97b5871..b9b9fd6 100644
      }
  
 diff --git a/src/com/android/launcher3/folder/Folder.java b/src/com/android/launcher3/folder/Folder.java
-index 6e958d7..b7fe7db 100644
+index 6e958d7365..b7fe7db3ec 100644
 --- a/src/com/android/launcher3/folder/Folder.java
 +++ b/src/com/android/launcher3/folder/Folder.java
 @@ -342,6 +342,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
@@ -385,7 +385,7 @@ index 6e958d7..b7fe7db 100644
          }
      }
 diff --git a/src/com/android/launcher3/folder/FolderAnimationManager.java b/src/com/android/launcher3/folder/FolderAnimationManager.java
-index ca37ad3..c256e35 100644
+index ca37ad3bdd..41e06cff21 100644
 --- a/src/com/android/launcher3/folder/FolderAnimationManager.java
 +++ b/src/com/android/launcher3/folder/FolderAnimationManager.java
 @@ -243,7 +243,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
@@ -402,8 +402,40 @@ index ca37ad3..c256e35 100644
          // Create reveal animator for the folder background
          play(a, shapeDelegate.createRevealAnimator(
                  mFolder, startRect, endRect, finalRadius, !mIsOpening));
+@@ -390,8 +395,10 @@ public class FolderAnimationManager implements FolderAnimationCreator {
+             vLp.isLockedToGrid = true;
+             cwc.setupLp(v);
+ 
+-            // Match scale of icons in the preview of the items on the first page.
+-            float previewScale = rule.scaleForItem(numItemsInFirstPagePreview, 0);
++            // upbox: match positions and scale of the icons in the folder with their positions in
++            // upbox: the preview; hidden items are anchored at the folder icon center.
++            rule.computePreviewItemDrawingParams(i, numItemsInFirstPagePreview, mTmpParams); // upbox: per-item preview anchor and scale
++            float previewScale = mTmpParams.scale; // upbox: use active preview placement scale
+             float previewSize = rule.getIconSize() * previewScale;
+             float baseIconSize = getBubbleTextView(v).getIconSize();
+             float iconScale = previewSize / baseIconSize;
+@@ -402,16 +409,14 @@ public class FolderAnimationManager implements FolderAnimationCreator {
+             v.setScaleX(scale);
+             v.setScaleY(scale);
+ 
+-            // Match positions of the icons in the folder with their positions in the preview
+-            rule.computePreviewItemDrawingParams(i, numItemsInFirstPagePreview, mTmpParams);
+             // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
+             // offset by the actual size.
+-            int iconOffsetX = (int) ((vLp.width - baseIconSize) * iconScale) / 2;
++            int iconOffsetX = (int) ((vLp.width * folderScale - previewSize) / 2); // upbox: per-item preview scale
+ 
+             final int previewPosX =
+                     (int) ((mTmpParams.transX - iconOffsetX + previewItemOffsetX) / folderScale);
+             final float paddingTop = v.getPaddingTop() * iconScale;
+-            final int previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop)
++            final int previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop + v.getPivotY() * (iconScale - folderScale)) // upbox: pivot-center scale anchor
+                     / folderScale);
+ 
+             final float xDistance = previewPosX - vLp.x;
 diff --git a/src/com/android/launcher3/folder/FolderIcon.java b/src/com/android/launcher3/folder/FolderIcon.java
-index e9d8b16..6a5dc8b 100644
+index e9d8b16937..6a5dc8bbd7 100644
 --- a/src/com/android/launcher3/folder/FolderIcon.java
 +++ b/src/com/android/launcher3/folder/FolderIcon.java
 @@ -237,6 +237,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
@@ -451,8 +483,48 @@ index e9d8b16..6a5dc8b 100644
          if (visible) {
              mFolderName.setVisibility(VISIBLE);
          } else {
+diff --git a/src/com/android/launcher3/folder/IconAnimationData.kt b/src/com/android/launcher3/folder/IconAnimationData.kt
+index e1a37a0f3c..877d2c69ce 100644
+--- a/src/com/android/launcher3/folder/IconAnimationData.kt
++++ b/src/com/android/launcher3/folder/IconAnimationData.kt
+@@ -73,8 +73,10 @@ data class IconAnimationData(
+                 iconLayoutParams.isLockedToGrid = true
+                 shortcutsAndWidgets?.setupLp(currentIcon)
+ 
+-                // Match scale of icons in the preview of the items on the first page.
+-                val previewIconScale = layoutRule.scaleForItem(numItemsOnPage, page)
++                // upbox: match positions and scale of the icons in the folder with the preview;
++                // upbox: hidden items are anchored at the folder icon center.
++                layoutRule.computeSpringAnimationItemParams(i, if (numItemsOnPage < MAX_NUM_ITEMS_IN_PREVIEW && page > 0) MAX_NUM_ITEMS_IN_PREVIEW else numItemsOnPage, page, mTmpParams) // upbox: per-item preview anchor and scale
++                val previewIconScale = mTmpParams.scale // upbox: use active preview placement scale
+                 val previewIconSize = layoutRule.iconSize * previewIconScale
+                 val baseIconSize = getBubbleTextView(currentIcon).iconSize.toFloat()
+                 val iconScale = previewIconSize / baseIconSize
+@@ -96,12 +98,9 @@ data class IconAnimationData(
+                     } else {
+                         numItemsOnPage
+                     }
+-                // Match positions of the icons in the folder with their positions in the preview
+-                layoutRule.computeSpringAnimationItemParams(i, pageLayoutCount, page, mTmpParams)
+-
+                 // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
+                 // offset by the actual size.
+-                val iconOffsetX = ((iconLayoutParams.width - baseIconSize) * iconScale).toInt() / 2
++                val iconOffsetX = ((iconLayoutParams.width * folderAnimationData.folderScale - previewIconSize).toInt()) / 2 // upbox: per-item preview scale
+ 
+                 // Calculate positions for each icon
+                 val iconPositionX =
+@@ -110,7 +109,7 @@ data class IconAnimationData(
+                         .toInt()
+                 val paddingTop = currentIcon.paddingTop * iconScale
+                 val iconPositionY =
+-                    ((mTmpParams.transY + folderAnimationData.folderRadiusDifference - paddingTop) /
++                    ((mTmpParams.transY + folderAnimationData.folderRadiusDifference - paddingTop + currentIcon.pivotY * (iconScale - folderAnimationData.folderScale)) / // upbox: pivot-center scale anchor
+                             folderAnimationData.folderScale)
+                         .toInt()
+                 val xDistance = (iconPositionX - iconLayoutParams.x).toFloat()
 diff --git a/src/com/android/launcher3/folder/PreviewBackground.java b/src/com/android/launcher3/folder/PreviewBackground.java
-index 41dac0e..a0a80b1 100644
+index 41dac0e167..a0a80b15ad 100644
 --- a/src/com/android/launcher3/folder/PreviewBackground.java
 +++ b/src/com/android/launcher3/folder/PreviewBackground.java
 @@ -276,6 +276,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
@@ -491,9 +563,18 @@ index 41dac0e..a0a80b1 100644
              return;
          }
 diff --git a/src/com/android/launcher3/folder/PreviewItemManager.java b/src/com/android/launcher3/folder/PreviewItemManager.java
-index 2718339..df182a2 100644
+index 2718339f31..652fe3a092 100644
 --- a/src/com/android/launcher3/folder/PreviewItemManager.java
 +++ b/src/com/android/launcher3/folder/PreviewItemManager.java
+@@ -167,7 +167,7 @@ public class PreviewItemManager {
+         // The first item should be drawn last (ie. on top of later items)
+         for (int i = params.size() - 1; i >= 0; i--) {
+             PreviewItemDrawingParams p = params.get(i);
+-            if (!p.hidden) {
++            if (!p.hidden && !UpboxFolderStyle.isHidden(p)) { // upbox: skip stack/first-app hidden preview items
+                 // Exiting param should always be clipped.
+                 boolean isExiting = p.index == EXIT_INDEX;
+                 drawPreviewItem(canvas, p, offset, isExiting | shouldClipPath, clipPath);
 @@ -207,6 +207,10 @@ public class PreviewItemManager {
          }
          canvas.translate(offset.x + params.transX, offset.y + params.transY);
@@ -506,7 +587,7 @@ index 2718339..df182a2 100644
  
          if (d != null) {
 diff --git a/src/com/android/launcher3/graphics/ShapeDelegate.kt b/src/com/android/launcher3/graphics/ShapeDelegate.kt
-index 887d790..989ee9b 100644
+index 887d7900f5..989ee9b79f 100644
 --- a/src/com/android/launcher3/graphics/ShapeDelegate.kt
 +++ b/src/com/android/launcher3/graphics/ShapeDelegate.kt
 @@ -295,6 +295,9 @@ interface ShapeDelegate {
