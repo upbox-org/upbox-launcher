@@ -607,17 +607,29 @@ Nova-ähnlicher Stil für Ordner und Benachrichtigungs-Badges liegt unter
 `upbox/src/app/upbox/style/`. Beide Einstellungsseiten zeigen eine Live-Vorschau
 und wenden Änderungen sofort ohne Launcher-Neustart an:
 
-- **Ordnerstil** (**Ordner** oder **Dock** > Ordnerstil): Hintergrundfarbe des
-  Ordnersymbols mit Alpha inklusive Transparent, Rahmen ein/aus mit Farbe und
-  Breite, Form (Form des App-Symbols, Kreis, abgerundetes Quadrat, Quadrat) und
-  Vorschau des Ordnersymbols (Raster, Stapel, nur erste App). Der geöffnete
-  Ordner hat einen eigenen Hintergrund mit Alpha und einen eigenen Rahmen; die
-  Form gilt für Ordnersymbol und geöffneten Ordner. Änderungen ordnen alle
-  Ordner-Symbole sofort neu an. Der Stapel zeigt größere, diagonal versetzte
-  Symbole mit einem dezenten runden Hintergrund pro Symbol, damit auch
-  transparente Icon-Packs erkennbar bleiben. Beschriftungen nennen das Ziel
-  (Startbildschirm, Dock, App-Drawer, Ordnersymbol, geöffneter Ordner), und
-  Schalter zeigen ihren aktuellen Ein/Aus-Zustand als Zusammenfassung.
+- **Ordnerstil** (**Ordner** oder **Dock** > Ordnerstil): die einzige Stelle für
+  die visuelle Ordnergestaltung. Für das Ordnersymbol gibt es die Form (vollständige
+  App-Symbol-Formliste wie **Allgemein > Symbolform** plus **Form des App-Symbols
+  folgen**: System, Kreis, scharfkantiges Quadrat, Squircle, Teardrop, eigene
+  Formen und die übrigen Lawnchair-Vorlagen), Hintergrundfarbe mit Alpha inklusive
+  Transparent, Rahmen ein/aus mit Farbe und Breite sowie die Vorschau des
+  Ordnersymbols (Raster, Stapel, nur erste App). Der geöffnete Ordner hat eine
+  eigene, unabhängige Form (**Quadrat (scharfe Ecken)**, **Abgerundetes Quadrat**,
+  **Oval** oder **Kreis**), eigenen Hintergrund mit Alpha und eigenen Rahmen; die
+  Form wird als Hintergrund, Clip-Pfad und Rahmen echter geöffneter Ordner auf dem
+  Startbildschirm, im Dock und im App-Drawer sowie in der Live-Vorschau gezeichnet.
+  Änderungen ordnen alle Ordnersymbole und geöffneten Ordner sofort neu an. Der
+  Stapel zeigt größere, diagonal versetzte Symbole mit einem dezenten runden
+  Hintergrund pro Symbol, damit auch transparente Icon-Packs erkennbar bleiben.
+  Beschriftungen nennen das Ziel (Startbildschirm, Dock, App-Drawer, Ordnersymbol,
+  geöffneter Ordner), und Schalter zeigen ihren aktuellen Ein/Aus-Zustand als
+  Zusammenfassung. Die Seite „Ordner“ dupliziert **Ordnerform** und
+  **Symbol-Hintergrundfarbe** nicht mehr, sondern verlinkt auf **Ordnerstil**;
+  **Allgemein > Symbolform** zeigt nur noch die App-Symbolform. Die bestehenden
+  Deckkraft-Regler von Lawnchair bleiben auf der Seite „Ordner“. Emulator-Screenshots
+  liegen unter `docs/upbox/screenshots/folder-style/` (Ordner und Ordnerstil auf
+  Englisch und Deutsch sowie echte geöffnete Ordner auf dem Startbildschirm in allen
+  vier Formen mit sichtbarem Rahmen).
 - **Beschriftungen und Ordner individuell anpassen:** Ein langer Druck auf einen
   Ordner (Startbildschirm, Dock oder App-Drawer) > **Ordner anpassen** bietet
   **Ordnerbeschriftung ausblenden** (Startbildschirm, Dock und App-Drawer),
@@ -658,18 +670,52 @@ den Originalwert alte Werte erneut migriert. Die neue Einstellung steuert
 außerdem Lawnchairs `DeviceProfile`-`DotRenderer`-Zählmodus über
 `StyleHooks.showNotificationCount`, sodass beide Codepfade übereinstimmen.
 
-Alle neuen Einstellungen liegen in den normalen, gesicherten
-Launcher-SharedPreferences (`com.android.launcher3.prefs`) unter
-`upbox_`-Schlüsseln. Fehlende Schlüssel bedeuten Originalverhalten (Nur Punkt,
-Kreis, Original-Ordnerform); `PreferenceManager2.kt` bleibt unberührt. Der
-Schlüssel `upbox_folder_preview_style_overrides` speichert die Vorschau-Stile
-pro Ordner. Das reine Kotlin-Modell, die Migration, die Vorschau-Geometrie und
-die Badge-Form-Mathematik testen `StyleStoreTest` (18 JVM-Tests) und
-`BadgeGeometryTest` (6 JVM-Tests). Die Upstream-Hooks (227 geänderte Zeilen,
-Budget 260; erhöht von 120 über 200 auf 260 für Vorschau-Stile pro Ordner,
+**Ordnerstil-Einstellungen und Migration:** Alle neuen Einstellungen liegen in
+den normalen, gesicherten Launcher-SharedPreferences (`com.android.launcher3.prefs`)
+unter `upbox_`-Schlüsseln: `upbox_folder_icon_bg_color`,
+`upbox_folder_icon_border_enabled`, `upbox_folder_icon_border_color`,
+`upbox_folder_icon_border_width`, `upbox_folder_icon_shape` (geschlossenes
+Ordnersymbol: `follow_icon`, ein IconShape-Schlüssel wie `system`, `sharpSquare`,
+`squircle`, `teardrop` oder eine eigene `v1|...`-Form),
+`upbox_folder_open_shape` (`square`, `rounded_square`, `oval`, `circle`),
+`upbox_folder_preview_style`, `upbox_folder_preview_style_overrides`,
+`upbox_folder_open_bg_color`, `upbox_folder_open_border_enabled`,
+`upbox_folder_open_border_color`, `upbox_folder_open_border_width`,
+`upbox_hide_dock_labels`, `upbox_hidden_folder_labels`, das alte
+`upbox_folder_shape` (einmalig gelesen, nicht mehr geschrieben),
+`upbox_badge_content` (altes `upbox_badge_mode` einmalig gelesen),
+`upbox_badge_shape`, `upbox_badge_bg_source`, `upbox_badge_bg_color`,
+`upbox_badge_border_enabled`, `upbox_badge_border_color`,
+`upbox_badge_border_width`, `upbox_badge_number_color` sowie die internen Marker
+`upbox_folder_style_migrated` und `upbox_badge_content_migrated`. Fehlende
+Schlüssel bedeuten Originalverhalten (Nur Punkt, Kreis, geschlossene Form
+„System“, geöffneter Ordner „Abgerundetes Quadrat“); `PreferenceManager2.kt`
+bleibt unberührt. Der Schlüssel `upbox_folder_preview_style_overrides` speichert
+die Vorschau-Stile pro Ordner.
+
+Die einmalige Ordner-Migration liest den alten Wobblechair-Wert
+`upbox_folder_shape` sowie Lawnchairs DataStore-Werte `folder_shape`/`folder_color`,
+ohne die Upstream-Schlüssel zu löschen oder zu verändern. Eine ausdrückliche alte
+Wobblechair-Form gewinnt gegen Lawnchairs Ordnerform: `circle` → Kreis,
+`rounded_square` → Abgerundetes Quadrat, `square` → Scharfkantiges Quadrat,
+`follow_icon` → Form des App-Symbols, `stock` → Lawnchairs Ordnerform (Standard
+System). Die geöffnete Form wird getrennt aus den alten Werten migriert: altes
+`square`/`circle`/`rounded_square` wird zur entsprechenden geöffneten Form, während
+`stock`/`follow_icon`/fehlend beim Original „Abgerundetes Quadrat“ bleiben. Ist
+Lawnchairs `folder_color` nicht Standard, wird die aufgelöste Farbe in den
+fehlenden Ordnersymbol-Hintergrund (mit Vorschau-Deckkraft) und den fehlenden
+Hintergrund des geöffneten Ordners (mit Ordner-Deckkraft) übernommen; vorhandene
+Wobblechair-Farben gewinnen immer. Der Marker verhindert, dass ein Zurücksetzen
+alte Werte erneut migriert. Das reine Kotlin-Modell, die Migration, die Auflösung
+von geschlossener und geöffneter Form, die Vorschau-Geometrie und die
+Badge-Form-Mathematik testen `StyleStoreTest` (26 JVM-Tests) und
+`BadgeGeometryTest` (6 JVM-Tests). Die Upstream-Hooks (262 geänderte Zeilen,
+Budget 310; erhöht von 120 über 200 und 260 auf 310 für Vorschau-Stile pro Ordner,
 sofortiges Neuanordnen, animierte Ordnerrahmen/-formen, ausgeblendete
-Stack/First-App-Vorschauelemente und mittig verankerte Animationen pro Element)
-stehen in der englischen README.
+Stack/First-App-Vorschauelemente, mittig verankerte Animationen pro Element und den
+konsolidierten Ordnerstil mit ausgeblendeten doppelten Zeilen auf „Ordner“,
+App-Symbol-only-Symbolformseite sowie Hooks für Hintergrund, Clip-Pfad und Rahmen
+geöffneter Ordner) stehen in der englischen README.
 
 ## Backup und Wiederherstellung
 
@@ -879,7 +925,7 @@ bereits angefasst haben.
 | `0400`–`0499` | popup | 60 |
 | `0500`–`0599` | backup | 200 |
 | `0600`–`0699` | nogoogle | 150 |
-| `0700`–`0799` | styling | 260 |
+| `0700`–`0799` | styling | 310 |
 | `0800`–`0899` | actions | 120 |
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |
