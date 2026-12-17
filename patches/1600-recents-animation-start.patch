@@ -1,0 +1,60 @@
+diff --git a/lawnchair/src/app/lawnchair/util/Compatibility.kt b/lawnchair/src/app/lawnchair/util/Compatibility.kt
+index 18c508b4fb..53e9c15192 100644
+--- a/lawnchair/src/app/lawnchair/util/Compatibility.kt
++++ b/lawnchair/src/app/lawnchair/util/Compatibility.kt
+@@ -13,6 +13,10 @@ val isGestureNavContractCompatible = checkGestureNavContract()
+ 
+ val isNothingOs = checkNothingStock()
+ 
++// upbox: begin - Android 16 QPR (36.1) also uses the compact onAnimationStart parcel
++val usesCompactRecentsAnimationStartParcel =
++    app.upbox.recents.RecentsAnimationStartCompat.usesCompactLayoutOnDevice()
++// upbox: end
+ /** Generic check to identify if the device is using Android 17 Initial build.
+  *
+  * (excluding Developer Preview/Beta/Milestone Stability build)
+diff --git a/quickstep/src/com/android/quickstep/SystemUiProxy.kt b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
+index e5b3fa6fcb..b1ddf8c369 100644
+--- a/quickstep/src/com/android/quickstep/SystemUiProxy.kt
++++ b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
+@@ -1429,28 +1429,22 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
+             reply: Parcel?,
+             flags: Int,
+         ): Boolean {
+-            if (Utilities.ATLEAST_CINNAMON_BUN && code == LC_TRANSACTION_onAnimationStart) {
+-                // LC-Note: Android 17 (API 37) removed minimizedHomeBounds from onAnimationStart.
+-                data.enforceInterface(IRecentsAnimationRunner.DESCRIPTOR)
+-                val controller = IRecentsAnimationController.Stub.asInterface(
+-                    data.readStrongBinder())
+-                val apps = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+-                val wallpapers = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+-                val homeContentInsets = data.readTypedObject(Rect.CREATOR)
+-                val extras = data.readTypedObject(Bundle.CREATOR)
+-                val transitionInfo = data.readTypedObject(TransitionInfo.CREATOR)
+-                data.enforceNoDataAvail()
++            // upbox: begin - parse 36.1/37 compact and 36.0 legacy onAnimationStart layouts
++            if (Build.VERSION.SDK_INT >= 36 && code == LC_TRANSACTION_onAnimationStart) {
++                val parsed = app.upbox.recents.RecentsAnimationStartCompat.parse(
++                    data, app.lawnchair.util.usesCompactRecentsAnimationStartParcel)
+                 onAnimationStart(
+-                    controller,
+-                    apps,
+-                    wallpapers,
+-                    homeContentInsets,
+-                    null,
+-                    extras,
+-                    transitionInfo,
++                    parsed.controller,
++                    parsed.apps,
++                    parsed.wallpapers,
++                    parsed.homeContentInsets,
++                    parsed.minimizedHomeBounds,
++                    parsed.extras,
++                    parsed.transitionInfo,
+                 )
+                 return true
+             }
++            // upbox: end
+             if (usesNothingOs4BaklavaInitialRecentsTransitionAidl()
+                     && code == LC_TRANSACTION_onAnimationStartWithSurfaceTransaction) {
+                 // LC-Note: What even the fuck this is (this handles a Nothing OS 4 binder transaction)

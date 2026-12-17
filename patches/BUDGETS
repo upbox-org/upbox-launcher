@@ -23,3 +23,6 @@
 1400 1499 branding 40
 # 1500-1599: Direct Boot guards for CE dependent init.
 1500 1599 directboot 60
+
+# 1600-1699: Recents provider fixes for Android 16 QPR (36.1) on Fairphone 6.
+1600 1699 recents 120

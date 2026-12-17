@@ -1,0 +1,35 @@
+diff --git a/quickstep/src_protolog/com/android/quickstep/util/ActiveGestureProtoLogProxy.java b/quickstep/src_protolog/com/android/quickstep/util/ActiveGestureProtoLogProxy.java
+index 2f645972f7..36ea45fa28 100644
+--- a/quickstep/src_protolog/com/android/quickstep/util/ActiveGestureProtoLogProxy.java
++++ b/quickstep/src_protolog/com/android/quickstep/util/ActiveGestureProtoLogProxy.java
+@@ -65,7 +65,7 @@ public class ActiveGestureProtoLogProxy {
+ 
+     public static void logLauncherDestroyed() {
+         ActiveGestureLog.INSTANCE.addLog("Launcher destroyed", LAUNCHER_DESTROYED);
+-        if (isProtoLogInitialized()) return;
++        if (!isProtoLogInitialized()) return; // upbox: skip ProtoLog while uninitialized
+         ProtoLog.d(ACTIVE_GESTURE_LOG, "Launcher destroyed");
+     }
+ 
+diff --git a/quickstep/src_protolog/com/android/quickstep/util/QuickstepProtoLogGroup.java b/quickstep/src_protolog/com/android/quickstep/util/QuickstepProtoLogGroup.java
+index b78020a74e..a651509935 100644
+--- a/quickstep/src_protolog/com/android/quickstep/util/QuickstepProtoLogGroup.java
++++ b/quickstep/src_protolog/com/android/quickstep/util/QuickstepProtoLogGroup.java
+@@ -43,12 +43,12 @@ public enum QuickstepProtoLogGroup implements IProtoLogGroup {
+     private final @NonNull String mTag;
+ 
+     public static boolean isProtoLogInitialized() {
+-        if (!Variables.sIsInitialized) {
+-            Log.w(Constants.TAG,
+-                    "Attempting to log to ProtoLog before initializing it.",
+-                    new IllegalStateException());
++        // upbox: begin - non-throwing guard; warn at most once without a stack trace
++        if (app.upbox.recents.model.UpboxProtoLogGuard.shouldWarnOnce(Variables.sIsInitialized)) {
++            Log.w(Constants.TAG, "Attempting to log to ProtoLog before initializing it.");
+         }
+-        return Variables.sIsInitialized;
++        return app.upbox.recents.model.UpboxProtoLogGuard.shouldLog(Variables.sIsInitialized);
++        // upbox: end
+     }
+ 
+     public static void initProtoLog() {

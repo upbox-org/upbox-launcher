@@ -49,6 +49,8 @@ sourceSets {
         kotlin.srcDir("../src/app/upbox/weather/model")
         // Android-free webhook validation, action template resolution and swipe thresholds.
         kotlin.srcDir("../src/app/upbox/actions/model")
+        // Android-free recents compatibility layouts, ProtoLog guard and recovery policy.
+        kotlin.srcDir("../src/app/upbox/recents/model")
         // The motion adapter is the only engine file that touches android.view.MotionEvent.
         // It is covered by the emulator test pad instead of this plain JVM project.
         kotlin.exclude("**/MotionEventAdapter.kt")
