@@ -58,6 +58,7 @@ class StyleStoreTest {
         assertNull(config.folder.openBackgroundColor)
         assertFalse(config.folder.openBorderEnabled)
         assertEquals(FolderOpenShape.ROUNDED_SQUARE, config.folder.openShape)
+        assertNull(config.folder.openTextColor)
         // Labels: dock labels keep the existing Lawnchair toggle; no hidden folders.
         assertFalse(config.labels.hideDockLabels)
         assertTrue(config.labels.hiddenFolderIds.isEmpty())
@@ -86,6 +87,7 @@ class StyleStoreTest {
                 openBorderColor = 0xFFFF00AA.toInt(),
                 openBorderWidthDp = 2.5f,
                 openShape = FolderOpenShape.OVAL,
+                openTextColor = 0xFF102030.toInt(),
             ),
             labels = LabelStyleConfig(
                 hideDockLabels = true,

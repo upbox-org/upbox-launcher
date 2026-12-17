@@ -1,14 +1,17 @@
 package app.upbox.style
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import app.lawnchair.icons.shape.IconShape
@@ -17,15 +20,20 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.util.getFolderBackgroundAlpha
 import app.lawnchair.util.resolveFolderBackgroundColor
+import app.upbox.style.model.FolderIconShapeKeys
+import app.upbox.style.model.FolderOpenGeometry
+import app.upbox.style.model.FolderOpenShape
+import app.upbox.style.model.FolderOpenTextColor
+import app.upbox.style.model.FolderPreviewStyle
+import app.upbox.style.model.FolderStyleConfig
 import app.upbox.style.model.BadgeBackgroundSource
 import app.upbox.style.model.BadgeGeometry
 import app.upbox.style.model.BadgeMode
-import app.upbox.style.model.FolderIconShapeKeys
-import app.upbox.style.model.FolderOpenShape
-import app.upbox.style.model.FolderPreviewStyle
-import app.upbox.style.model.FolderStyleConfig
+import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherSettings
 import com.android.launcher3.R
+import com.android.launcher3.Utilities
+import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.graphics.ShapeDelegate
@@ -106,12 +114,20 @@ object StyleHooks {
         return true
     }
 
-    private val stockOpenCornerRadius = WeakHashMap<GradientDrawable, Float>()
+    /** Resolves the stock rounded-square radius without reading a previously mutated drawable. */
+    private fun defaultOpenCornerRadius(context: Context): Float {
+        val drawable = runCatching {
+            ResourcesCompat.getDrawable(context.resources, R.drawable.round_rect_folder, context.theme)
+        }.getOrNull() as? GradientDrawable
+        return FolderOpenGeometry.defaultCornerRadiusPx(
+            drawable?.cornerRadius ?: 0f,
+            context.resources.displayMetrics.density,
+        )
+    }
 
     @JvmStatic
     fun applyOpenFolderBackground(context: Context, background: GradientDrawable): Boolean {
         val folder = StyleRepository.config(context).folder
-        val stockRadius = stockOpenCornerRadius.getOrPut(background) { background.cornerRadius }
         val customColor = folder.openBackgroundColor
         if (customColor != null) {
             val alpha = Color.alpha(customColor)
@@ -131,7 +147,7 @@ object StyleHooks {
             }
             FolderOpenShape.ROUNDED_SQUARE -> {
                 background.setShape(GradientDrawable.RECTANGLE)
-                background.setCornerRadius(stockRadius)
+                background.setCornerRadius(defaultOpenCornerRadius(context))
             }
             FolderOpenShape.OVAL, FolderOpenShape.CIRCLE -> {
                 background.setShape(GradientDrawable.OVAL)
@@ -141,12 +157,32 @@ object StyleHooks {
         return true
     }
 
-    private fun openFolderRadius(folder: Folder): Float {
-        val background = folder.background as? GradientDrawable ?: return 0f
-        stockOpenCornerRadius[background]?.let { return it }
-        val stock = background.cornerRadius
-        stockOpenCornerRadius[background] = stock
-        return stock
+    private fun openFolderRadius(folder: Folder): Float = defaultOpenCornerRadius(folder.context)
+
+    internal fun openFolderPathInBounds(
+        shape: FolderOpenShape,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        cornerRadius: Float,
+    ): Path {
+        val path = Path()
+        val w = (right - left).coerceAtLeast(0f)
+        val h = (bottom - top).coerceAtLeast(0f)
+        when (shape) {
+            FolderOpenShape.SQUARE -> path.addRect(left, top, right, bottom, Path.Direction.CW)
+            FolderOpenShape.ROUNDED_SQUARE -> {
+                val radius = cornerRadius.coerceIn(0f, min(w, h) / 2f)
+                path.addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW)
+            }
+            FolderOpenShape.OVAL -> path.addOval(left, top, right, bottom, Path.Direction.CW)
+            FolderOpenShape.CIRCLE -> {
+                val radius = min(w, h) / 2f
+                path.addCircle((left + right) / 2f, (top + bottom) / 2f, radius, Path.Direction.CW)
+            }
+        }
+        return path
     }
 
     private fun openFolderPath(
@@ -156,26 +192,201 @@ object StyleHooks {
         cornerRadius: Float,
         inset: Float = 0f,
     ): Path {
-        val path = Path()
-        val left = inset
-        val top = inset
-        val right = width - inset
-        val bottom = height - inset
-        val w = (right - left).coerceAtLeast(0f)
-        val h = (bottom - top).coerceAtLeast(0f)
-        when (shape) {
-            FolderOpenShape.SQUARE -> path.addRect(left, top, right, bottom, Path.Direction.CW)
-            FolderOpenShape.ROUNDED_SQUARE -> {
-                val radius = (cornerRadius - inset).coerceIn(0f, min(w, h) / 2f)
-                path.addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW)
-            }
-            FolderOpenShape.OVAL -> path.addOval(left, top, right, bottom, Path.Direction.CW)
-            FolderOpenShape.CIRCLE -> {
-                val radius = min(w, h) / 2f
-                path.addCircle(width / 2f, height / 2f, radius, Path.Direction.CW)
-            }
+        val adjustedRadius = if (shape == FolderOpenShape.ROUNDED_SQUARE) {
+            cornerRadius - inset
+        } else {
+            cornerRadius
         }
-        return path
+        return openFolderPathInBounds(
+            shape = shape,
+            left = inset,
+            top = inset,
+            right = width - inset,
+            bottom = height - inset,
+            cornerRadius = adjustedRadius,
+        )
+    }
+
+    private data class OpenFolderBaseStyle(
+        val contentPaddingLeft: Int,
+        val contentPaddingTop: Int,
+        val contentPaddingRight: Int,
+        val contentPaddingBottom: Int,
+        val folderPaddingBottom: Int,
+    )
+
+    private val openFolderBaseStyles = WeakHashMap<Folder, OpenFolderBaseStyle>()
+
+    /** Stores stock folder spacing once and applies the current opened-folder text color. */
+    @JvmStatic
+    fun installOpenFolderStyle(folder: Folder) {
+        val content = folder.getContent()
+        openFolderBaseStyles[folder] = OpenFolderBaseStyle(
+            content.paddingLeft,
+            content.paddingTop,
+            content.paddingRight,
+            content.paddingBottom,
+            folder.paddingBottom,
+        )
+        applyOpenFolderTextColors(folder)
+    }
+
+    /** Re-applies opened-folder background, shape-aware padding and contrast text. */
+    @JvmStatic
+    fun updateOpenFolderStyle(folder: Folder) {
+        val background = folder.background as? GradientDrawable
+        if (background != null) applyOpenFolderBackground(folder.context, background)
+        val content = folder.getContent()
+        val base = openFolderBaseStyles.getOrPut(folder) {
+            OpenFolderBaseStyle(
+                content.paddingLeft,
+                content.paddingTop,
+                content.paddingRight,
+                content.paddingBottom,
+                folder.paddingBottom,
+            )
+        }
+        val gridWidth = content.desiredWidth - content.paddingLeft - content.paddingRight
+        val gridHeight = content.desiredHeight - content.paddingTop - content.paddingBottom
+        if (gridWidth > 0 && gridHeight > 0) {
+            val title = folder.getUpboxFolderName().text
+            val titleWidth = if (title == null || title.isEmpty()) {
+                0
+            } else {
+                kotlin.math.ceil(
+                    folder.getUpboxFolderName().paint.measureText(
+                        title, 0, title.length,
+                    ).toDouble(),
+                ).toInt()
+            }
+            val metrics = FolderOpenGeometry.metrics(
+                gridWidth = gridWidth.toFloat(),
+                gridHeight = gridHeight.toFloat(),
+                titleWidth = titleWidth.toFloat(),
+                footerHeight = folder.getUpboxFooterHeight().toFloat(),
+                baseContentPaddingLeft = base.contentPaddingLeft.toFloat(),
+                baseContentPaddingTop = base.contentPaddingTop.toFloat(),
+                baseContentPaddingRight = base.contentPaddingRight.toFloat(),
+                baseFolderPaddingBottom = base.folderPaddingBottom.toFloat(),
+                shape = StyleRepository.config(folder.context).folder.openShape,
+            )
+            content.setPadding(
+                metrics.contentPaddingLeft,
+                metrics.contentPaddingTop,
+                metrics.contentPaddingRight,
+                base.contentPaddingBottom,
+            )
+            folder.setPadding(
+                folder.paddingLeft,
+                folder.paddingTop,
+                folder.paddingRight,
+                metrics.folderPaddingBottom,
+            )
+        }
+        applyOpenFolderTextColors(folder)
+        folder.requestLayout()
+    }
+
+    /** Smoothly morphs the closed folder shape into the configured opened folder shape. */
+    @JvmStatic
+    fun createOpenFolderRevealAnimator(
+        context: Context,
+        folder: Folder,
+        shapeDelegate: ShapeDelegate,
+        startRect: Rect,
+        endRect: Rect,
+        @Suppress("UNUSED_PARAMETER") endRadius: Float,
+        isReversed: Boolean,
+    ): ValueAnimator = createOpenFolderRevealAnimator(
+        context,
+        folder,
+        folder as View,
+        shapeDelegate,
+        startRect,
+        endRect,
+        endRadius,
+        isReversed,
+    )
+
+    @JvmStatic
+    fun createOpenFolderRevealAnimator(
+        context: Context,
+        folder: Folder,
+        target: View,
+        shapeDelegate: ShapeDelegate,
+        startRect: Rect,
+        endRect: Rect,
+        @Suppress("UNUSED_PARAMETER") endRadius: Float,
+        isReversed: Boolean,
+    ): ValueAnimator {
+        val openShape = StyleRepository.config(context).folder.openShape
+        val cornerRadius = FolderOpenGeometry.cornerRadius(
+            openShape,
+            defaultOpenCornerRadius(context),
+        )
+        return OpenFolderReveal.createAnimator(
+            target,
+            shapeDelegate,
+            startRect,
+            endRect,
+            openShape,
+            cornerRadius,
+            isReversed,
+        )
+    }
+
+    private fun themeFolderBackgroundColor(context: Context): Int {
+        val folderBackground = Themes.getAttrColor(context, R.attr.folderBackgroundColor)
+        val windowBackground = Themes.getAttrColor(context, android.R.attr.colorBackground)
+        val fallback = if (Color.alpha(windowBackground) == 255) {
+            windowBackground
+        } else {
+            if (Utilities.isDarkTheme(context)) Color.BLACK else Color.WHITE
+        }
+        if (folderBackground == 0) return fallback
+        return if (Color.alpha(folderBackground) == 255) {
+            folderBackground
+        } else {
+            FolderOpenTextColor.compositeOver(folderBackground, fallback)
+        }
+    }
+
+    /** Auto-contrast color or explicit override for opened folder title and child labels. */
+    @JvmStatic
+    fun openFolderTextColor(context: Context): Int {
+        val folder = StyleRepository.config(context).folder
+        return FolderOpenTextColor.resolve(
+            customOpenColor = folder.openBackgroundColor,
+            stockOpenColor = resolveFolderBackgroundColor(context),
+            stockOpenAlpha = getFolderBackgroundAlpha(context),
+            themeColor = themeFolderBackgroundColor(context),
+            manualColor = folder.openTextColor,
+            luminance = { ColorUtils.calculateLuminance(it).toFloat() },
+        )
+    }
+
+    private fun applyOpenFolderTextColorToView(view: View, color: Int) {
+        when (view) {
+            is BubbleTextView -> view.setTextColor(color)
+            is AppPairIcon -> view.getTitleTextView()?.setTextColor(color)
+        }
+    }
+
+    @JvmStatic
+    fun applyOpenFolderTextColors(folder: Folder) {
+        val color = openFolderTextColor(folder.context)
+        folder.getUpboxFolderName()?.let { name: TextView ->
+            name.setTextColor(color)
+            name.setHintTextColor(ColorUtils.setAlphaComponent(color, 0x99))
+        }
+        for (view in folder.getIconsInReadingOrder()) {
+            applyOpenFolderTextColorToView(view, color)
+        }
+    }
+
+    @JvmStatic
+    fun applyOpenFolderItemTextColor(folder: Folder, item: View) {
+        applyOpenFolderTextColorToView(item, openFolderTextColor(folder.context))
     }
 
     private data class OpenClipCache(

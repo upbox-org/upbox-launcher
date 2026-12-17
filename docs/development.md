@@ -62,7 +62,7 @@ adb install -r out/upbox-<shortsha>.apk
 
 `build.sh` builds `assembleLawnWithQuickstepGithubRelease` (the official GitHub release task, determined via `./gradlew tasks --all`) with `--max-workers=2` and verifies the signature with `apksigner`. Every build reads `VERSION` (or validates `UPBOX_RELEASE_TAG` against it) and passes `versionName` and `versionCode` to Gradle through the `upbox:` hook in `patches/0002-upbox-version.patch`; Gradle fails if those values are missing, so there is no upstream versionCode fallback. This applies to local builds, `workflow_dispatch` runs and tag builds alike. Without a release tag the APK goes to `out/upbox-<shortsha>.apk`; with `UPBOX_RELEASE_TAG=vX.Y.Z` it goes to `out/wobblechair-vX.Y.Z.apk` plus `out/wobblechair-vX.Y.Z.apk.sha256`. Only the certificate SHA-256 is printed.
 
-`test.sh` first runs `scripts/test-release-version.sh` (versionCode formula table, limits, ordering, invalid pre-release labels, tag matching and the `-dev` rule), then the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults (dot only, circle, System closed shape and rounded-square opened shape), full roundtrip, transparent colors, reset, unknown enum fallback, independent closed/opened folder shape resolution, folder shape and Lawnchair color migration with reset precedence, migration for every combination of both old counter preferences and reset precedence, badge shape persistence and pill-width/corner geometry for 1, 2, 3 digits and 99+, per-folder hidden labels, border color persistence, per-folder preview style resolution, style change propagation and preview geometry; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: seventeen layout/tab/settled-row tests, eleven sheet IME/scroll and monotonic transition geometry tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, sixteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens; data: automatic backup debounce, content hash, naming and retention with manual backups untouched, settings JSON stable export, round trip, diff, unknown-key warning, validation errors, and hidden-app privacy filtering/secret entry rules). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model`, `upbox/src/app/upbox/data/model`, `upbox/src/app/upbox/privacy/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
+`test.sh` first runs `scripts/test-release-version.sh` (versionCode formula table, limits, ordering, invalid pre-release labels, tag matching and the `-dev` rule), then the JVM tests in `work/upbox/tests` (badge: defaults with empty preferences, roundtrip, reset, migration of old styles, unknown fallback, icon search, recently used icons, image downscaling, ARGB parsing; styling: stock defaults (dot only, circle, System closed shape and rounded-square opened shape), full roundtrip, transparent colors, reset, unknown enum fallback, independent closed/opened folder shape resolution, folder shape and Lawnchair color migration with reset precedence, migration for every combination of both old counter preferences and reset precedence, badge shape persistence and pill-width/corner geometry for 1, 2, 3 digits and 99+, per-folder hidden labels, border color persistence, per-folder preview style resolution, style change propagation and preview geometry, rounded-square radius stability across shape switches, oval/circle inscribed padding and reveal target geometry, and opened-folder auto contrast plus manual override; gestures: 35 state and recognition tests for all 13 gestures plus three group and language tests; actions: seven webhook validation tests, four template resolution tests and six swipe/tap/drag disambiguation tests; drawer: seventeen layout/tab/settled-row tests, eleven sheet IME/scroll and monotonic transition geometry tests, seven preference migration tests and one port guard; drawer organization: eight tag model tests, sixteen tab/filter/mixed-list tests and two backup round-trip tests; search: tag matching, unit parser and conversions for all dimensions, ECB XML parsing, daily rate caching and offline fallback, Nextcloud Login Flow v2 and OCS search parsing from a recorded fixture, and search switch defaults; fonts: ID mapping, URL selection from a Fontsource API response, cache hit/miss and rejection of corrupt TTF files; popup: eleven placement and scroll decision tests for screen heights, insets and item counts; fallback icons: Off defaults, settings round trip, pack palette extraction, pack shape detection, 24x24 nearest-neighbour pixelation, monogram initials and pixel font, and cache keys; no-Google: search default and remote fallback, Brave search URL encoding, `market://` URI resolution, hiding of store actions without a handler, and hiding of Google modes and Lens; data: automatic backup debounce, content hash, naming and retention with manual backups untouched, settings JSON stable export, round trip, diff, unknown-key warning, validation errors, and hidden-app privacy filtering/secret entry rules). The test build compiles only the Android-free files from `upbox/src/app/upbox/badge/model`, `upbox/src/app/upbox/style/model`, `upbox/src/app/upbox/gestures/engine`, `upbox/src/app/upbox/actions/model`, `upbox/src/app/upbox/drawer/model`, `upbox/src/app/upbox/search/model`, `upbox/src/app/upbox/fonts/model`, `upbox/src/app/upbox/popup/model`, `upbox/src/app/upbox/fallback/model`, `upbox/src/app/upbox/nogoogle/model`, `upbox/src/app/upbox/data/model`, `upbox/src/app/upbox/privacy/model` and `upbox/src/app/upbox/drawer/DrawerGeometry.java`; an earlier `apply.sh` is required.
 
 The Robolectric test for `MotionEventAdapter` (four tests with real `MotionEvent` objects) runs in the app module because it needs Android classes:
 
@@ -243,8 +243,10 @@ Together 39 changed lines (budget 80).
 | `FolderIcon.java` | 240–242, 710–722, 727–742, 746–750 | folder id for per-folder preview, badges, per-folder label visibility, badge overlay during folder open/close |
 | `BubbleTextView.java` | 945–950, 1205–1209, 1225–1232 | badges and dock/folder labels |
 | `PreviewItemManager.java` | 170, 210–213 | skip hidden stack/first-app preview items; subtle backdrop behind stacked preview icons |
-| `Folder.java` | 345, 985–992, 1139–1144, 2055–2058, 2069–2089 | opened folder background/color/shape, clip path and border; custom shape and animated border; animated badge overlay and handoff reveal |
-| `FolderAnimationManager.java` | 246–251, 398–419 | custom shape and per-item preview scale/center anchors for the non-spring folder animation |
+| `Folder.java` | 345, 376–378, 857, 989–996, 1141–1146, 2064–2067, 2078–2093, 2100–2116 | opened folder background/color/shape and text contrast, shape-aware padding, clip path and border; custom shape and animated border; animated badge overlay and handoff reveal |
+| `FolderAnimationManager.java` | 246–251, 253–257, 274–278, 404–479 | reveal clip morph into the configured opened shape and per-item preview scale/center anchors for the non-spring folder animation |
+| `FolderSpringAnimatorSet.kt` | 360–389, 487–491 | reveal clip morph into the configured opened shape and custom preview alpha/z-order hooks for the spring folder animation |
+| `FolderPagedView.java` | 288, 379 | animation state reset before recycling and opened-folder item text contrast |
 | `IconAnimationData.kt` | 76–79, 103, 112 | per-item preview scale/center anchors for the spring folder animation |
 | `ShapeDelegate.kt` | 298–300, 328–330, 358–360 | clip progress hooks for the animated border |
 | `PathShapeDelegate.kt` | 202–204, 227–229, 257–259 | clip progress hooks for path-shaped custom folder shapes |
@@ -266,15 +268,23 @@ consolidated folder style: hidden duplicate Folders rows, app-icon-only Icon sha
 opened-folder shape background/clip/border hooks).
 
 Patch `0710-folder-close-animation.patch` adds 56 changed lines and patch
-`0711-folder-badge-animation.patch` adds 27 changed lines in the same styling range (styling sum
-345/350). Together they align animated content icons with the exact static preview target
+`0711-folder-badge-animation.patch` adds 27 changed lines in the same styling range. Patch
+`0720-folder-shape-text.patch` adds 69 changed lines for the opened-folder shape/text fix: it
+morphs the reveal clip path to every opened shape, keeps the rounded-square radius resolved from
+the theme, adds oval/circle inset padding and applies opened-folder contrast text and item hooks
+(styling sum 414/420; budget raised from 350 to 420 for these hooks). The overlay contains the
+Android-free `FolderOpenGeometry` and `FolderOpenTextColor` models, the `OpenFolderReveal` clip
+morpher and the settings UI (`Opened folder text color`, Auto contrast default or manual picker).
+Together the animation patches align animated content icons with the exact static preview target
 (including the actual BubbleTextView drawable size), fade hidden items and Stack backdrops,
 order preview children, and draw the folder notification badge (custom background, border and
 number) as a scaled/faded overlay during folder open and close for Grid, Stack and First app only.
 When that overlay ran, the stock post-handoff dot scale reveal is skipped, so the last animated
-badge frame matches the static FolderIcon badge. The JVM `FolderCloseAnimationTest` covers the
-exact First app only rendered scale equality, no double scaling, and the badge reveal/fade
-curves for all three preview styles.
+badge frame matches the static FolderIcon badge. The JVM tests `FolderCloseAnimationTest`,
+`FolderOpenGeometryTest`, `FolderOpenTextTest` and `StyleStoreTest` cover the exact First app
+only rendered scale equality, no double scaling, badge reveal/fade curves, rounded-square radius
+stability across shape switches, oval/circle inscribed padding and reveal target geometry, and
+opened-folder auto contrast plus manual override.
 
 ### Automatic backups, settings file and privacy hooks
 
@@ -338,8 +348,11 @@ The manifest points `android:icon` to `@mipmap/upbox_ic_launcher` and `android:r
 | `SearchTargetFactory.kt` | 222 | market search result icon |
 | `GestureHandlerConfig.kt` | 40 | default gesture handler icon |
 | `GestureHandlerOption.kt` | 37 | Open app gesture option icon |
+| `lawnchair/res/values/strings.xml` | 94 | text-color management option says Wobblechair |
+| `lawnchair/res/values-de-rDE/strings.xml` | 82 | German text-color management option says Wobblechair |
 
-Together 33 changed lines (budget 40).
+Together 37 changed lines (budget 40). The `managed_by_lawnchair` string now reads
+`Managed by Wobblechair` / `Von Wobblechair verwaltet` in the Home screen text-color setting.
 
 ## Patch stack
 
@@ -355,7 +368,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `0400`–`0499` | popup | 60 |
 | `0500`–`0599` | backup | 200 |
 | `0600`–`0699` | nogoogle | 150 |
-| `0700`–`0799` | styling | 310 |
+| `0700`–`0799` | styling | 420 |
 | `0800`–`0899` | actions | 120 |
 | `0900`–`0999` | drawerorg | 200 |
 | `1000`–`1099` | search | 150 |

@@ -50,6 +50,7 @@ class StyleStore(private val store: StyleKeyValue) {
                 FolderStyleConfig.DEFAULT_BORDER_WIDTH_DP,
             ),
             openShape = readFolderOpenShape(),
+            openTextColor = readOptionalInt(KEY_FOLDER_OPEN_TEXT_COLOR),
         ),
         labels = LabelStyleConfig(
             hideDockLabels = store.getBoolean(KEY_HIDE_DOCK_LABELS, false),
@@ -91,6 +92,7 @@ class StyleStore(private val store: StyleKeyValue) {
         store.putInt(KEY_FOLDER_OPEN_BORDER_COLOR, config.folder.openBorderColor)
         store.putFloat(KEY_FOLDER_OPEN_BORDER_WIDTH, config.folder.openBorderWidthDp)
         store.putString(KEY_FOLDER_OPEN_SHAPE, config.folder.openShape.key)
+        writeOptionalInt(KEY_FOLDER_OPEN_TEXT_COLOR, config.folder.openTextColor)
 
         store.putBoolean(KEY_HIDE_DOCK_LABELS, config.labels.hideDockLabels)
         writeHiddenFolderIds(config.labels.hiddenFolderIds)
@@ -267,6 +269,7 @@ class StyleStore(private val store: StyleKeyValue) {
         const val KEY_FOLDER_OPEN_BORDER_COLOR = "upbox_folder_open_border_color"
         const val KEY_FOLDER_OPEN_BORDER_WIDTH = "upbox_folder_open_border_width"
         const val KEY_FOLDER_OPEN_SHAPE = "upbox_folder_open_shape"
+        const val KEY_FOLDER_OPEN_TEXT_COLOR = "upbox_folder_open_text_color"
         /** Internal marker: legacy folder shape/color values were already migrated once. */
         const val KEY_FOLDER_STYLE_MIGRATED = "upbox_folder_style_migrated"
         const val KEY_HIDE_DOCK_LABELS = "upbox_hide_dock_labels"
@@ -299,6 +302,7 @@ class StyleStore(private val store: StyleKeyValue) {
             KEY_FOLDER_OPEN_BORDER_COLOR,
             KEY_FOLDER_OPEN_BORDER_WIDTH,
             KEY_FOLDER_OPEN_SHAPE,
+            KEY_FOLDER_OPEN_TEXT_COLOR,
             KEY_HIDE_DOCK_LABELS,
             KEY_HIDDEN_FOLDER_IDS,
             KEY_BADGE_CONTENT,

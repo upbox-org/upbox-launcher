@@ -198,6 +198,8 @@ data class FolderStyleConfig(
     val openBorderWidthDp: Float = DEFAULT_BORDER_WIDTH_DP,
     /** Shape of the opened folder container; independent of [iconShape]. */
     val openShape: FolderOpenShape = FolderOpenShape.DEFAULT,
+    /** ARGB opened-folder text color; null uses automatic contrast against the background. */
+    val openTextColor: Int? = null,
 ) {
     /** Resolves the preview style for a folder, falling back to the global style. */
     fun previewStyleFor(folderId: Int): FolderPreviewStyle =

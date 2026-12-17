@@ -1,7 +1,6 @@
 package app.upbox.style
 
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -280,9 +279,7 @@ object UpboxStyleReloader {
                 view.invalidate()
             }
             is Folder -> {
-                (view.background as? GradientDrawable)?.let {
-                    StyleHooks.applyOpenFolderBackground(view.context, it)
-                }
+                view.updateUpboxOpenFolderStyle()
                 view.invalidate()
             }
         }

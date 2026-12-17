@@ -1,5 +1,5 @@
 diff --git a/AndroidManifest-common.xml b/AndroidManifest-common.xml
-index efaca3a..74debdb 100644
+index efaca3a83b..74debdb520 100644
 --- a/AndroidManifest-common.xml
 +++ b/AndroidManifest-common.xml
 @@ -74,6 +74,7 @@
@@ -27,10 +27,10 @@ index efaca3a..74debdb 100644
          <!-- Intent received when a session is committed -->
          <receiver
 diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
-index 65fa350..ae9d5d6 100644
+index 929dc726d0..389a0ce202 100644
 --- a/lawnchair/AndroidManifest.xml
 +++ b/lawnchair/AndroidManifest.xml
-@@ -87,15 +87,17 @@
+@@ -69,15 +69,17 @@
              android:name="preloaded_fonts"
              android:resource="@array/preloaded_fonts" />
  
@@ -49,7 +49,7 @@ index 65fa350..ae9d5d6 100644
              <intent-filter android:priority="1">
                  <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
                  <category android:name="android.intent.category.DEFAULT" />
-@@ -109,12 +111,14 @@
+@@ -91,12 +93,14 @@
              </intent-filter>
          </activity>
  
@@ -65,8 +65,34 @@ index 65fa350..ae9d5d6 100644
              <intent-filter>
                  <action android:name="android.intent.action.CREATE_SHORTCUT" />
                  <category android:name="android.intent.category.DEFAULT" />
+diff --git a/lawnchair/res/values-de-rDE/strings.xml b/lawnchair/res/values-de-rDE/strings.xml
+index a82e95e20f..b18649abaf 100644
+--- a/lawnchair/res/values-de-rDE/strings.xml
++++ b/lawnchair/res/values-de-rDE/strings.xml
+@@ -79,7 +79,7 @@
+         <item quantity="one">%dJ.</item>
+         <item quantity="other">%dJ.</item>
+     </plurals>
+-    <string name="managed_by_lawnchair">Von Lawnchair verwaltet</string>
++    <string name="managed_by_lawnchair">Von Wobblechair verwaltet</string> <!-- upbox: Wobblechair branding -->
+     <!-- When mentioning settings UI -->
+     <string name="smartspace_preferences">Voreinstellungen</string>
+     <string name="settings_button_text">Home-Einstellungen</string>
+diff --git a/lawnchair/res/values/strings.xml b/lawnchair/res/values/strings.xml
+index 24d2c7c436..0e3ac5ca16 100644
+--- a/lawnchair/res/values/strings.xml
++++ b/lawnchair/res/values/strings.xml
+@@ -91,7 +91,7 @@
+         <item quantity="other">%dy</item>
+     </plurals>
+ 
+-    <string name="managed_by_lawnchair">Managed by Lawnchair</string>
++    <string name="managed_by_lawnchair">Managed by Wobblechair</string> <!-- upbox: Wobblechair branding -->
+ 
+     <!-- When mentioning settings UI -->
+     <string name="smartspace_preferences">Preferences</string>
 diff --git a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt
-index 9a6bc0e..15db129 100644
+index 9a6bc0ebb8..15db129781 100644
 --- a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt
 +++ b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt
 @@ -37,7 +37,7 @@ import kotlinx.serialization.Transient
@@ -79,7 +105,7 @@ index 9a6bc0e..15db129 100644
      abstract fun getIcon(context: Context): Icon
      abstract fun getLabel(context: Context): String
 diff --git a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerOption.kt b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerOption.kt
-index 833f4fc..f22e633 100644
+index 833f4fc38d..f22e6334b9 100644
 --- a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerOption.kt
 +++ b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerOption.kt
 @@ -34,7 +34,7 @@ sealed class GestureHandlerOption(
@@ -92,7 +118,7 @@ index 833f4fc..f22e633 100644
      ) {
          override suspend fun buildConfig(activity: Activity): GestureHandlerConfig? {
 diff --git a/lawnchair/src/app/lawnchair/search/adapter/SearchTargetFactory.kt b/lawnchair/src/app/lawnchair/search/adapter/SearchTargetFactory.kt
-index 3c63c3b..6f715f4 100644
+index 3c63c3bbb5..6f715f4447 100644
 --- a/lawnchair/src/app/lawnchair/search/adapter/SearchTargetFactory.kt
 +++ b/lawnchair/src/app/lawnchair/search/adapter/SearchTargetFactory.kt
 @@ -219,7 +219,7 @@ class SearchTargetFactory(
@@ -105,7 +131,7 @@ index 3c63c3b..6f715f4 100644
              .build()
          val extras = bundleOf(
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/PreferenceViewModel.kt b/lawnchair/src/app/lawnchair/ui/preferences/PreferenceViewModel.kt
-index af38518..ae66609 100644
+index af38518bd2..ae66609412 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/PreferenceViewModel.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/PreferenceViewModel.kt
 @@ -57,7 +57,7 @@ class PreferenceViewModel(private val app: Application) :
@@ -127,7 +153,7 @@ index af38518..ae66609 100644
          var defaultIconPack = listOf(
              IconPackInfo(
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt b/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
-index 2e7d551..64175ff 100644
+index 2e7d551f33..64175ffbe2 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
 @@ -112,7 +112,7 @@ fun About(
@@ -140,7 +166,7 @@ index 2e7d551..64175ff 100644
                      modifier = Modifier
                          .size(72.dp)
 diff --git a/quickstep/AndroidManifest-launcher.xml b/quickstep/AndroidManifest-launcher.xml
-index 8cae175..7c85b2b 100644
+index 8cae175867..7c85b2be84 100644
 --- a/quickstep/AndroidManifest-launcher.xml
 +++ b/quickstep/AndroidManifest-launcher.xml
 @@ -31,18 +31,20 @@
@@ -166,7 +192,7 @@ index 8cae175..7c85b2b 100644
          <!--
          Main launcher activity. When extending only change the name, and keep all the
 diff --git a/quickstep/AndroidManifest.xml b/quickstep/AndroidManifest.xml
-index f159638..0207327 100644
+index f1596380da..0207327da9 100644
 --- a/quickstep/AndroidManifest.xml
 +++ b/quickstep/AndroidManifest.xml
 @@ -56,17 +56,19 @@

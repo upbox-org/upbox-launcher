@@ -167,12 +167,24 @@ without a launcher restart:
   **Rounded square**, **Oval** or **Circle**), background color/alpha and border; its shape is
   drawn as the background, clip path and border of real opened folders on the home screen, dock and
   app drawer and in the live preview. Changes re-layout all folder icons and opened folders
-  immediately. The stack preview uses larger fanned icons with a clear diagonal offset and a subtle
-  circular backdrop behind each icon so transparent icon packs stay recognizable. Labels name the
-  target (home screen, dock, app drawer, folder icon, opened folder) and switches show their
-  current on/off state as summary. The Folders screen no longer duplicates **Folder shape** or
-  **Icon background color**; it links to **Folder style** instead, and **General > Icon shape** is
-  app-icon-only. The existing upstream opacity sliders remain on the Folders screen.
+  immediately. The rounded-square corner radius is resolved freshly from the theme folder
+  background drawable (with a 26 dp fallback) whenever the opened background is applied, so
+  switching to Square, Oval or Circle and back to Rounded square never leaves sharp corners.
+  Square, Rounded square, Oval and Circle opened folders morph their reveal clip path from the
+  closed folder icon shape into the target shape for the whole open and close animation with no
+  snap at the end. Oval and Circle add shape-aware padding and sizing from `FolderOpenGeometry`
+  so the icon grid, child app labels and folder title stay inside the inscribed ellipse or circle.
+  The opened folder title and child app labels share one text color: **Auto contrast** by default
+  (black or white from the luminance of the resolved opened background, composited over the theme
+  when translucent) or a manual color under **Opened folder text color**. Closed-folder labels on
+  the home screen keep the launcher theme text color. The setting is stored in
+  `upbox_folder_open_text_color`; a missing key means Auto contrast. The stack preview uses larger
+  fanned icons with a clear diagonal offset and a subtle circular backdrop behind each icon so
+  transparent icon packs stay recognizable. Labels name the target (home screen, dock, app drawer,
+  folder icon, opened folder) and switches show their current on/off state as summary. The Folders
+  screen no longer duplicates **Folder shape** or **Icon background color**; it links to
+  **Folder style** instead, and **General > Icon shape** is app-icon-only. The existing upstream
+  opacity sliders remain on the Folders screen.
   Folder close handoffs align the animated preview icons to the static closed preview for Stack and
   First app only within one pixel. The folder notification badge, including its custom background,
   border and number, fades and scales with the folder open/close animation for Grid, Stack and
@@ -214,10 +226,11 @@ launcher preferences (`com.android.launcher3.prefs`) under `upbox_` keys:
 `upbox_folder_icon_border_color`, `upbox_folder_icon_border_width`, `upbox_folder_icon_shape`
 (closed folder icon: `follow_icon`, an IconShape key such as `system`, `sharpSquare`, `squircle`,
 `teardrop`, or a `v1|...` custom shape), `upbox_folder_open_shape` (`square`,
-`rounded_square`, `oval`, `circle`), `upbox_folder_preview_style`,
-`upbox_folder_preview_style_overrides`, `upbox_folder_open_bg_color`,
-`upbox_folder_open_border_enabled`, `upbox_folder_open_border_color`,
-`upbox_folder_open_border_width`, `upbox_hide_dock_labels`, `upbox_hidden_folder_labels`,
+`rounded_square`, `oval`, `circle`), `upbox_folder_open_text_color` (missing = Auto contrast),
+`upbox_folder_preview_style`, `upbox_folder_preview_style_overrides`,
+`upbox_folder_open_bg_color`, `upbox_folder_open_border_enabled`,
+`upbox_folder_open_border_color`, `upbox_folder_open_border_width`,
+`upbox_hide_dock_labels`, `upbox_hidden_folder_labels`,
 legacy `upbox_folder_shape` (read once for migration, never written any more),
 `upbox_badge_content` (legacy `upbox_badge_mode` read once), `upbox_badge_shape`,
 `upbox_badge_bg_source`, `upbox_badge_bg_color`, `upbox_badge_border_enabled`,
@@ -237,11 +250,13 @@ the stock Rounded square. If Lawnchair's `folder_color` is non-default, its reso
 imported into the missing folder icon background (with the preview opacity) and opened folder
 background (with the folder background opacity); existing Wobblechair colors always win. The
 marker prevents a reset from migrating old values again. The pure-Kotlin model, migration, closed
-vs opened shape resolution, preview geometry and badge shape math are tested by `StyleStoreTest`
-(26 JVM tests) and `BadgeGeometryTest` (6 JVM tests). The preview tests cover hidden items beyond
-the active stack/first-app count, the enlarged stack scales, the folder open/close animation
-anchor coordinates, exact First app only final-frame scale equality without double scaling and
-the shared badge reveal/fade curve for Grid, Stack and First app only.
+vs opened shape resolution, preview geometry, opened-shape radius/padding/reveal math, opened
+folder text contrast and badge shape math are tested by `StyleStoreTest` (26 JVM tests),
+`FolderOpenGeometryTest` (4 JVM tests), `FolderOpenTextTest` (5 JVM tests) and
+`BadgeGeometryTest` (6 JVM tests). The preview tests cover hidden items beyond the active
+stack/first-app count, the enlarged stack scales, the folder open/close animation anchor
+coordinates, exact First app only final-frame scale equality without double scaling and the
+shared badge reveal/fade curve for Grid, Stack and First app only.
 
 ## Backup and restore
 

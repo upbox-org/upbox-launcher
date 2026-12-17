@@ -146,6 +146,9 @@
     <string name="upbox_folder_open_shape_oval">Oval</string>
     <string name="upbox_folder_open_shape_circle">Kreis</string>
     <string name="upbox_folder_open_background">Hintergrund des geöffneten Ordners</string>
+    <string name="upbox_folder_open_text_color">Textfarbe im geöffneten Ordner</string>
+    <string name="upbox_folder_open_text_color_auto">Automatischer Kontrast</string>
+    <string name="upbox_folder_open_text_color_use_auto">Automatischen Kontrast verwenden</string>
     <string name="upbox_folder_open_border">Rahmen des geöffneten Ordners</string>
     <string name="upbox_folder_open_border_on">An — Rahmen um geöffnete Ordner.</string>
     <string name="upbox_folder_open_border_off">Aus — kein Rahmen um geöffnete Ordner.</string>

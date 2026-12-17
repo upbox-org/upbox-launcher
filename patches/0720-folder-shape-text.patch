@@ -1,0 +1,143 @@
+diff --git a/src/com/android/launcher3/folder/Folder.java b/src/com/android/launcher3/folder/Folder.java
+index f19c0a6947..a4622999d5 100644
+--- a/src/com/android/launcher3/folder/Folder.java
++++ b/src/com/android/launcher3/folder/Folder.java
+@@ -373,6 +373,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+         if (Utilities.ATLEAST_O) {
+             mFolderName.setHighlightColor(ColorUtils.setAlphaComponent(accentColor, 82));
+         }
++        // upbox: begin - opened folder shape padding, background and contrast text
++        app.upbox.style.StyleHooks.installOpenFolderStyle(this);
++        // upbox: end
+ 
+         if (Utilities.ATLEAST_R) {
+             mKeyboardInsetAnimationCallback = new KeyboardInsetAnimationCallback(this);
+@@ -851,6 +854,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+ 
+         mContent.bindItems(items);
+         mContent.setCanAnnouncePageDescriptionForFolder(true);
++        updateUpboxOpenFolderStyle(); // upbox: refresh shape padding, background and text colors
+         centerAboutIcon();
+         mItemsInvalidated = true;
+         updateTextViewFocus();
+@@ -2093,6 +2097,23 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+         return mContent;
+     }
+ 
++    // upbox: begin - opened folder shape padding, background and text contrast
++    public void updateUpboxOpenFolderStyle() {
++        app.upbox.style.StyleHooks.updateOpenFolderStyle(this);
++        if (mIsOpen) {
++            centerAboutIcon();
++        }
++    }
++
++    public TextView getUpboxFolderName() {
++        return mFolderName;
++    }
++
++    public int getUpboxFooterHeight() {
++        return mFooterHeight;
++    }
++
++    // upbox: end
+     @VisibleForTesting
+     void setItemAddedBackToSelfViaIcon(boolean value) {
+         mItemAddedBackToSelfViaIcon = value;
+diff --git a/src/com/android/launcher3/folder/FolderAnimationManager.java b/src/com/android/launcher3/folder/FolderAnimationManager.java
+index 3c4d06c824..1c8b9f8180 100644
+--- a/src/com/android/launcher3/folder/FolderAnimationManager.java
++++ b/src/com/android/launcher3/folder/FolderAnimationManager.java
+@@ -250,8 +250,11 @@ public class FolderAnimationManager implements FolderAnimationCreator {
+         }
+         // upbox: end
+         // Create reveal animator for the folder background
+-        play(a, shapeDelegate.createRevealAnimator(
+-                mFolder, startRect, endRect, finalRadius, !mIsOpening));
++        // upbox: begin - morph the reveal clip to the configured opened folder shape
++        play(a, app.upbox.style.StyleHooks.createOpenFolderRevealAnimator(
++                mContext, mFolder, shapeDelegate,
++                startRect, endRect, finalRadius, !mIsOpening));
++        // upbox: end
+ 
+         int page = mIsOpening ? mContent.getCurrentPage() : mContent.getDestinationPage();
+         if (Utilities.isRtl(mContext.getResources())) {
+@@ -268,8 +271,11 @@ public class FolderAnimationManager implements FolderAnimationCreator {
+                 (int) (startRect.bottom / initialScale) + extraRadius);
+         Rect contentEnd = new Rect(left, 0, left + lp.width, lp.height);
+         // animated contents of folder with the folder background
+-        play(a, shapeDelegate.createRevealAnimator(
+-                mFolder.getContent(), contentStart, contentEnd, finalRadius, !mIsOpening));
++        // upbox: begin - morph the content clip to the configured opened folder shape
++        play(a, app.upbox.style.StyleHooks.createOpenFolderRevealAnimator(
++                mContext, mFolder, mFolder.getContent(), shapeDelegate,
++                contentStart, contentEnd, finalRadius, !mIsOpening));
++        // upbox: end
+ 
+         // Fade in the folder name, as the text can overlap the icons when grid size is small.
+         mFolder.getFolderName().setAlpha(mIsOpening ? 0f : 1f);
+diff --git a/src/com/android/launcher3/folder/FolderPagedView.java b/src/com/android/launcher3/folder/FolderPagedView.java
+index 116875eaef..4fa09a8ab4 100644
+--- a/src/com/android/launcher3/folder/FolderPagedView.java
++++ b/src/com/android/launcher3/folder/FolderPagedView.java
+@@ -376,6 +376,7 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
+             lp.setCellXY(pos);
+             lp.cellHSpan = lp.cellVSpan = 1;
+         }
++        app.upbox.style.StyleHooks.applyOpenFolderItemTextColor(mFolder, icon); // upbox: opened folder contrast text
+ 
+         return icon;
+     }
+diff --git a/src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt b/src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt
+index 5a9dd5523a..fc47f1588f 100644
+--- a/src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt
++++ b/src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt
+@@ -357,27 +357,36 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
+         ) {
+             with(revealData) {
+                 // Clip reveal for folder background.
++                // upbox: begin - morph the reveal clip to the configured opened folder shape
+                 animatorSet.play(
+-                    shapeDelegate.createRevealAnimator(
+-                        target = folder,
+-                        startRect = backgroundStartRect,
+-                        endRect = backgroundEndRect,
+-                        endRadius = finalRadius,
+-                        isReversed = !isOpening,
++                    app.upbox.style.StyleHooks.createOpenFolderRevealAnimator(
++                        folder.context,
++                        folder,
++                        shapeDelegate,
++                        backgroundStartRect,
++                        backgroundEndRect,
++                        finalRadius,
++                        !isOpening,
+                     )
+                 )
++                // upbox: end
+                 if (!isOpening) {
+                     // Clip reveal for folder content icons.
+                     // Only necessary while closing, where content is not affected by clipPath.
++                    // upbox: begin - morph the content clip to the configured opened folder shape
+                     animatorSet.play(
+-                        shapeDelegate.createRevealAnimator(
+-                            target = folder.content,
+-                            startRect = contentStart,
+-                            endRect = contentEnd,
+-                            endRadius = finalRadius,
+-                            isReversed = true,
++                        app.upbox.style.StyleHooks.createOpenFolderRevealAnimator(
++                            folder.context,
++                            folder,
++                            folder.content,
++                            shapeDelegate,
++                            contentStart,
++                            contentEnd,
++                            finalRadius,
++                            true,
+                         )
+                     )
++                    // upbox: end
+                 }
+             }
+         }

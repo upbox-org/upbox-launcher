@@ -46,6 +46,8 @@ fun UpboxColorPreference(
     onColorChange: (Int?) -> Unit,
     modifier: Modifier = Modifier,
     allowStock: Boolean = true,
+    stockLabel: Int? = null,
+    stockActionLabel: Int? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
     PreferenceTemplate(
@@ -54,7 +56,7 @@ fun UpboxColorPreference(
         description = {
             Text(
                 if (color == null) {
-                    stringResource(R.string.upbox_color_stock)
+                    stringResource(stockLabel ?: R.string.upbox_color_stock)
                 } else {
                     BadgeColors.formatArgb(color)
                 },
@@ -73,6 +75,7 @@ fun UpboxColorPreference(
             title = label,
             initialColor = color ?: stockPreviewColor,
             allowStock = allowStock && color != null,
+            stockActionLabel = stockActionLabel,
             onDismiss = { showDialog = false },
             onStock = {
                 showDialog = false
@@ -91,6 +94,7 @@ private fun StyleColorDialog(
     title: String,
     initialColor: Int,
     allowStock: Boolean,
+    stockActionLabel: Int?,
     onDismiss: () -> Unit,
     onStock: () -> Unit,
     onConfirm: (Int) -> Unit,
@@ -187,7 +191,7 @@ private fun StyleColorDialog(
             Row {
                 if (allowStock) {
                     TextButton(onClick = onStock) {
-                        Text(stringResource(R.string.upbox_color_reset_stock))
+                        Text(stringResource(stockActionLabel ?: R.string.upbox_color_reset_stock))
                     }
                 }
                 TextButton(onClick = onDismiss) {

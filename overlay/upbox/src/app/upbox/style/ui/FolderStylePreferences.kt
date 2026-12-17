@@ -223,6 +223,14 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
                 ),
                 onColorChange = { color -> updateFolder { it.copy(openBackgroundColor = color) } },
             )
+            UpboxColorPreference(
+                label = stringResource(R.string.upbox_folder_open_text_color),
+                color = config.folder.openTextColor,
+                stockPreviewColor = StyleHooks.openFolderTextColor(context),
+                stockLabel = R.string.upbox_folder_open_text_color_auto,
+                stockActionLabel = R.string.upbox_folder_open_text_color_use_auto,
+                onColorChange = { color -> updateFolder { it.copy(openTextColor = color) } },
+            )
             SwitchPreference(
                 checked = openBorderAdapter,
                 onCheckedChange = { enabled ->
