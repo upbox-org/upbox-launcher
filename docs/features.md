@@ -309,7 +309,11 @@ and integration details.
 - **Native view:** real `TextView`s in three rows (row 1: `HH:mm` clock left and
   current icon right; row 2: locale-aware date left and `<place> <temp>°` right;
   row 3: five forecast columns with today/short weekday, day icon and
-  `max°/min°`). Text uses the provider TTF loaded with `Typeface.Builder` from
+  `max°/min°`). All labels—including the clock, date, weekdays, today and stale
+  strings—use the locale of the launcher's current `Configuration` (also
+  covering Android per-app languages); dates are formatted with
+  `DateFormat.getBestDateTimePattern`, and `ACTION_LOCALE_CHANGED` or a
+  configuration change re-renders the view without restarting the launcher. Text uses the provider TTF loaded with `Typeface.Builder` from
   the provider's file descriptor and cached; every text size is an integer
   multiple of the snapshot's `font.nativePx`. Icons are 16×16 provider PNGs
   drawn at integer scale with filtering and antialiasing off (nearest neighbour).
@@ -348,7 +352,8 @@ and integration details.
   repeating the migration for the same page is a no-op.
 - **Tests and evidence:** `scripts/test.sh` runs `WeatherSnapshotParserTest`,
   `WeatherTextSizingTest`, `WeatherRowMigrationTest`, `WeatherDailyFilterTest`,
-  `BitweatherSwapStateMachineTest` and `WeatherRowMigrationIdempotenceTest`.
+  `WeatherLabelsTest`, `BitweatherSwapStateMachineTest` and
+  `WeatherRowMigrationIdempotenceTest`.
   Emulator screenshots are in [`docs/upbox/screenshots/`](upbox/screenshots/):
   permission granted through the real dialog, next-day `Heute`, empty cache
   before and after a bitweather refresh, and original Smartspace after

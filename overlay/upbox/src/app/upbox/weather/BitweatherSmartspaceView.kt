@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -17,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -24,14 +26,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.upbox.weather.model.TextMeasurement
 import app.upbox.weather.model.WeatherDailyFilter
+import app.upbox.weather.model.WeatherLabels
 import app.upbox.weather.model.WeatherSnapshotV1
 import app.upbox.weather.model.WeatherTextSizing
 import com.android.launcher3.R
-import java.text.SimpleDateFormat
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -59,9 +59,12 @@ class BitweatherSmartspaceView(
     private var typeface: Typeface = Typeface.MONOSPACE
     private var nativePx = 8
     private var stale = false
+    private var staleText = ""
     private var clockText = ""
     private var dateText = ""
     private var placeText = ""
+    private var locale: Locale = resources.configuration.locales[0]
+    private var resourcesContext: Context = context
     private var contentRevision = 0
     private var lastSizedWidth = -1
     private var lastSizedHeight = -1
@@ -94,6 +97,7 @@ class BitweatherSmartspaceView(
                     updateClockAndDate(System.currentTimeMillis())
                     reloadFromProvider()
                 }
+                Intent.ACTION_LOCALE_CHANGED -> applyConfiguration(resources.configuration)
             }
         }
     }
@@ -260,6 +264,7 @@ class BitweatherSmartspaceView(
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_LOCALE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED) // TIME_SET
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
@@ -276,6 +281,11 @@ class BitweatherSmartspaceView(
         )
         updateClockAndDate(System.currentTimeMillis())
         reloadFromProvider()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyConfiguration(newConfig)
     }
 
     override fun onDetachedFromWindow() {
@@ -326,13 +336,8 @@ class BitweatherSmartspaceView(
             placeText = newPlace
             placeView.text = newPlace
         }
-        if (stale != snap.stale) {
-            stale = snap.stale
-            staleView.text = context.getString(R.string.upbox_bitweather_stale)
-            staleView.visibility = if (stale) VISIBLE else GONE
-        } else if (stale) {
-            staleView.text = context.getString(R.string.upbox_bitweather_stale)
-        }
+        stale = snap.stale
+        updateStaleText()
         currentIconView.setBitmap(currentIcon)
         snapshotIcons = dailyIcons
         contentRevision++
@@ -342,22 +347,43 @@ class BitweatherSmartspaceView(
         invalidate()
     }
 
+    private fun updateStaleText() {
+        val text = if (stale) resourcesContext.getString(R.string.upbox_bitweather_stale) else ""
+        if (text != staleText) {
+            staleText = text
+            staleView.text = text
+        }
+        staleView.visibility = if (stale) VISIBLE else GONE
+    }
+
+    private fun applyConfiguration(config: Configuration) {
+        val newLocale = config.locales[0]
+        if (newLocale == locale) return
+        locale = newLocale
+        resourcesContext = context.createConfigurationContext(config)
+        clockText = ""
+        dateText = ""
+        staleText = ""
+        updateStaleText()
+        updateClockAndDate(System.currentTimeMillis())
+        updateContentDescription()
+    }
+
     private fun updateClockAndDate(nowMillis: Long) {
         var changed = false
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
-        val newClock = String.format(
-            Locale.US,
-            "%02d:%02d",
+        val newClock = WeatherLabels.formatClock(
             cal.get(Calendar.HOUR_OF_DAY),
             cal.get(Calendar.MINUTE),
+            locale,
         )
         if (newClock != clockText) {
             clockText = newClock
             clockView.text = newClock
             changed = true
         }
-        val locale = Locale.getDefault()
-        val newDate = formatDate(nowMillis, locale)
+        val datePattern = DateFormat.getBestDateTimePattern(locale, WeatherLabels.DATE_SKELETON)
+        val newDate = WeatherLabels.formatDate(nowMillis, locale, datePattern)
         if (newDate != dateText) {
             dateText = newDate
             dateView.text = newDate
@@ -367,6 +393,7 @@ class BitweatherSmartspaceView(
         lastLocalDate = today
         val snap = snapshot
         if (snap != null) {
+            val todayLabel = resourcesContext.getString(R.string.upbox_bitweather_today)
             val visible = WeatherDailyFilter.filter(snap.daily, today)
             forecastColumns.forEachIndexed { index, column ->
                 val daily = visible.getOrNull(index)
@@ -378,7 +405,12 @@ class BitweatherSmartspaceView(
                     range = PLACEHOLDER
                     icon = null
                 } else {
-                    label = dayLabel(daily.date, today, locale)
+                    label = WeatherLabels.dayLabel(
+                        date = daily.date,
+                        today = today,
+                        locale = locale,
+                        todayLabel = todayLabel,
+                    )
                     range = "${daily.max}°/${daily.min}°"
                     val originalIndex = snap.daily.indexOf(daily)
                     icon = snapshotIcons.getOrNull(originalIndex)
@@ -405,23 +437,6 @@ class BitweatherSmartspaceView(
         }
     }
 
-    private fun formatDate(nowMillis: Long, locale: Locale): String {
-        return runCatching {
-            val formatter = android.icu.text.DateFormat.getInstanceForSkeleton(DATE_SKELETON, locale)
-            formatter.setContext(android.icu.text.DisplayContext.CAPITALIZATION_FOR_STANDALONE)
-            formatter.format(Date(nowMillis))
-        }.getOrElse {
-            SimpleDateFormat("EEE, d. MMM", locale).format(Date(nowMillis))
-        }
-    }
-
-    private fun dayLabel(date: String, today: LocalDate, locale: Locale): String {
-        val parsed = runCatching { LocalDate.parse(date) }.getOrNull()
-            ?: return date.take(3)
-        if (parsed == today) return context.getString(R.string.upbox_bitweather_today)
-        return DateTimeFormatter.ofPattern("EEE", locale).format(parsed)
-    }
-
     private fun updateContentDescription() {
         val parts = ArrayList<String>()
         if (clockText.isNotEmpty()) parts.add(clockText)
@@ -432,7 +447,7 @@ class BitweatherSmartspaceView(
             val range = column.tempView.text?.toString().orEmpty()
             if (label.isNotEmpty()) parts.add("$label $range")
         }
-        if (stale) parts.add(context.getString(R.string.upbox_bitweather_stale))
+        if (stale && staleText.isNotEmpty()) parts.add(staleText)
         contentDescription = parts.joinToString(", ")
     }
 
@@ -635,7 +650,6 @@ class BitweatherSmartspaceView(
 
     companion object {
         private const val FORECAST_COLUMNS = WeatherDailyFilter.FORECAST_COLUMNS
-        private const val DATE_SKELETON = "EEE d MMM"
-        private const val PLACEHOLDER = "--"
+        private const val PLACEHOLDER = WeatherLabels.PLACEHOLDER
     }
 }
