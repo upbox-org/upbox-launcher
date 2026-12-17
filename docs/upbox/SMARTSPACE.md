@@ -148,8 +148,10 @@ overlay + marked-patch model:
      the first page to free cells (first page below the reserved rows, then later
      pages, creating a page id if needed) through `ModelWriter`, so items are
      neither dropped nor overlapped.
-   - `SmartspacePreferences.kt`: add the "bitweather view" switch (default off)
-     and runtime `READ_WEATHER` permission request.
+   - `SmartspacePreferences.kt`: add the "bitweather view replaces At a Glance"
+     switch (default off), its runtime `READ_WEATHER` permission request, the
+     under-toggle note, and live hiding of the replaced **What to show** and
+     **Date and time** sections while it is on (`1303-bitweather-settings-hide.patch`).
    - `lawnchair/AndroidManifest.xml`: add the `READ_WEATHER` permission,
      `com.android.alarm.permission.SET_ALARM` (needed by AOSP DeskClock for
      `SHOW_ALARMS`) and `<queries>` for bitweather/Breezy and the
@@ -206,7 +208,8 @@ Overlay (new files only):
   settings, permission/availability checks, font/icon caches, observer.
 - `overlay/upbox/src/app/upbox/weather/UpboxBitweatherSmartspaceHost.kt` —
   live in-place swap host, ContentObserver, permission check on resume,
-  package-removed receiver and runtime row-migration coordination.
+  package-removed receiver, runtime row-migration coordination and preview-host
+  registration so the settings preview card also swaps live.
 - `overlay/upbox/src/app/upbox/weather/BitweatherSmartspaceView.kt` — native
   Views (TextViews, pixel icon view, taps, TalkBack, clock tick receiver,
   local-date re-filtering on date/time/timezone changes and midnight ticks).
@@ -217,7 +220,9 @@ Overlay (new files only):
   launcher model on locale changes, so cached home-screen app labels switch
   together with the view.
 - `overlay/upbox/src/app/upbox/weather/BitweatherPreferences.kt` — Compose
-  settings row + runtime permission request without launcher recreate.
+  settings row, live preference state listener, replaces-At-a-Glance
+  title/summary and under-toggle note without launcher recreate; toggling on
+  hides the replaced At a Glance sections and swaps the preview card in place.
 - `overlay/upbox/res/values/strings.xml`, `overlay/upbox/res/values-de/strings.xml`
   — labels, TalkBack text, localized "veraltet".
 - `overlay/upbox/tests/src/test/kotlin/app/upbox/weather/*Test.kt` — JVM tests
@@ -231,11 +236,15 @@ Overlay (new files only):
   - `d-smartspace-permission-revoked.png` — English system locale: original 1-row Smartspace after `pm revoke ... READ_WEATHER`; all UI labels English.
   - `e-breezy-friday-column.png` — tapping the `Fr.` column opens Breezy on Friday, 18 December (`Morg. 18 Dez`).
   - `f-breezy-saturday-column.png` — tapping the `Sa.` column opens Breezy on Saturday, 19 December (`Sa. 19 Dez`).
+  - `g-at-a-glance-bitweather-on.png` — English launcher locale, bitweather on, top of the At a Glance screen: **Show on home screen**, bitweather **Preview**, **At a Glance provider**, **bitweather view replaces At a Glance** toggle with the note `bitweather replaces At a Glance. Its options are hidden while it is on.`; **What to show** and **Date and time** are hidden.
+  - `h-at-a-glance-bitweather-off-top.png` — English launcher locale, bitweather off, top: **Show on home screen**, original Smartspace **Preview**, **At a Glance provider**, bitweather toggle (off), start of **What to show**.
+  - `i-at-a-glance-bitweather-off-sections.png` — same bitweather-off screen scrolled down: **What to show** (Battery status, Flashlight status, Now playing, Onboarding) and **Date and time** (Date, Calendar Gregorian, Time, Time format Follow system) all visible.
 
 Patch (marked `upbox:` lines): `patches/1300-bitweather-smartspace.patch`,
-`patches/1301-bitweather-locale-config.patch` and
-`patches/1302-locale-label-refresh.patch` (64 changed lines together; budget
-`1300 1399 smartspace 150` in `patches/BUDGETS`).
+`patches/1301-bitweather-locale-config.patch`,
+`patches/1302-locale-label-refresh.patch` and
+`patches/1303-bitweather-settings-hide.patch` (109 changed lines together;
+budget `1300 1399 smartspace 150` in `patches/BUDGETS`).
 
 ## Verification and remaining limits
 
@@ -295,6 +304,17 @@ SDK) with the debug APK and bitweather 0.3.0:
 - Screenshot audit: `a` and `b` now show German dates/weekdays in the German
   system locale; `c-before`, `c-after` and `d` show English-only UI in the
   English system locale. No committed screenshot contains mixed languages.
+- At a Glance settings check on the same AVD (English launcher locale via the
+  per-app locale, bitweather active with 0.3.0): with the view off, the screen
+  shows the original Smartspace preview plus **What to show** (Battery status,
+  Flashlight status, Now playing, Onboarding) and **Date and time** (Date,
+  Calendar, Time, Time format). Tapping the bitweather switch on the same
+  screen (launcher PID unchanged) hid both sections immediately, showed the
+  note, and swapped both the home view and the preview card to bitweather;
+  tapping it off restored the original preview and the full original screen.
+  The German launcher locale showed `bitweather-Ansicht ersetzt „Auf einen
+  Blick“` and the German note. Preview-mode hosts now register for refreshes so
+  the preview swaps live too.
 
 Not verified on a real device: OEM clock/calendar/Breezy weather apps and their
 intent resolution, real-device font rasterization/TalkBack focus order, and

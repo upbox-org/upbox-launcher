@@ -415,8 +415,9 @@
     <string name="upbox_privacy_disable_subtitle">Authenticate to turn off the privacy screen</string>
 
     <!-- upbox: native bitweather view for the At a Glance area. -->
-    <string name="upbox_bitweather_view_label">bitweather view</string>
-    <string name="upbox_bitweather_view_description">Show bitweather\'s clock, date, current weather and 5-day forecast instead of At a Glance. Requires the bitweather app and weather-data permission; otherwise At a Glance stays.</string>
+    <string name="upbox_bitweather_view_label">bitweather view replaces At a Glance</string>
+    <string name="upbox_bitweather_view_description">Replaces At a Glance with bitweather\'s clock, date, current weather and 5-day forecast. Requires the bitweather app and weather-data permission; otherwise At a Glance stays.</string>
+    <string name="upbox_bitweather_replaces_note">bitweather replaces At a Glance. Its options are hidden while it is on.</string>
     <string name="upbox_bitweather_stale">stale</string>
     <string name="upbox_bitweather_today">Today</string>
     <string name="upbox_bitweather_breezy_missing">Breezy Weather is not installed</string>

@@ -302,12 +302,14 @@ Together 89 changed lines (budget 120).
 | `ModelCallbacks.kt` | 505–511 | run occupied-row migration before binding |
 | `SmartspaceViewContainer.kt` | 28–38 | delegate bitweather/original view and live swap to the overlay host |
 | `LawnchairLauncher.kt` | 478 | re-check bitweather permission and snapshot on launcher resume |
-| `SmartspacePreferences.kt` | 98–102 | bitweather view setting + runtime permission request |
+| `SmartspacePreferences.kt` | 75–78, 85–134 | bitweather view setting (title/summary say it replaces At a Glance), note and runtime permission request; live hide of the replaced What to show/Date and time sections while on |
 | `AndroidManifest.xml` | 30–47 | `READ_WEATHER`, `SET_ALARM`, bitweather/Breezy/clock/calendar `<queries>` |
 | `quickstep/AndroidManifest-launcher.xml` | 59 | handle `locale`/`layoutDirection` configuration changes in place for bitweather |
 | `StatefulActivity.java` | 196–200 | reload the launcher model on locale change so cached app labels refresh in place |
 
-Together 64 changed lines (budget 150).
+Together 109 changed lines (budget 150), including patch
+`1303-bitweather-settings-hide.patch` (45 changed lines in
+`SmartspacePreferences.kt`).
 
 ### Direct Boot hooks
 

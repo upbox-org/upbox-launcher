@@ -412,8 +412,9 @@
     <string name="upbox_privacy_disable_subtitle">Zum Ausschalten des Sichtschutzes authentifizieren</string>
 
     <!-- upbox: native bitweather-Ansicht für den Bereich „Auf einen Blick“. -->
-    <string name="upbox_bitweather_view_label">bitweather-Ansicht</string>
-    <string name="upbox_bitweather_view_description">Uhr, Datum, aktuelles Wetter und 5-Tage-Vorhersage von bitweather statt „Auf einen Blick“ anzeigen. Erfordert die bitweather-App und die Wetterdaten-Berechtigung; sonst bleibt „Auf einen Blick“.</string>
+    <string name="upbox_bitweather_view_label">bitweather-Ansicht ersetzt „Auf einen Blick“</string>
+    <string name="upbox_bitweather_view_description">Ersetzt „Auf einen Blick“ durch Uhr, Datum, aktuelles Wetter und 5-Tage-Vorhersage von bitweather. Erfordert die bitweather-App und die Wetterdaten-Berechtigung; sonst bleibt „Auf einen Blick“.</string>
+    <string name="upbox_bitweather_replaces_note">bitweather ersetzt „Auf einen Blick“. Die Optionen von „Auf einen Blick“ sind ausgeblendet, solange bitweather eingeschaltet ist.</string>
     <string name="upbox_bitweather_stale">veraltet</string>
     <string name="upbox_bitweather_today">Heute</string>
     <string name="upbox_bitweather_breezy_missing">Breezy Weather ist nicht installiert</string>

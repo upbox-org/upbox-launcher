@@ -294,17 +294,31 @@ Logic lives under `upbox/src/app/upbox/fonts/`; upstream changes are only the ho
 
 ## bitweather view
 
-**Settings > At a Glance > bitweather view** (default off, backed-up key
-`upbox_bitweather_view_enabled`) replaces the Lawnchair Smartspace with a
-native-View bitweather clock, date, current weather and 5-day forecast. The
-app declares `org.upbox.weatherwidget.permission.READ_WEATHER`, requests it at
-runtime when switched on, and declares `<queries>` for bitweather, Breezy
-Weather and the alarm-clock/calendar intents. If the setting is off, bitweather
-is missing, the permission is denied, or the provider snapshot is empty/invalid,
-the original Smartspace stays unchanged and the launcher does not crash.
+**Settings > At a Glance > bitweather view replaces At a Glance** (default
+off, backed-up key `upbox_bitweather_view_enabled`) replaces the Lawnchair
+Smartspace with a native-View bitweather clock, date, current weather and
+5-day forecast. The app declares
+`org.upbox.weatherwidget.permission.READ_WEATHER`, requests it at runtime when
+switched on, and declares `<queries>` for bitweather, Breezy Weather and the
+alarm-clock/calendar intents. If the setting is off, bitweather is missing, the
+permission is denied, or the provider snapshot is empty/invalid, the original
+Smartspace stays unchanged and the launcher does not crash.
 The implementation is in `overlay/upbox/src/app/upbox/weather/`; see
 [upbox/SMARTSPACE.md](upbox/SMARTSPACE.md) for the full upstream investigation
 and integration details.
+
+- **Settings honesty while on:** with the bitweather switch on, the At a Glance
+  **What to show** section (Battery status, Flashlight status, Now playing,
+  Onboarding, and any other available data source) and **Date and time**
+  section (Date, Calendar, Time, Time format) are hidden live, with the note
+  `bitweather replaces At a Glance. Its options are hidden while it is on.`
+  under the toggle (German in `values-de`). Switching off restores the
+  unchanged original screen without leaving it. The **Show on home screen**
+  switch, **At a Glance provider** (used whenever the bitweather view is not
+  active, e.g. when the app or permission is missing) and the bitweather toggle
+  itself stay visible. The preview card swaps live between the bitweather view
+  and the original Smartspace together with the setting. The upstream
+  preference keys and defaults are unchanged.
 
 - **Native view:** real `TextView`s in three rows (row 1: `HH:mm` clock left and
   current icon right; row 2: locale-aware date left and `<place> <temp>°` right;
@@ -357,9 +371,11 @@ and integration details.
   `WeatherRowMigrationIdempotenceTest`.
   Emulator screenshots are in [`docs/upbox/screenshots/`](upbox/screenshots/):
   permission granted through the real dialog, next-day `Heute`, empty cache
-  before and after a bitweather refresh, and original Smartspace after
-  permission revoke, each described in one line in
-  `docs/upbox/SMARTSPACE.md`. The emulator also verified taps, a real row-2
-  item migration through the launcher model, same-PID live swaps and date
-  filtering. Real-device behaviour (OEM clock/calendar/Breezy apps, font
-  rendering and TalkBack) is not verified.
+  before and after a bitweather refresh, original Smartspace after permission
+  revoke, Breezy forecast-day taps, and the At a Glance settings with bitweather
+  on/off, each described in one line in `docs/upbox/SMARTSPACE.md`. The
+  emulator also verified taps, a real row-2 item migration through the launcher
+  model, same-PID live swaps, date filtering and live settings/preview swaps
+  with the What to show and Date and time sections hidden while on. Real-device
+  behaviour (OEM clock/calendar/Breezy apps, font rendering and TalkBack) is not
+  verified.

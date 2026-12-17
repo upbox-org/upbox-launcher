@@ -1,0 +1,78 @@
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
+index a42614362d..8d9bfff97c 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
+@@ -72,6 +72,10 @@ fun SmartspacePreferences(
+     val smartspaceModeAdapter = preferenceManager2.smartspaceMode.getAdapter()
+     val selectedMode = smartspaceModeAdapter.state.value
+     val modeIsLawnchair = selectedMode == LawnchairSmartspace
++    // upbox: begin - live bitweather state hides the At a Glance options it replaces
++    val upboxBitweatherEnabled =
++        app.upbox.weather.rememberUpboxBitweatherEnabled()
++    // upbox: end
+ 
+     PreferenceLayout(
+         label = stringResource(id = R.string.smartspace_widget),
+@@ -80,7 +84,11 @@ fun SmartspacePreferences(
+     ) {
+         if (fromWidget) {
+             SmartspacePreview()
+-            LawnchairSmartspaceSettings(smartspaceProvider)
++            // upbox: begin - hide replaced At a Glance options while bitweather is on
++            if (!upboxBitweatherEnabled.value) {
++                LawnchairSmartspaceSettings(smartspaceProvider)
++            }
++            // upbox: end
+         } else {
+             MainSwitchPreference(
+                 adapter = smartspaceAdapter,
+@@ -95,28 +103,35 @@ fun SmartspacePreferences(
+                         adapter = smartspaceModeAdapter,
+                     )
+                 }
+-                // upbox: begin - native bitweather view setting and runtime permission request
++                // upbox: begin - native bitweather view setting, note and hidden replaced options
+                 PreferenceGroup {
+-                    app.upbox.weather.UpboxBitweatherPreference()
++                    app.upbox.weather.UpboxBitweatherPreference(
++                        enabled = upboxBitweatherEnabled.value,
++                        onEnabledChange = { upboxBitweatherEnabled.value = it },
++                    )
+                 }
+                 // upbox: end
+ 
+-                Crossfade(
+-                    targetState = selectedMode,
+-                    label = "Smartspace setting transition",
+-                ) { targetState ->
+-                    when (targetState) {
+-                        LawnchairSmartspace -> {
+-                            LawnchairSmartspaceSettings(smartspaceProvider)
+-                        }
++                // upbox: begin - bitweather replaces At a Glance, so hide its replaced options while on
++                if (!upboxBitweatherEnabled.value) {
++                    Crossfade(
++                        targetState = selectedMode,
++                        label = "Smartspace setting transition",
++                    ) { targetState ->
++                        when (targetState) {
++                            LawnchairSmartspace -> {
++                                LawnchairSmartspaceSettings(smartspaceProvider)
++                            }
+ 
+-                        Smartspacer -> {
+-                            SmartspacerSettings()
+-                        }
++                            Smartspacer -> {
++                                SmartspacerSettings()
++                            }
+ 
+-                        else -> {}
++                            else -> {}
++                        }
+                     }
+                 }
++                // upbox: end
+             }
+         }
+     }

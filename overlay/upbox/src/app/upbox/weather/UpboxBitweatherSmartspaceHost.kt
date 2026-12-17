@@ -88,36 +88,38 @@ class UpboxBitweatherSmartspaceHost(
     }
 
     private fun onAttach() {
-        if (previewMode || attached) return
+        if (attached) return
         attached = true
-        val appContext = context.applicationContext
-        runCatching {
-            val shared = appContext.getSharedPreferences(
-                LauncherFiles.SHARED_PREFERENCES_KEY,
-                Context.MODE_PRIVATE,
-            )
-            shared.registerOnSharedPreferenceChangeListener(prefsListener)
-            prefs = shared
-        }
-        runCatching {
-            appContext.contentResolver.registerContentObserver(
-                UpboxBitweather.BASE_URI,
-                true,
-                contentObserver,
-            )
-        }
-        runCatching {
-            val filter = IntentFilter().apply {
-                addAction(Intent.ACTION_PACKAGE_REMOVED)
-                addAction(Intent.ACTION_PACKAGE_ADDED)
-                addAction(Intent.ACTION_PACKAGE_REPLACED)
-                addDataScheme("package")
+        if (!previewMode) {
+            val appContext = context.applicationContext
+            runCatching {
+                val shared = appContext.getSharedPreferences(
+                    LauncherFiles.SHARED_PREFERENCES_KEY,
+                    Context.MODE_PRIVATE,
+                )
+                shared.registerOnSharedPreferenceChangeListener(prefsListener)
+                prefs = shared
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                appContext.registerReceiver(packageReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("UnspecifiedRegisterReceiverFlag")
-                appContext.registerReceiver(packageReceiver, filter)
+            runCatching {
+                appContext.contentResolver.registerContentObserver(
+                    UpboxBitweather.BASE_URI,
+                    true,
+                    contentObserver,
+                )
+            }
+            runCatching {
+                val filter = IntentFilter().apply {
+                    addAction(Intent.ACTION_PACKAGE_REMOVED)
+                    addAction(Intent.ACTION_PACKAGE_ADDED)
+                    addAction(Intent.ACTION_PACKAGE_REPLACED)
+                    addDataScheme("package")
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    appContext.registerReceiver(packageReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    appContext.registerReceiver(packageReceiver, filter)
+                }
             }
         }
         synchronized(HOSTS) { HOSTS.add(this) }
@@ -129,13 +131,15 @@ class UpboxBitweatherSmartspaceHost(
         if (!attached) return
         attached = false
         synchronized(HOSTS) { HOSTS.remove(this) }
-        val appContext = context.applicationContext
-        prefs?.let { shared ->
-            runCatching { shared.unregisterOnSharedPreferenceChangeListener(prefsListener) }
+        if (!previewMode) {
+            val appContext = context.applicationContext
+            prefs?.let { shared ->
+                runCatching { shared.unregisterOnSharedPreferenceChangeListener(prefsListener) }
+            }
+            prefs = null
+            runCatching { appContext.contentResolver.unregisterContentObserver(contentObserver) }
+            runCatching { appContext.unregisterReceiver(packageReceiver) }
         }
-        prefs = null
-        runCatching { appContext.contentResolver.unregisterContentObserver(contentObserver) }
-        runCatching { appContext.unregisterReceiver(packageReceiver) }
     }
 
     private data class Evaluation(
