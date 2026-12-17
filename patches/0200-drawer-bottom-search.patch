@@ -1,5 +1,5 @@
 diff --git a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
-index a6f26b5..f26255d 100644
+index a6f26b57e1..f26255dad9 100644
 --- a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
 +++ b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
 @@ -15,6 +15,7 @@ import android.util.AttributeSet
@@ -132,7 +132,7 @@ index a6f26b5..f26255d 100644
  
      override fun setBackgroundVisibility(visible: Boolean, maxAlpha: Float) {
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
-index 3338332..bb2e4be 100644
+index 333833214f..bb2e4be2ed 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
 @@ -52,6 +52,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -152,7 +152,7 @@ index 3338332..bb2e4be 100644
                  label = stringResource(R.string.suggestion_pref_screen_title),
                  destination = Predictions,
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
-index 22b8008..0af2097 100644
+index 22b8008b20..8a0e905d5b 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 @@ -830,7 +830,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
@@ -172,11 +172,24 @@ index 22b8008..0af2097 100644
 -        boolean hideSearchBar = isAppDrawerSearchBarHidden();
 +        boolean hideSearchBar = isSearchBarOffTop(); // upbox: hidden or at the bottom
          boolean tabsHidden = !mUsingTabs;
-+        mHeader.setTabsPinned(mUsingTabs || isSearchBarAtBottom()); // upbox: pin Personal/Work tabs below the search bar
++        mHeader.setTabsPinned(mUsingTabs); // upbox: pin tabs only while the tab bar is shown
          mHeader.setup(
                  mAH.get(AdapterHolder.MAIN).mRecyclerView,
                  mAH.get(AdapterHolder.WORK).mRecyclerView,
-@@ -869,13 +871,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -860,22 +862,30 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+                 getCurrentPage(),
+                 tabsHidden);
+ 
+-        // Keep personal/work tabs or visible rows active; hide the empty header shell.
+-        boolean hasHeaderContent = mUsingTabs || (!hideSearchBar && mHeader.hasVisibleContent());
+-        mHeader.setVisibility(hasHeaderContent ? View.VISIBLE : View.GONE);
++        // upbox: tabs or visible header rows stay active at the bottom bar too
++        boolean hasHeaderContent = mUsingTabs // upbox: tabs or visible header rows
++                || (!isAppDrawerSearchBarHidden() && mHeader.hasVisibleContent()); // upbox: bottom bar keeps rows
++        mHeader.setVisibility(hasHeaderContent && !isSearching() ? View.VISIBLE : View.GONE); // upbox: stay hidden during search
+ 
+         int padding = hasHeaderContent ? mHeader.getMaxTranslation() : 0;
+         mAH.forEach(adapterHolder -> {
              adapterHolder.mPadding.top = padding;
              adapterHolder.applyPadding();
              if (adapterHolder.mRecyclerView != null) {
@@ -198,7 +211,7 @@ index 22b8008..0af2097 100644
              layoutWithoutSearchContainer(mHeader, false /* includeTabsMargin */);
          } else if (isSearchBarFloating()) {
              alignParentTop(mHeader, false /* includeTabsMargin */);
-@@ -909,7 +918,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -909,7 +919,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      }
  
      protected void updateHeaderScroll(int scrolledOffset) {
@@ -207,7 +220,7 @@ index 22b8008..0af2097 100644
              return;
          
          // Check if tab container background should be shown
-@@ -1075,6 +1084,25 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1075,6 +1085,25 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
          return PreferenceCacheExtensionsKt.firstCached(pref2.getHideAppDrawerSearchBar());
      }
  
@@ -233,7 +246,7 @@ index 22b8008..0af2097 100644
      private void layoutBelowSearchContainer(View v, boolean includeTabsMargin) {
          if (!(v.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
              return;
-@@ -1390,6 +1418,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1390,6 +1419,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      @Override
      public void setInsets(Rect insets) {
          mInsets.set(insets);
@@ -241,7 +254,7 @@ index 22b8008..0af2097 100644
          DeviceProfile grid = mActivityContext.getDeviceProfile();
  
          applyAdapterSideAndBottomPaddings(grid);
-@@ -1433,7 +1462,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1433,7 +1463,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      public WindowInsets dispatchApplyWindowInsets(WindowInsets insets) {
          mNavBarScrimHeight = computeNavBarScrimHeight(insets);
          applyAdapterSideAndBottomPaddings(mActivityContext.getDeviceProfile());
@@ -253,12 +266,16 @@ index 22b8008..0af2097 100644
      }
  
      @Override
-@@ -1462,16 +1494,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1460,18 +1493,22 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+         } else {
+             getSearchRecyclerView().setVisibility(GONE);
              getAppsRecyclerViewContainer().setVisibility(VISIBLE);
-             // Keep personal/work tabs or visible rows active; hide the empty header shell.
-             boolean hasHeaderContent = mUsingTabs
+-            // Keep personal/work tabs or visible rows active; hide the empty header shell.
+-            boolean hasHeaderContent = mUsingTabs
 -                    || (!isAppDrawerSearchBarHidden() && mHeader.hasVisibleContent());
-+                    || (!isSearchBarOffTop() && mHeader.hasVisibleContent()); // upbox: hidden or at bottom
++            // upbox: tabs or visible header rows stay active at the bottom bar too
++            boolean hasHeaderContent = mUsingTabs // upbox: tabs or visible header rows
++                    || (!isAppDrawerSearchBarHidden() && mHeader.hasVisibleContent()); // upbox: bottom bar keeps rows
              mHeader.setVisibility(hasHeaderContent ? View.VISIBLE : View.GONE);
          }
          if (mHeader.isSetUp()) {
@@ -277,7 +294,7 @@ index 22b8008..0af2097 100644
              adapterHolder.mPadding.bottom = bottomPadding;
              adapterHolder.mPadding.left = grid.allAppsPadding.left;
 diff --git a/src/com/android/launcher3/allapps/AllAppsRecyclerView.java b/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
-index 8acb08c..f2cf2f6 100644
+index 8acb08cc30..f2cf2f61f9 100644
 --- a/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
 +++ b/src/com/android/launcher3/allapps/AllAppsRecyclerView.java
 @@ -173,6 +173,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
@@ -289,7 +306,7 @@ index 8acb08c..f2cf2f6 100644
          }
      }
 diff --git a/src/com/android/launcher3/allapps/FloatingHeaderView.java b/src/com/android/launcher3/allapps/FloatingHeaderView.java
-index 1a6fdd8..df9f0a8 100644
+index 1a6fdd8407..3ec9b182e9 100644
 --- a/src/com/android/launcher3/allapps/FloatingHeaderView.java
 +++ b/src/com/android/launcher3/allapps/FloatingHeaderView.java
 @@ -61,7 +61,16 @@ public class FloatingHeaderView extends LinearLayout implements
@@ -399,7 +416,7 @@ index 1a6fdd8..df9f0a8 100644
      }
  
      /** Update tab visibility to the given state, only if tabs are active (work profile exists). */
-@@ -349,22 +391,49 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -349,22 +391,51 @@ public class FloatingHeaderView extends LinearLayout implements
      }
  
      protected void applyVerticalMove() {
@@ -412,9 +429,11 @@ index 1a6fdd8..df9f0a8 100644
 +        mTranslationY = app.upbox.drawer.DrawerGeometry.headerTranslationY(
 +                mTranslationY, mMaxTranslation);
 +
-+        // bottom search bar pins the tabs and starts the floating rows below them
++        // hidden tabs must not offset the floating rows; visible tabs pin below the header top
++        boolean tabsPinned = app.upbox.drawer.DrawerGeometry.effectiveTabsPinned(
++                mTabsPinned, mTabsHidden);
 +        int rowTranslationY = app.upbox.drawer.DrawerGeometry.floatingRowsTranslationY(
-+                mTabsPinned, uncappedTranslationY, getPaddingTop(), mTabsMarginTop, mTabHeight);
++                tabsPinned, uncappedTranslationY, getPaddingTop(), mTabsMarginTop, mTabHeight);
 +        if (app.upbox.drawer.DrawerGeometry.floatingRowsScrolledOut(
 +                mFloatingRowsCollapsed, uncappedTranslationY, mTranslationY,
 +                getPaddingTop())) {
@@ -434,11 +453,11 @@ index 1a6fdd8..df9f0a8 100644
 +                ? mTabLayout.getTop()
 +                : getPaddingTop() + mFloatingRowsHeight + mTabsMarginTop;
 +        mTabLayout.setTranslationY(app.upbox.drawer.DrawerGeometry.tabsTranslationY(
-+                mTabsPinned, mTranslationY, tabLayoutTop));
-+        if (mTabsPinned) {
++                tabsPinned, mTranslationY, tabLayoutTop));
++        if (tabsPinned) {
 +            // Keep the collapsing rows below the pinned tabs instead of drawing over them.
 +            int clipTop = app.upbox.drawer.DrawerGeometry.floatingRowsClipTop(
-+                    true, getPaddingTop(), rowTranslationY, mTabHeight);
++                    tabsPinned, getPaddingTop(), rowTranslationY, mTabHeight);
 +            Rect rowClip = clipTop > 0
 +                    ? new Rect(0, clipTop, Integer.MAX_VALUE, Integer.MAX_VALUE)
 +                    : null;
@@ -455,7 +474,7 @@ index 1a6fdd8..df9f0a8 100644
  
          int clipTop = getPaddingTop() - mTabsAdditionalPaddingTop;
          if (mTabsHidden) {
-@@ -384,6 +453,7 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -384,6 +455,7 @@ public class FloatingHeaderView extends LinearLayout implements
          if (mSearchRV != null) {
              mSearchRV.setClipBounds(mRVClip);
          }
@@ -463,7 +482,7 @@ index 1a6fdd8..df9f0a8 100644
      }
  
      /**
-@@ -406,20 +476,30 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -406,20 +478,30 @@ public class FloatingHeaderView extends LinearLayout implements
          if (mAnimator.isStarted()) {
              mAnimator.cancel();
          }
@@ -498,7 +517,7 @@ index 1a6fdd8..df9f0a8 100644
  
      public boolean isExpanded() {
 diff --git a/src/com/android/launcher3/allapps/WorkUtilityView.java b/src/com/android/launcher3/allapps/WorkUtilityView.java
-index 6aef8de..35b7e1c 100644
+index 6aef8de4a3..35b7e1cb86 100644
 --- a/src/com/android/launcher3/allapps/WorkUtilityView.java
 +++ b/src/com/android/launcher3/allapps/WorkUtilityView.java
 @@ -190,6 +190,12 @@ public class WorkUtilityView extends LinearLayout implements Insettable,

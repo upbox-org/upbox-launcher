@@ -189,6 +189,19 @@ object DrawerTabs {
     fun isDynamicMode(config: DrawerTabsConfig, hasWorkProfile: Boolean): Boolean =
         config.enabledCustomTabs().isNotEmpty() || (config.mixedList && hasWorkProfile)
 
+    /**
+     * Whether the pinned tab bar is shown. Zero or one effective tab hides the whole bar;
+     * stock work-profile tabs without custom or mixed tabs keep their two tabs.
+     */
+    fun shouldShowTabBar(
+        config: DrawerTabsConfig,
+        hasWorkProfile: Boolean,
+        hasWorkApps: Boolean,
+    ): Boolean {
+        if (!isDynamicMode(config, hasWorkProfile)) return hasWorkApps
+        return activeTabs(config, hasWorkProfile).size > 1
+    }
+
     fun findTab(tabs: List<DrawerTab>, id: String?): DrawerTab? =
         if (id == null) null else tabs.firstOrNull { it.id == id }
 

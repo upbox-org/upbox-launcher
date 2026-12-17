@@ -1,5 +1,5 @@
 diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
-index f93bdde..ce7ba63 100644
+index f93bdde97e..ce7ba63a81 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
 @@ -74,6 +74,7 @@ class LawnchairApp : LauncherApplication() {
@@ -11,7 +11,7 @@ index f93bdde..ce7ba63 100644
          Flowerpot.Manager.getInstance(this)
          registerActivityLifecycleCallbacks(activityHandler)
 diff --git a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
-index 4a18e66..8094cf9 100644
+index 4a18e66528..8094cf9cf6 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
 @@ -474,6 +474,7 @@ class LawnchairLauncher : QuickstepLauncher() {
@@ -23,10 +23,10 @@ index 4a18e66..8094cf9 100644
          dragLayer.viewTreeObserver.addOnDrawListener(
              object : ViewTreeObserver.OnDrawListener {
 diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-index c40ae59..e13e587 100644
+index 4e621cb9b7..b60c7e8ea9 100644
 --- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
 +++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-@@ -200,6 +200,9 @@ fun CustomizeAppDialog(
+@@ -204,6 +204,9 @@ fun CustomizeAppDialog(
                      adapter.onChange(newSet)
                  },
              )
@@ -37,7 +37,7 @@ index c40ae59..e13e587 100644
          if (context.launcher.stateManager.state != LauncherState.ALL_APPS) {
              PreferenceGroup(heading = stringResource(R.string.gestures_label)) {
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
-index bb2e4be..738bfdc 100644
+index bb2e4be2ed..738bfdc058 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
 @@ -91,6 +91,13 @@ fun AppDrawerPreferences(
@@ -55,10 +55,10 @@ index bb2e4be..738bfdc 100644
                  label = stringResource(R.string.suggestion_pref_screen_title),
                  destination = Predictions,
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-index d100233..7fd5504 100644
+index 6fd2102032..e4b465f713 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-@@ -189,6 +189,11 @@ fun PreferenceNavigation(
+@@ -192,6 +192,11 @@ fun PreferenceNavigation(
          composable<AppDrawerFolder>(
              deepLinks = getDeepLink(AppDrawerFolder),
          ) { AppDrawerFoldersPreference() }
@@ -71,10 +71,10 @@ index d100233..7fd5504 100644
          composable<Search>(
              deepLinks = getDeepLink(Search()),
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-index 3b6e66a..50413aa 100644
+index a48726d198..42b2287fdc 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-@@ -197,6 +197,12 @@ data object AppDrawerFolder : PreferenceRoute, PreferenceDeepLink {
+@@ -202,6 +202,12 @@ data object AppDrawerFolder : PreferenceRoute, PreferenceDeepLink {
      override val deepLink = "$URI/app-drawer-folder"
  }
  
@@ -88,7 +88,7 @@ index 3b6e66a..50413aa 100644
  data class AppDrawerAppListToFolder(val id: Int) : PreferenceRoute
  
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
-index a05e97a..e0c3839 100644
+index 6c837e6a3a..925c2ed65a 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 @@ -677,6 +677,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
@@ -107,7 +107,7 @@ index a05e97a..e0c3839 100644
      }
  
      /**
-@@ -1285,6 +1287,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1292,6 +1294,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
          if (mHasPrivateApps) {
              mPrivateProfileManager.reset();
          }
@@ -115,7 +115,7 @@ index a05e97a..e0c3839 100644
  
          mActivityContext.getStatsLogManager().logger()
                  .withCardinality(mAllAppsStore.getApps().length)
-@@ -1511,15 +1514,21 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1519,15 +1522,21 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
  
      private void setDeviceManagementResources() {
          if (mActivityContext.getStringCache() != null) {
@@ -143,19 +143,18 @@ index a05e97a..e0c3839 100644
          }
      }
  
-@@ -1527,6 +1536,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1535,7 +1544,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
       * Returns true if the container has work apps.
       */
      public boolean shouldShowTabs() {
-+        // upbox: begin - custom tabs and the mixed list can show tabs without work apps
-+        if (UpboxDrawerOrgHooks.shouldShowTabs(this, mHasWorkApps)) {
-+            return true;
-+        }
+-        return mHasWorkApps;
++        // upbox: begin - show the tab bar only for two or more effective tabs
++        return UpboxDrawerOrgHooks.shouldShowTabs(this, mHasWorkApps);
 +        // upbox: end
-         return mHasWorkApps;
      }
  
-@@ -1912,8 +1926,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     // Used by tests only
+@@ -1920,8 +1931,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
          void applyPadding() {
              if (mRecyclerView != null) {
                  int bottomOffset = 0;
@@ -171,7 +170,7 @@ index a05e97a..e0c3839 100644
                      Optional<AdapterItem> privateSpaceHeaderItem = mAppsList.getAdapterItems()
                              .stream()
 diff --git a/src/com/android/launcher3/allapps/WorkProfileManager.java b/src/com/android/launcher3/allapps/WorkProfileManager.java
-index aaffb08..fceb25b 100644
+index aaffb0808e..fceb25bf0f 100644
 --- a/src/com/android/launcher3/allapps/WorkProfileManager.java
 +++ b/src/com/android/launcher3/allapps/WorkProfileManager.java
 @@ -119,11 +119,17 @@ public class WorkProfileManager extends UserProfileManager
@@ -194,7 +193,7 @@ index aaffb08..fceb25b 100644
  
      /**
 diff --git a/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java b/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
-index 534157f..5fd98d8 100644
+index 534157f75f..5fd98d8703 100644
 --- a/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
 +++ b/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
 @@ -74,6 +74,13 @@ public class PersonalWorkSlidingTabStrip extends LinearLayout implements PageInd

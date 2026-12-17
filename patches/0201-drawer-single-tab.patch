@@ -1,0 +1,21 @@
+diff --git a/src/com/android/launcher3/allapps/SearchTransitionController.java b/src/com/android/launcher3/allapps/SearchTransitionController.java
+index d5c3b57788..6e2a6772df 100644
+--- a/src/com/android/launcher3/allapps/SearchTransitionController.java
++++ b/src/com/android/launcher3/allapps/SearchTransitionController.java
+@@ -66,9 +66,13 @@ public class SearchTransitionController extends RecyclerViewAnimationController
+                 mAllAppsContainerView.getAppsRecyclerViewContainer().setTranslationY(0);
+             }));
+         }
+-        mAllAppsContainerView.getFloatingHeaderView().setFloatingRowsCollapsed(true);
+-        mAllAppsContainerView.getFloatingHeaderView().setVisibility(VISIBLE);
+-        mAllAppsContainerView.getFloatingHeaderView().maybeSetTabVisibility(VISIBLE);
++        FloatingHeaderView header = mAllAppsContainerView.getFloatingHeaderView(); // upbox: header visibility
++        header.setFloatingRowsCollapsed(true); // upbox: collapse rows during search transition
++        // upbox: begin - without tabs there is no header fade or offset during search transitions;
++        // keep the header gone until search ends so the recents row cannot draw over results
++        header.setVisibility(header.usingTabs() ? VISIBLE : android.view.View.GONE);
++        // upbox: end
++        header.maybeSetTabVisibility(VISIBLE); // upbox: keep tab visibility in sync
+         mAllAppsContainerView.getAppsRecyclerViewContainer().setVisibility(VISIBLE);
+         getRecyclerView().setVisibility(VISIBLE);
+     }

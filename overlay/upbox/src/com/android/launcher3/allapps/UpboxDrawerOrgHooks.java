@@ -130,12 +130,12 @@ public final class UpboxDrawerOrgHooks {
         container.rebindAdapters(true);
     }
 
-    /** Whether the tab bar must be shown (stock work tabs, custom tabs or mixed mode). */
+    /** Whether the tab bar must be shown: at least two effective tabs are visible. */
     public static boolean shouldShowTabs(
             ActivityAllAppsContainerView<?> container, boolean hasWorkApps) {
         DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
-        return DrawerTabs.INSTANCE.isDynamicMode(
-                config.getTabs(), hasWorkProfile(container, hasWorkApps));
+        return DrawerTabs.INSTANCE.shouldShowTabBar(
+                config.getTabs(), hasWorkProfile(container, hasWorkApps), hasWorkApps);
     }
 
     /** Called after the stock adapters/pages are set up in rebindAdapters(). */
@@ -315,6 +315,11 @@ public final class UpboxDrawerOrgHooks {
             return;
         }
         strip.removeAllViews();
+        if (tabs.size() <= 1) {
+            // upbox: zero or one tab needs no tab bar; keep the container gone and reclaim height.
+            strip.setVisibility(View.GONE);
+            return;
+        }
         Context context = container.getContext();
         int margin = dp(context, 4);
         FontManager fontManager = FontManager.INSTANCE.get(context);

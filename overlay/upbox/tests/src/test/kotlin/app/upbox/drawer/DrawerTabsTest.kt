@@ -224,6 +224,42 @@ class DrawerTabsTest {
     }
 
     @Test
+    fun tabBarIsHiddenForZeroOrOneVisibleTabsAndShownForTwoOrMore() {
+        val mixed = DrawerTabsConfig(mixedList = true)
+        // Mixed list with no custom tabs has only the All tab.
+        assertFalse(DrawerTabs.shouldShowTabBar(mixed, hasWorkProfile = true, hasWorkApps = true))
+        // Single-profile device without custom tabs has no tabs.
+        assertFalse(DrawerTabs.shouldShowTabBar(DrawerTabsConfig(), hasWorkProfile = false, hasWorkApps = false))
+        // Disabled custom tabs do not add a visible tab.
+        val disabled = DrawerTabsConfig(
+            mixedList = true,
+            customTabs = listOf(toolsByAny.copy(enabled = false)),
+        )
+        assertFalse(DrawerTabs.shouldShowTabBar(disabled, hasWorkProfile = true, hasWorkApps = true))
+        assertFalse(
+            DrawerTabs.shouldShowTabBar(
+                DrawerTabsConfig(customTabs = listOf(toolsByAny.copy(enabled = false))),
+                hasWorkProfile = false,
+                hasWorkApps = false,
+            ),
+        )
+        // Stock work profile keeps its two Personal/Work tabs.
+        assertTrue(DrawerTabs.shouldShowTabBar(DrawerTabsConfig(), hasWorkProfile = true, hasWorkApps = true))
+        // Mixed or single-profile lists with one enabled custom tab have All plus the custom tab.
+        val withCustom = mixed.copy(customTabs = listOf(toolsByAny))
+        assertTrue(DrawerTabs.shouldShowTabBar(withCustom, hasWorkProfile = true, hasWorkApps = true))
+        assertTrue(
+            DrawerTabs.shouldShowTabBar(
+                DrawerTabsConfig(customTabs = listOf(toolsByAny)),
+                hasWorkProfile = false,
+                hasWorkApps = false,
+            ),
+        )
+        // Stock work profile without work apps keeps the stock hidden tab bar.
+        assertFalse(DrawerTabs.shouldShowTabBar(DrawerTabsConfig(), hasWorkProfile = true, hasWorkApps = false))
+    }
+
+    @Test
     fun hiddenTabsAreExcludedButStayInConfig() {
         val config = DrawerTabsConfig(
             customTabs = listOf(toolsByAny.copy(enabled = false)),

@@ -78,6 +78,11 @@ public final class DrawerGeometry {
         return tabsPinned ? -tabLayoutTop : scrollTranslation;
     }
 
+    /** Hidden tabs are never pinned, even when the search bar sits at the bottom. */
+    public static boolean effectiveTabsPinned(boolean tabsPinned, boolean tabsHidden) {
+        return tabsPinned && !tabsHidden;
+    }
+
     /**
      * Translation of the floating rows (recent apps, divider). With pinned tabs they start below
      * the tabs and then collapse upward behind them like stock; without tabs they keep stock's
@@ -92,6 +97,23 @@ public final class DrawerGeometry {
         return tabsPinned
                 ? scrollTranslation + tabHeight + tabsMarginTop - headerPaddingTop
                 : scrollTranslation;
+    }
+
+    /**
+     * Top padding of the app grid below the header. Without tabs the header rows end at the
+     * header padding plus floating row height; with tabs the tabs margin and bottom adjustment
+     * also reserve space. Matches FloatingHeaderView.getMaxTranslation().
+     */
+    public static int gridTopPadding(
+            boolean tabsHidden,
+            int floatingRowsHeight,
+            int headerPaddingTop,
+            int tabsAdditionalPaddingBottom,
+            int tabsMarginTop) {
+        if (tabsHidden) {
+            return floatingRowsHeight + headerPaddingTop;
+        }
+        return floatingRowsHeight + tabsAdditionalPaddingBottom + tabsMarginTop;
     }
 
     /**

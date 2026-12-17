@@ -188,6 +188,70 @@ class DrawerGeometryTest {
     }
 
     @Test
+    fun hiddenTabBarNeverPinsRowsAndMatchesHeaderGridPadding() {
+        val padding = 11
+        val rows = 291
+        val margin = 11
+        val bottomAdjust = 11
+        val tabHeight = 126
+        assertTrue(DrawerGeometry.effectiveTabsPinned(true, true).not())
+        assertTrue(DrawerGeometry.effectiveTabsPinned(true, false))
+        assertTrue(DrawerGeometry.effectiveTabsPinned(false, false).not())
+        val pinned = DrawerGeometry.effectiveTabsPinned(true, true)
+        for (scroll in intArrayOf(0, -1, -37, -174, -313)) {
+            val rowTranslation = DrawerGeometry.floatingRowsTranslationY(
+                pinned,
+                scroll,
+                padding,
+                margin,
+                tabHeight,
+            )
+            assertEquals(scroll, rowTranslation)
+            val recentsBottom = padding + rowTranslation + rows
+            val gridTop = DrawerGeometry.gridTopPadding(
+                true,
+                rows,
+                padding,
+                bottomAdjust,
+                margin,
+            )
+            assertEquals(rows + padding, gridTop)
+            assertTrue(recentsBottom <= gridTop, "scroll=$scroll bottom=$recentsBottom top=$gridTop")
+        }
+    }
+
+    @Test
+    fun shownTabBarKeepsPinnedRowsAboveTheGridPadding() {
+        val padding = 11
+        val rows = 291
+        val margin = 11
+        val bottomAdjust = 11
+        val tabHeight = 126
+        val pagedViewTopPadding = 21
+        val pinned = DrawerGeometry.effectiveTabsPinned(true, false)
+        assertTrue(pinned)
+        for (scroll in intArrayOf(0, -37, -174, -313)) {
+            val rowTranslation = DrawerGeometry.floatingRowsTranslationY(
+                pinned,
+                scroll,
+                padding,
+                margin,
+                tabHeight,
+            )
+            val recentsBottom = padding + rowTranslation + rows
+            // The paged view starts below the tab bar and pads its list from the header.
+            val gridFirstTop = tabHeight + pagedViewTopPadding + DrawerGeometry.gridTopPadding(
+                false,
+                rows,
+                padding,
+                bottomAdjust,
+                margin,
+            ) + scroll
+            assertTrue(recentsBottom <= gridFirstTop, "scroll=$scroll bottom=$recentsBottom top=$gridFirstTop")
+        }
+    }
+
+    @Test
     fun unpinnedTabsKeepTheStockScrollTranslation() {
         for (scroll in intArrayOf(0, -1, -37, -313, -2000)) {
             assertEquals(

@@ -126,7 +126,12 @@ public final class DrawerLayoutHooks {
                 .append(" gridRvTop=").append(rv == null ? -1 : screenTop(rv))
                 .append(" overlap=").append(overlap);
         if (tabs != null) {
-            line.append(" tabsScreenTop=").append(screenTop(tabs))
+            boolean tabsGone = tabs.getVisibility() == View.GONE;
+            int tabsCount = tabs instanceof ViewGroup group ? group.getChildCount() : -1;
+            line.append(" tabsHeight=").append(tabsGone ? 0 : tabs.getHeight())
+                    .append(" tabsVisibility=").append(visibilityName(tabs.getVisibility()))
+                    .append(" tabsCount=").append(tabsCount)
+                    .append(" tabsScreenTop=").append(screenTop(tabs))
                     .append(" tabsTranslationY=").append(tabs.getTranslationY());
         }
     }
