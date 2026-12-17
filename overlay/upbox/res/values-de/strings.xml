@@ -410,33 +410,4 @@
     <string name="upbox_privacy_vault_search_hint">Versteckte Apps durchsuchen</string>
     <string name="upbox_privacy_disable_title">Sichtschutz deaktivieren</string>
     <string name="upbox_privacy_disable_subtitle">Zum Ausschalten des Sichtschutzes authentifizieren</string>
-
-    <!-- upbox: native bitweather-Ansicht für den Bereich „Auf einen Blick“. -->
-    <string name="upbox_bitweather_view_label">bitweather-Ansicht ersetzt „Auf einen Blick“</string>
-    <string name="upbox_bitweather_view_description">Ersetzt „Auf einen Blick“ durch Uhr, Datum, aktuelles Wetter und 5-Tage-Vorhersage von bitweather. Erfordert die bitweather-App und die Wetterdaten-Berechtigung; sonst bleibt „Auf einen Blick“.</string>
-    <string name="upbox_bitweather_replaces_note">bitweather ersetzt „Auf einen Blick“. Die Optionen von „Auf einen Blick“ sind ausgeblendet, solange bitweather eingeschaltet ist.</string>
-    <string name="upbox_bitweather_stale">veraltet</string>
-    <string name="upbox_bitweather_today">Heute</string>
-    <string name="upbox_bitweather_breezy_missing">Breezy Weather ist nicht installiert</string>
-    <string name="upbox_bitweather_detail_label">Detailzeile</string>
-    <string name="upbox_bitweather_detail_description">Konfigurierbare Wetterwerte zwischen Datum und Vorhersage anzeigen.</string>
-    <string name="upbox_bitweather_detail_slot">Platz %1$d</string>
-    <string name="upbox_bitweather_metric_feels">Gefühlt</string>
-    <string name="upbox_bitweather_metric_humidity">Luftfeuchtigkeit</string>
-    <string name="upbox_bitweather_metric_wind">Wind</string>
-    <string name="upbox_bitweather_metric_precip">Niederschlag</string>
-    <string name="upbox_bitweather_metric_pressure">Luftdruck</string>
-    <string name="upbox_bitweather_metric_uv">UV-Index</string>
-    <string name="upbox_bitweather_metric_none">Keine</string>
-    <string name="upbox_bitweather_wind_unit">Wind-Einheit</string>
-    <string name="upbox_bitweather_wind_unit_kmh">km/h</string>
-    <string name="upbox_bitweather_wind_unit_beaufort">Beaufort</string>
-    <string name="upbox_bitweather_dir_n">N</string>
-    <string name="upbox_bitweather_dir_ne">NO</string>
-    <string name="upbox_bitweather_dir_e">O</string>
-    <string name="upbox_bitweather_dir_se">SO</string>
-    <string name="upbox_bitweather_dir_s">S</string>
-    <string name="upbox_bitweather_dir_sw">SW</string>
-    <string name="upbox_bitweather_dir_w">W</string>
-    <string name="upbox_bitweather_dir_nw">NW</string>
 </resources>

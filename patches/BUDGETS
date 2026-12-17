@@ -22,8 +22,6 @@
 1000 1099 search 150
 1100 1199 fallbackicons 80
 1200 1299 data 150
-1300 1399 smartspace 150
-# 1300-1399 is already used by smartspace; branding uses the next free range.
 1400 1499 branding 40
 # 1500-1599: Direct Boot guards for CE dependent init.
 1500 1599 directboot 60

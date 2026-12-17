@@ -18,7 +18,7 @@ Wobblechair ist mein persönlicher, von Google befreiter Lawnchair-16-dev-Overla
 - **Ordner- und Badge-Stil:** Nova-ähnliche Ordnerformen, Farben, Rahmen und Vorschauen sowie konfigurierbarer Inhalt und Formen für Benachrichtigungs-Badges.
 - **Suche:** optionale Nextcloud-Dateisuche, Offline-Einheitenumrechnung, EZB-Währungsumrechnung und Kalenderergebnisse neben App-Tags.
 - **Fallback-Symbole und Schriften:** optional generierte Fallback-Symbole für Apps ohne Icon-Pack-Eintrag und Google-freie Schrift-Downloads über Fontsource.
-- **Datenschutz und Daten:** Sichtschutz für versteckte Apps, automatische Sicherungen bei Änderungen, JSON-Export und -Import der Einstellungen sowie optionale bitweather-Smartspace-Ansicht.
+- **Datenschutz und Daten:** Sichtschutz für versteckte Apps, automatische Sicherungen bei Änderungen sowie JSON-Export und -Import der Einstellungen.
 - **Releases:** signierte APK-Releases mit deterministischen versionCodes, kompatibel mit Obtainium-Updates.
 
 **Bewusst entfernt oder deaktiviert**
@@ -69,9 +69,8 @@ UPBOX_RELEASE_TAG=v0.2.0-beta.1 ./scripts/build.sh
 
 | Dokument | Inhalt |
 | --- | --- |
-| [docs/features.md](docs/features.md) | Ausführliche Funktionshandbücher: Gesten, Wischaktionen, App-Drawer, Suche, Badges, Ordner, Backups, Datenschutz, Schriften und bitweather (englisch). |
+| [docs/features.md](docs/features.md) | Ausführliche Funktionshandbücher: Gesten, Wischaktionen, App-Drawer, Suche, Badges, Ordner, Backups, Datenschutz und Schriften (englisch). |
 | [docs/development.md](docs/development.md) | Overlay- und Patch-Stack, Voraussetzungen, lokaler Ablauf, Releases, Upstream-Hooks, Emulator, CI, Secrets und App-Icon (englisch). |
-| [docs/upbox/SMARTSPACE.md](docs/upbox/SMARTSPACE.md) | Upstream-Untersuchung und Integration der bitweather-Smartspace-Ansicht (englisch). |
 | [docs/google-dependency-audit.md](docs/google-dependency-audit.md) | Audit der Google-Abhängigkeiten und De-Googling-Status (deutsch). |
 | [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch-Recherche und Rückbau als Hintergrund für das kombinierte [upbox_recents-Modul](tools/kernelsu/upbox_recents/README.md) auf Android 16 (englisch). |
 | [docs/direct-boot.md](docs/direct-boot.md) | Direct-Boot-Fix gegen den Crashloop des Recents-Anbieters vor dem ersten Entsperren, inklusive Gerätetest (englisch). |

@@ -45,8 +45,6 @@ sourceSets {
         kotlin.srcDir("../src/app/upbox/data/model")
         // Android-free hidden-app privacy screen rules.
         kotlin.srcDir("../src/app/upbox/privacy/model")
-        // Android-free bitweather snapshot parsing, text sizing and occupied-row migration.
-        kotlin.srcDir("../src/app/upbox/weather/model")
         // Android-free webhook validation, action template resolution and swipe thresholds.
         kotlin.srcDir("../src/app/upbox/actions/model")
         // Android-free recents compatibility layouts, ProtoLog guard and recovery policy.

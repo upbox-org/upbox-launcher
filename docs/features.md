@@ -2,7 +2,7 @@
 
 This document contains the detailed feature documentation for Wobblechair:
 settings paths, preference keys, migrations, backup and privacy behavior, fonts,
-gestures, search, fallback icons, folders, badges and the bitweather view. For the
+gestures, search, fallback icons, folders and badges. For the
 project overview see [README.md](../README.md); for the overlay architecture,
 upstream hooks, patch budgets, building, releases and emulator details see
 [development.md](development.md).
@@ -22,7 +22,6 @@ upstream hooks, patch budgets, building, releases and emulator details see
 - [Backup and restore](#backup-and-restore)
 - [Automatic backups, settings file and privacy screen](#automatic-backups-settings-file-and-privacy-screen)
 - [Fonts](#fonts)
-- [bitweather view](#bitweather-view)
 
 ## No Google by default
 
@@ -296,124 +295,3 @@ Process:
 **Cache:** `filesDir/upbox_fonts/` (not `cacheDir`) so fonts survive a restart and offline use. `meta/` holds API responses (fresh for 30 days, then renewed in the background; offline the old response stays in use). File names are `<id>-<weight>-<style>-<subset>@<version>.ttf`. Total size is limited to 32 MiB; the oldest files not used recently are deleted, the 24 newest stay. Preview in the picker and in General settings use the same downloader, start only when visible and show loading and error states.
 
 Logic lives under `upbox/src/app/upbox/fonts/`; upstream changes are only the hooks in `FontCache.kt`, `FontSelectionPreference.kt` and `FontPreference.kt`. For Inter, Lora and JetBrains Mono (regular, `latin` + `latin-ext`) the six TTF files total 311,564 bytes (about 304 KiB).
-
-## bitweather view
-
-**Settings > At a Glance > bitweather view replaces At a Glance** (default
-off, backed-up key `upbox_bitweather_view_enabled`) replaces the Lawnchair
-Smartspace with a native-View bitweather clock, date, current weather and
-5-day forecast. The app declares
-`org.upbox.weatherwidget.permission.READ_WEATHER`, requests it at runtime when
-switched on, and declares `<queries>` for bitweather, Breezy Weather and the
-alarm-clock/calendar intents. If the setting is off, bitweather is missing, the
-permission is denied, or the provider snapshot is empty/invalid, the original
-Smartspace stays unchanged and the launcher does not crash.
-The implementation is in `overlay/upbox/src/app/upbox/weather/`; see
-[upbox/SMARTSPACE.md](upbox/SMARTSPACE.md) for the full upstream investigation
-and integration details.
-
-- **Settings honesty while on:** with the bitweather switch on, the At a Glance
-  **What to show** section (Battery status, Flashlight status, Now playing,
-  Onboarding, and any other available data source) and **Date and time**
-  section (Date, Calendar, Time, Time format) are hidden live, with the note
-  `bitweather replaces At a Glance. Its options are hidden while it is on.`
-  under the toggle (German in `values-de`). Switching off restores the
-  unchanged original screen without leaving it. The **Show on home screen**
-  switch, **At a Glance provider** (used whenever the bitweather view is not
-  active, e.g. when the app or permission is missing) and the bitweather toggle
-  itself stay visible. The preview card swaps live between the bitweather view
-  and the original Smartspace together with the setting. The upstream
-  preference keys and defaults are unchanged.
-
-- **Native view:** real `TextView`s in four rows (row 1: `HH:mm` clock left and
-  current icon right; row 2: locale-aware date left and `<place> <temp>°` right;
-  detail row between the date and forecast; forecast row with five columns
-  showing today/short weekday, day icon and `max°/min°`). All labels—including
-  the clock, date, weekdays, today and stale strings—use the locale of the
-  launcher's current `Configuration` (also covering Android per-app languages);
-  dates are formatted with `DateFormat.getBestDateTimePattern`, and
-  `ACTION_LOCALE_CHANGED` or a configuration change re-renders the view (and
-  refreshes cached launcher app labels) without restarting the launcher. Text
-  uses the provider TTF loaded with `Typeface.Builder` from the provider's file
-  descriptor and cached; every text size is an integer multiple of the
-  snapshot's `font.nativePx`. Weather icons are 16×16 and detail metric icons
-  are 8×8 provider PNGs drawn at integer scale with filtering and antialiasing
-  off (nearest neighbour). The four rows still fit the two grid rows; existing
-  taps on clock, date, weather and forecast columns are unchanged.
-- **Detail row:** four fixed slots between the date line and the forecast plus
-  an optional fifth slot. Defaults are slot 1 feels-like (`2`), slot 2 humidity
-  (`81%`), slot 3 wind (direction arrow icon, localized 1–2 letter compass
-  sector and speed), slot 4 precipitation, slot 5 pressure (`1013`); UV (`3`)
-  and **None** are also selectable per slot. The eighth compass sectors use
-  string resources (`N, NO, O, SO, S, SW, W, NW` in German; `N, NE, E, SE, S,
-  SW, W, NW` in English); 22.5° starts the next sector clockwise and 337.5°
-  belongs to north again. Wind speed uses km/h or Beaufort (standard km/h
-  thresholds: 0 <1, 1 <6, 2 <12, 3 <20, 4 <29, 5 <39, 6 <50, 7 <62, 8 <75, 9
-  <89, 10 <103, 11 <118, 12 ≥118 km/h). Precipitation shows only the
-  probability when dry within 12 h, `60% 15-17` for a later wet window,
-  `60% -17` while ongoing; times are hidden when both `startsAt` and `endsAt`
-  are null, and unknown window ends fall back to the probability only. Times
-  follow the system 24-hour or 12-hour setting (compact ranges such as
-  `60% 3-5 PM`). A missing optional provider key shows `--` in its slot without
-  crashing, and an old snapshot without any new key keeps the old rendering plus
-  the `--` row. Detail text and icons use whole multiples of `font.nativePx`
-  and integer icon scales (never below the native pixel size); the fifth slot
-  is shown only when all five slots fit the available width, otherwise it is
-  hidden. The row is enabled by default and configured under
-  **Settings > At a Glance** while the bitweather view is on: **Detail row**
-  switch, one picker per slot (1–5) and **Wind unit** (km/h or Beaufort). Keys
-  in the main launcher preferences: `upbox_bitweather_detail_row_enabled`
-  (default `true`), `upbox_bitweather_detail_slot_1` … `_5` (`feels`,
-  `humidity`, `wind`, `precip`, `pressure`, `uv`, `none`) and
-  `upbox_bitweather_wind_unit` (`kmh` or `beaufort`).
-- **Past days and placeholders:** before rendering, daily entries before today
-  in the device's local time zone are dropped and the first five remaining
-  entries are shown, so column 1 is today (`Heute`/`Today`) whenever today's
-  entry exists. Fewer than five future entries leave `--` placeholders in the
-  remaining columns without gaps or crashes. The filter is re-evaluated on
-  `ACTION_DATE_CHANGED`, `TIME_SET`, `TIMEZONE_CHANGED` and when midnight
-  passes during `ACTION_TIME_TICK`.
-- **Live updates and swap:** clock updates from `ACTION_TIME_TICK`, `TIME_SET`
-  and `TIMEZONE_CHANGED` (receiver registered on attach, unregistered on
-  detach; no alarms), and weather data reloads from a `ContentObserver` on
-  `content://org.upbox.weatherwidget.data/v1`. The stale marker is localized
-  (`veraltet` in German) and the root has a full TalkBack `contentDescription`.
-  While the original Smartspace is shown because the permission is missing or
-  the snapshot is empty, `UpboxBitweatherSmartspaceHost` keeps observing the
-  provider, re-checks the permission on launcher resume, listens for setting
-  changes and package-removal broadcasts, and swaps to the bitweather view in
-  place as soon as the setting is on, `READ_WEATHER` is granted and a non-empty
-  snapshot exists; it swaps back to the original Smartspace when the permission
-  is revoked or bitweather is removed. No launcher restart is triggered from
-  the setting screen. The pinned item changes between 1 and 2 grid rows in
-  place; the row-2 migration is guarded per page and idempotent.
-- **Taps:** clock opens `AlarmClock.ACTION_SHOW_ALARMS`, date opens
-  `ACTION_VIEW content://com.android.calendar/time/<epoch ms>`, weather opens
-  Breezy Weather if installed, otherwise bitweather. Unresolvable intents do
-  nothing; no crash.
-- **Height and migration:** when active, the pinned item spans 2 grid rows on the
-  first page. Before workspace items are bound (and once when a live swap grows
-  the pinned view from 1 to 2 rows), items intersecting those two rows are moved
-  (keeping their span) to the first free cells below the reserved rows on the
-  first page, then later pages, creating a new page via the launcher model if
-  needed. Moves are persisted with `ModelWriter.moveItemInDatabase`
-  (`UpboxBitweatherMigration`), so user items are never dropped or overlapped;
-  repeating the migration for the same page is a no-op.
-- **Tests and evidence:** `scripts/test.sh` runs `WeatherSnapshotParserTest`,
-  `WeatherTextSizingTest`, `WeatherRowMigrationTest`, `WeatherDailyFilterTest`,
-  `WeatherLabelsTest`, `BitweatherSwapStateMachineTest`,
-  `WeatherRowMigrationIdempotenceTest` and `WeatherDetailTest` (compass sector
-  borders, Beaufort thresholds, precipitation text cases, de/en direction
-  labels from resources, slot defaults, fifth-slot hiding and old snapshots
-  with `--` placeholders). Emulator screenshots are in
-  [`docs/upbox/screenshots/`](upbox/screenshots/): permission granted through
-  the real dialog, next-day `Heute`, empty cache before and after a bitweather
-  refresh, original Smartspace after permission revoke, Breezy forecast-day
-  taps, the At a Glance settings with bitweather on/off, and the detail row
-  default, slot 3 changed to pressure, detail row off and detail settings
-  screen, each described in one line in `docs/upbox/SMARTSPACE.md`. The
-  emulator also verified taps, a real row-2 item migration through the launcher
-  model, same-PID live swaps, date filtering, live settings/preview swaps with
-  the What to show and Date and time sections hidden while on, and live detail
-  row/slot updates without restarting the launcher. Real-device behaviour (OEM
-  clock/calendar/Breezy apps, font rendering and TalkBack) is not verified.

@@ -46,7 +46,6 @@ The goal is simple: a launcher that relies on nothing proprietary from Google, b
   - Privacy screen for hidden apps with keyword or gesture entry and device authentication.
   - Automatic backups on change with retention and debounce.
   - JSON settings export/import with diff preview and credential filtering.
-  - Optional bitweather Smartspace view replacing At a Glance on the first page.
 - **Releases**
   - Signed APK releases with deterministic versionCodes.
   - Compatible with Obtainium updates and alpha, beta and rc pre-releases.
@@ -121,10 +120,8 @@ UPBOX_RELEASE_TAG=v0.2.0-beta.1 ./scripts/build.sh
 
 | Document | Contents |
 | --- | --- |
-| [docs/features.md](docs/features.md) | Detailed feature manuals: gestures, swipe actions, app drawer, search, badges, folders, backups, privacy, fonts and bitweather. |
+| [docs/features.md](docs/features.md) | Detailed feature manuals: gestures, swipe actions, app drawer, search, badges, folders, backups, privacy and fonts. |
 | [docs/development.md](docs/development.md) | Overlay and patch stack, requirements, local workflow, releases, upstream hook map, emulator, CI, secrets and app icon. |
-| [docs/upbox/SMARTSPACE.md](docs/upbox/SMARTSPACE.md) | bitweather Smartspace upstream research and integration details. |
-| [docs/upbox/BREEZY_INTENTS.md](docs/upbox/BREEZY_INTENTS.md) | Breezy Weather daily-forecast intent contract and verification. |
 | [docs/google-dependency-audit.md](docs/google-dependency-audit.md) | Google dependency audit and de-Googling status. |
 | [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch recents provider research, rollback and Overview map on Android 16, background for the combined [upbox_recents module](tools/kernelsu/upbox_recents/README.md). |
 | [docs/direct-boot.md](docs/direct-boot.md) | Direct Boot fix for the Recents provider crash loop before first unlock, including the on-device test. |
