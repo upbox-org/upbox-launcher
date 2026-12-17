@@ -416,4 +416,5 @@
     <string name="upbox_bitweather_view_description">Uhr, Datum, aktuelles Wetter und 5-Tage-Vorhersage von bitweather statt „Auf einen Blick“ anzeigen. Erfordert die bitweather-App und die Wetterdaten-Berechtigung; sonst bleibt „Auf einen Blick“.</string>
     <string name="upbox_bitweather_stale">veraltet</string>
     <string name="upbox_bitweather_today">Heute</string>
+    <string name="upbox_bitweather_breezy_missing">Breezy Weather ist nicht installiert</string>
 </resources>

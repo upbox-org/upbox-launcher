@@ -197,6 +197,9 @@ Overlay (new files only):
   filtering of daily entries, first five future days and `--` placeholders.
 - `overlay/upbox/src/app/upbox/weather/model/WeatherLabels.kt` — locale-aware
   clock, date and weekday label formatting (de-DE/en-US/en-GB tested).
+- `overlay/upbox/src/app/upbox/weather/model/BreezyForecastIntents.kt` —
+  date-mapped Breezy `DAILY_INDEX` targets, package resolution and distinct
+  per-column request codes (see `docs/upbox/BREEZY_INTENTS.md`).
 - `overlay/upbox/src/app/upbox/weather/model/BitweatherSwapStateMachine.kt` —
   pure original/bitweather swap state machine.
 - `overlay/upbox/src/app/upbox/weather/UpboxBitweather.kt` — provider client,
@@ -226,6 +229,8 @@ Overlay (new files only):
   - `c-before-bitweather-empty.png` — English system locale: original 1-row Lawnchair Smartspace with no forecast column while bitweather's cache is empty; all UI labels English.
   - `c-after-bitweather-refresh.png` — English system locale after bitweather's Refresh now without restarting the launcher: date `Thu, Dec 17`, columns `Today`, `Fri`, `Sat`, `Sun`, `Mon`; all labels English.
   - `d-smartspace-permission-revoked.png` — English system locale: original 1-row Smartspace after `pm revoke ... READ_WEATHER`; all UI labels English.
+  - `e-breezy-friday-column.png` — tapping the `Fr.` column opens Breezy on Friday, 18 December (`Morg. 18 Dez`).
+  - `f-breezy-saturday-column.png` — tapping the `Sa.` column opens Breezy on Saturday, 19 December (`Sa. 19 Dez`).
 
 Patch (marked `upbox:` lines): `patches/1300-bitweather-smartspace.patch`,
 `patches/1301-bitweather-locale-config.patch` and

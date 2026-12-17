@@ -2,6 +2,7 @@
 package app.upbox.weather
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,9 +11,13 @@ import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.net.Uri
 import android.provider.AlarmClock
+import android.widget.Toast
+import app.upbox.weather.model.BreezyForecastIntents
+import app.upbox.weather.model.BreezyForecastTarget
 import app.upbox.weather.model.WeatherSnapshotParser
 import app.upbox.weather.model.WeatherSnapshotV1
 import com.android.launcher3.LauncherFiles
+import com.android.launcher3.R
 import java.util.concurrent.ConcurrentHashMap
 
 object UpboxBitweather {
@@ -138,6 +143,65 @@ object UpboxBitweather {
             context,
             Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/$nowMillis")),
         )
+    }
+
+    /**
+     * Builds one PendingIntent for a forecast column: explicit Breezy package/action,
+     * DAILY_INDEX mapped from the column date and a distinct request code per column.
+     * Returns null when neither org.breezyweather nor org.breezyweather.debug is installed.
+     */
+    @JvmStatic
+    fun createDailyForecastPendingIntent(
+        context: Context,
+        target: BreezyForecastTarget,
+    ): PendingIntent? {
+        val packageName = BreezyForecastIntents.resolvePackage { isPackageEnabled(context, it) }
+            ?: return null
+        val intent = Intent(BreezyForecastIntents.actionFor(packageName)).apply {
+            setPackage(packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra(BreezyForecastIntents.KEY_DAILY_INDEX, target.dailyIndex)
+        }
+        return PendingIntent.getActivity(
+            context.applicationContext,
+            BreezyForecastIntents.requestCodeForColumn(target.column),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /**
+     * Sends the column's PendingIntent. If Breezy is missing (or disappeared since it was
+     * built) shows the missing toast and does nothing else.
+     */
+    @JvmStatic
+    fun sendDailyForecast(
+        context: Context,
+        target: BreezyForecastTarget,
+        pendingIntent: PendingIntent?,
+    ) {
+        if (pendingIntent != null) {
+            try {
+                pendingIntent.send()
+                return
+            } catch (_: Exception) {
+                // Fall through: package state may have changed since the intent was built.
+            }
+        }
+        val fresh = createDailyForecastPendingIntent(context, target)
+        if (fresh != null) {
+            try {
+                fresh.send()
+                return
+            } catch (_: Exception) {
+                // Show the missing-Breezy toast below; nothing else is launched.
+            }
+        }
+        Toast.makeText(
+            context.applicationContext,
+            R.string.upbox_bitweather_breezy_missing,
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     /** Opens Breezy if installed, else bitweather; unresolvable intents do nothing. */

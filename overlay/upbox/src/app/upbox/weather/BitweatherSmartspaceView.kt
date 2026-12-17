@@ -1,6 +1,7 @@
 // upbox: native-View bitweather Smartspace (real TextViews, provider font, pixel icons, clock/observer).
 package app.upbox.weather
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import app.upbox.weather.model.BreezyForecastIntents
+import app.upbox.weather.model.BreezyForecastTarget
 import app.upbox.weather.model.TextMeasurement
 import app.upbox.weather.model.WeatherDailyFilter
 import app.upbox.weather.model.WeatherLabels
@@ -138,10 +141,11 @@ class BitweatherSmartspaceView(
         placeView.setOnClickListener { UpboxBitweather.openWeather(context) }
         forecastRow.setOnClickListener { UpboxBitweather.openWeather(context) }
         forecastColumns.forEach { column ->
-            column.setOnClickListener { UpboxBitweather.openWeather(context) }
-            column.labelView.setOnClickListener { UpboxBitweather.openWeather(context) }
-            column.iconView.setOnClickListener { UpboxBitweather.openWeather(context) }
-            column.tempView.setOnClickListener { UpboxBitweather.openWeather(context) }
+            val listener = View.OnClickListener { openDailyForecast(column) }
+            column.setOnClickListener(listener)
+            column.labelView.setOnClickListener(listener)
+            column.iconView.setOnClickListener(listener)
+            column.tempView.setOnClickListener(listener)
         }
 
         forecastColumns.forEach { column ->
@@ -158,6 +162,11 @@ class BitweatherSmartspaceView(
     }
 
     private lateinit var forecastRow: LinearLayout
+
+    private fun openDailyForecast(column: ForecastColumn) {
+        val target = column.dailyTarget ?: return
+        UpboxBitweather.sendDailyForecast(context, target, column.dailyPendingIntent)
+    }
 
     private fun buildRow1() {
         val row = LinearLayout(context).apply {
@@ -395,6 +404,7 @@ class BitweatherSmartspaceView(
         if (snap != null) {
             val todayLabel = resourcesContext.getString(R.string.upbox_bitweather_today)
             val visible = WeatherDailyFilter.filter(snap.daily, today)
+            val targets = BreezyForecastIntents.targets(snap.daily, today)
             forecastColumns.forEachIndexed { index, column ->
                 val daily = visible.getOrNull(index)
                 val label: String
@@ -427,6 +437,15 @@ class BitweatherSmartspaceView(
                     renderedIcons[index] = icon
                     column.iconView.setBitmap(icon)
                     changed = true
+                }
+                val target = targets.getOrNull(index)
+                if (column.dailyTarget != target) {
+                    column.dailyTarget = target
+                    column.dailyPendingIntent = target?.let {
+                        UpboxBitweather.createDailyForecastPendingIntent(context, it)
+                    }
+                } else if (target != null && column.dailyPendingIntent == null) {
+                    column.dailyPendingIntent = UpboxBitweather.createDailyForecastPendingIntent(context, target)
                 }
             }
         }
@@ -612,6 +631,8 @@ class BitweatherSmartspaceView(
         val labelView = TextView(context)
         val iconView = PixelIconView(context)
         val tempView = TextView(context)
+        var dailyTarget: BreezyForecastTarget? = null
+        var dailyPendingIntent: PendingIntent? = null
     }
 
     private class PixelIconView(context: Context) : View(context) {
