@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.view.ViewGroup
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import app.lawnchair.icons.shape.IconShape
@@ -319,6 +321,19 @@ object StyleHooks {
             ),
             paint,
         )
+    }
+
+    @JvmStatic
+    fun folderChildDrawingOrder(container: ViewGroup, childCount: Int, i: Int): Int =
+        com.android.launcher3.folder.UpboxFolderCloseAnimation.childDrawingOrder(
+            container,
+            childCount,
+            i,
+        )
+
+    @JvmStatic
+    fun drawFolderAnimationBackdrop(view: View, canvas: Canvas) {
+        com.android.launcher3.folder.UpboxFolderCloseAnimation.drawPreviewBackdrop(view, canvas)
     }
 
     @JvmStatic
