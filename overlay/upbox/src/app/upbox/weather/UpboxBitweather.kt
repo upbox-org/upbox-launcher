@@ -14,8 +14,11 @@ import android.provider.AlarmClock
 import android.widget.Toast
 import app.upbox.weather.model.BreezyForecastIntents
 import app.upbox.weather.model.BreezyForecastTarget
+import app.upbox.weather.model.WeatherDetailMetric
+import app.upbox.weather.model.WeatherDetailSettings
 import app.upbox.weather.model.WeatherSnapshotParser
 import app.upbox.weather.model.WeatherSnapshotV1
+import app.upbox.weather.model.WindUnit
 import com.android.launcher3.LauncherFiles
 import com.android.launcher3.R
 import java.util.concurrent.ConcurrentHashMap
@@ -24,12 +27,32 @@ object UpboxBitweather {
     const val PACKAGE_WEATHER = "org.upbox.weatherwidget"
     const val PERMISSION_READ_WEATHER = "org.upbox.weatherwidget.permission.READ_WEATHER"
     const val PREFERENCE_ENABLED = "upbox_bitweather_view_enabled"
+    const val PREFERENCE_DETAIL_ENABLED = "upbox_bitweather_detail_row_enabled"
+    const val PREFERENCE_DETAIL_SLOT_PREFIX = "upbox_bitweather_detail_slot_"
+    const val PREFERENCE_WIND_UNIT = "upbox_bitweather_wind_unit"
 
     private const val AUTHORITY = "org.upbox.weatherwidget.data"
     private const val BASE_PATH = "content://$AUTHORITY/v1"
     val BASE_URI: Uri = Uri.parse(BASE_PATH)
     val SNAPSHOT_URI: Uri = Uri.parse("$BASE_PATH/snapshot")
     val FONT_URI: Uri = Uri.parse("$BASE_PATH/font")
+
+    /** Metric icon names exposed by the bitweather 0.5.0 provider contract. */
+    val METRIC_ICON_NAMES: List<String> = listOf(
+        "feels",
+        "humidity",
+        "precip",
+        "pressure",
+        "uv",
+        "wind_n",
+        "wind_ne",
+        "wind_e",
+        "wind_se",
+        "wind_s",
+        "wind_sw",
+        "wind_w",
+        "wind_nw",
+    )
 
     private val BREEZY_PACKAGES = listOf("org.breezyweather", "org.breezyweather.debug")
     private val iconCache = ConcurrentHashMap<String, Bitmap>()
@@ -45,6 +68,38 @@ object UpboxBitweather {
     @JvmStatic
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(PREFERENCE_ENABLED, enabled).apply()
+    }
+
+    // upbox: detail-row settings stored in the launcher's main backed-up preferences.
+    @JvmStatic
+    fun detailSettings(context: Context): WeatherDetailSettings {
+        val prefs = prefs(context)
+        val slots = List(WeatherDetailSettings.SLOT_COUNT) { index ->
+            prefs.getString("$PREFERENCE_DETAIL_SLOT_PREFIX${index + 1}", null)
+        }
+        return WeatherDetailSettings.fromStored(
+            enabled = prefs.getBoolean(PREFERENCE_DETAIL_ENABLED, true),
+            slotKeys = slots,
+            windUnitKey = prefs.getString(PREFERENCE_WIND_UNIT, null),
+        )
+    }
+
+    @JvmStatic
+    fun setDetailEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(PREFERENCE_DETAIL_ENABLED, enabled).apply()
+    }
+
+    @JvmStatic
+    fun setDetailSlot(context: Context, index: Int, metric: WeatherDetailMetric) {
+        if (index !in 0 until WeatherDetailSettings.SLOT_COUNT) return
+        prefs(context).edit()
+            .putString("$PREFERENCE_DETAIL_SLOT_PREFIX${index + 1}", metric.key)
+            .apply()
+    }
+
+    @JvmStatic
+    fun setWindUnit(context: Context, unit: WindUnit) {
+        prefs(context).edit().putString(PREFERENCE_WIND_UNIT, unit.key).apply()
     }
 
     /** Lets attached Smartspace hosts re-evaluate immediately after setting/permission changes. */
@@ -115,8 +170,19 @@ object UpboxBitweather {
     @JvmStatic
     fun icon(context: Context, condition: String, variant: String): Bitmap? {
         val key = "$condition/$variant"
+        return decodeIcon(context, key, "$BASE_PATH/icon/$condition/$variant")
+    }
+
+    /** Loads and caches an 8x8 metric icon; unknown/missing icons return null. */
+    @JvmStatic
+    fun metricIcon(context: Context, name: String): Bitmap? {
+        if (name !in METRIC_ICON_NAMES) return null
+        return decodeIcon(context, "metric/$name", "$BASE_PATH/icon/metric/$name")
+    }
+
+    private fun decodeIcon(context: Context, key: String, uriText: String): Bitmap? {
         iconCache[key]?.let { return it }
-        val uri = Uri.parse("$BASE_PATH/icon/$condition/$variant")
+        val uri = Uri.parse(uriText)
         return runCatching {
             val resolver = context.applicationContext.contentResolver
             resolver.openFileDescriptor(uri, "r")?.use { pfd ->

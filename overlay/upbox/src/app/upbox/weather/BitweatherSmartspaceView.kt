@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.database.ContentObserver
 import android.graphics.Bitmap
@@ -27,11 +28,18 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.upbox.weather.model.BreezyForecastIntents
 import app.upbox.weather.model.BreezyForecastTarget
+import app.upbox.weather.model.CompassSector
 import app.upbox.weather.model.TextMeasurement
 import app.upbox.weather.model.WeatherDailyFilter
+import app.upbox.weather.model.WeatherDetail
+import app.upbox.weather.model.WeatherDetailContent
+import app.upbox.weather.model.WeatherDetailLayoutPlanner
+import app.upbox.weather.model.WeatherDetailMetric
+import app.upbox.weather.model.WeatherDetailSettings
 import app.upbox.weather.model.WeatherLabels
 import app.upbox.weather.model.WeatherSnapshotV1
 import app.upbox.weather.model.WeatherTextSizing
+import com.android.launcher3.LauncherFiles
 import com.android.launcher3.R
 import java.time.LocalDate
 import java.util.Calendar
@@ -53,11 +61,17 @@ class BitweatherSmartspaceView(
     private val currentIconView = PixelIconView(context)
     private val dateView = TextView(context)
     private val placeView = TextView(context)
+    private val detailRowSlots = List(WeatherDetailSettings.SLOT_COUNT) { DetailSlot(context) }
     private val forecastColumns = List(FORECAST_COLUMNS) { ForecastColumn(context) }
 
     private var snapshot: WeatherSnapshotV1? = null
     private var snapshotIcons: List<Bitmap?> = emptyList()
     private val renderedIcons = arrayOfNulls<Bitmap>(FORECAST_COLUMNS)
+    private var metricIcons: Map<String, Bitmap?> = emptyMap()
+    private var detailSettings = WeatherDetailSettings.defaults()
+    private var detailContents: List<WeatherDetailContent> = emptyList()
+    private var detailVisibleSlots = WeatherDetailSettings.FIXED_SLOT_COUNT
+    private var detailPrefs: SharedPreferences? = null
     private var lastLocalDate: LocalDate? = null
     private var typeface: Typeface = Typeface.MONOSPACE
     private var nativePx = 8
@@ -81,6 +95,26 @@ class BitweatherSmartspaceView(
         isDither = false
         isSubpixelText = false
     }
+
+    private val detailPrefsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null ||
+                key == UpboxBitweather.PREFERENCE_DETAIL_ENABLED ||
+                key == UpboxBitweather.PREFERENCE_WIND_UNIT ||
+                key.startsWith(UpboxBitweather.PREFERENCE_DETAIL_SLOT_PREFIX)
+            ) {
+                val next = UpboxBitweather.detailSettings(context)
+                if (next != detailSettings) {
+                    detailSettings = next
+                    if (updateDetailRowContent()) {
+                        contentRevision++
+                        updateContentDescription()
+                        requestLayout()
+                        invalidate()
+                    }
+                }
+            }
+        }
 
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -124,12 +158,16 @@ class BitweatherSmartspaceView(
 
         buildRow1()
         buildRow2()
+        buildDetailRow()
         buildRow3()
         styleTextView(clockView, Gravity.START or Gravity.CENTER_VERTICAL)
         styleTextView(staleView, Gravity.CENTER_VERTICAL)
         staleView.setTextColor(staleColor)
         styleTextView(dateView, Gravity.START or Gravity.CENTER_VERTICAL)
         styleTextView(placeView, Gravity.END or Gravity.CENTER_VERTICAL)
+        detailRowSlots.forEach { slot ->
+            styleTextView(slot.textView, Gravity.CENTER)
+        }
         forecastColumns.forEach { column ->
             styleTextView(column.labelView, Gravity.CENTER)
             styleTextView(column.tempView, Gravity.CENTER)
@@ -153,15 +191,21 @@ class BitweatherSmartspaceView(
             column.tempView.text = PLACEHOLDER
         }
         typeface = UpboxBitweather.typeface(context) ?: Typeface.MONOSPACE
+        detailSettings = UpboxBitweather.detailSettings(context)
+        applyDetailRowEnabled(detailSettings.enabled)
         applyTypeface()
         staleView.visibility = GONE
         updateClockAndDate(System.currentTimeMillis())
         initialSnapshot?.let { snap ->
-            applySnapshot(snap, typeface, null, emptyList(), System.currentTimeMillis())
+            applySnapshot(snap, typeface, null, emptyList(), emptyMap(), System.currentTimeMillis())
         }
     }
 
+    private lateinit var row1: LinearLayout
+    private lateinit var row2: LinearLayout
+    private lateinit var detailRow: LinearLayout
     private lateinit var forecastRow: LinearLayout
+    private var detailRowEnabledState: Boolean? = null
 
     private fun openDailyForecast(column: ForecastColumn) {
         val target = column.dailyTarget ?: return
@@ -173,6 +217,7 @@ class BitweatherSmartspaceView(
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        row1 = row
         clockView.apply {
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
             maxLines = 1
@@ -193,7 +238,7 @@ class BitweatherSmartspaceView(
         row.addView(clockView)
         row.addView(staleView)
         row.addView(currentIconView)
-        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, 34f))
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, 31f))
     }
 
     private fun buildRow2() {
@@ -201,6 +246,7 @@ class BitweatherSmartspaceView(
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        row2 = row
         dateView.apply {
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
             maxLines = 1
@@ -217,7 +263,31 @@ class BitweatherSmartspaceView(
         }
         row.addView(dateView)
         row.addView(placeView)
-        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, 24f))
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, 21f))
+    }
+
+    private fun buildDetailRow() {
+        detailRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        detailRowSlots.forEach { slot ->
+            slot.apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 0)
+                iconView.layoutParams = LayoutParams(
+                    WeatherDetailLayoutPlanner.ICON_SOURCE_SIZE,
+                    WeatherDetailLayoutPlanner.ICON_SOURCE_SIZE,
+                ).apply { marginEnd = gapPx }
+                iconView.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                textView.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+                addView(iconView)
+                addView(textView)
+            }
+            detailRow.addView(slot, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        }
+        addView(detailRow, LayoutParams(LayoutParams.MATCH_PARENT, 0, 15f))
     }
 
     private fun buildRow3() {
@@ -240,7 +310,7 @@ class BitweatherSmartspaceView(
             }
             forecastRow.addView(column, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         }
-        addView(forecastRow, LayoutParams(LayoutParams.MATCH_PARENT, 0, 42f))
+        addView(forecastRow, LayoutParams(LayoutParams.MATCH_PARENT, 0, 33f))
     }
 
     private fun styleTextView(view: TextView, gravity: Int) {
@@ -261,6 +331,7 @@ class BitweatherSmartspaceView(
         views.add(staleView)
         views.add(dateView)
         views.add(placeView)
+        detailRowSlots.forEach { views.add(it.textView) }
         forecastColumns.forEach {
             views.add(it.labelView)
             views.add(it.tempView)
@@ -288,6 +359,17 @@ class BitweatherSmartspaceView(
             true,
             contentObserver,
         )
+        val prefs = context.applicationContext.getSharedPreferences(
+            LauncherFiles.SHARED_PREFERENCES_KEY,
+            Context.MODE_PRIVATE,
+        )
+        detailPrefs = prefs
+        prefs.registerOnSharedPreferenceChangeListener(detailPrefsListener)
+        val nextSettings = UpboxBitweather.detailSettings(context)
+        if (nextSettings != detailSettings) {
+            detailSettings = nextSettings
+            updateDetailRowContent()
+        }
         updateClockAndDate(System.currentTimeMillis())
         reloadFromProvider()
     }
@@ -301,6 +383,10 @@ class BitweatherSmartspaceView(
         loadGeneration++
         loadExecutor?.shutdownNow()
         loadExecutor = null
+        detailPrefs?.let { prefs ->
+            runCatching { prefs.unregisterOnSharedPreferenceChangeListener(detailPrefsListener) }
+        }
+        detailPrefs = null
         runCatching { context.unregisterReceiver(timeReceiver) }
         runCatching { context.contentResolver.unregisterContentObserver(contentObserver) }
         super.onDetachedFromWindow()
@@ -320,9 +406,12 @@ class BitweatherSmartspaceView(
             val dailyIcons = snap.daily.map {
                 UpboxBitweather.icon(appContext, it.condition, "day")
             }
+            val metrics = UpboxBitweather.METRIC_ICON_NAMES.associateWith { name ->
+                UpboxBitweather.metricIcon(appContext, name)
+            }
             post {
                 if (generation == loadGeneration && isAttachedToWindow) {
-                    applySnapshot(snap, face, current, dailyIcons, System.currentTimeMillis())
+                    applySnapshot(snap, face, current, dailyIcons, metrics, System.currentTimeMillis())
                 }
             }
         }
@@ -333,11 +422,13 @@ class BitweatherSmartspaceView(
         face: Typeface?,
         currentIcon: Bitmap?,
         dailyIcons: List<Bitmap?>,
+        metrics: Map<String, Bitmap?>,
         nowMillis: Long,
     ) {
         snapshot = snap
         nativePx = snap.font.nativePx.coerceAtLeast(1)
         typeface = face ?: Typeface.MONOSPACE
+        metricIcons = metrics
         applyTypeface()
 
         val newPlace = "${snap.place.trim().ifEmpty { "—" }} ${snap.current.temp}°"
@@ -376,6 +467,80 @@ class BitweatherSmartspaceView(
         updateStaleText()
         updateClockAndDate(System.currentTimeMillis())
         updateContentDescription()
+    }
+
+    private fun directionLabels(): List<String> {
+        val ids = intArrayOf(
+            R.string.upbox_bitweather_dir_n,
+            R.string.upbox_bitweather_dir_ne,
+            R.string.upbox_bitweather_dir_e,
+            R.string.upbox_bitweather_dir_se,
+            R.string.upbox_bitweather_dir_s,
+            R.string.upbox_bitweather_dir_sw,
+            R.string.upbox_bitweather_dir_w,
+            R.string.upbox_bitweather_dir_nw,
+        )
+        return CompassSector.entries.mapIndexed { index, _ ->
+            resourcesContext.getString(ids[index])
+        }
+    }
+
+    private fun applyDetailRowEnabled(enabled: Boolean): Boolean {
+        if (detailRowEnabledState == enabled) return false
+        detailRowEnabledState = enabled
+        val row1Lp = row1.layoutParams as? LinearLayout.LayoutParams ?: return true
+        val row2Lp = row2.layoutParams as? LinearLayout.LayoutParams ?: return true
+        val detailLp = detailRow.layoutParams as? LinearLayout.LayoutParams
+        val forecastLp = forecastRow.layoutParams as? LinearLayout.LayoutParams
+        row1Lp.weight = if (enabled) 31f else 34f
+        row2Lp.weight = if (enabled) 21f else 24f
+        detailLp?.weight = if (enabled) 15f else 0f
+        forecastLp?.weight = if (enabled) 33f else 42f
+        detailRow.visibility = if (enabled) VISIBLE else GONE
+        requestLayout()
+        return true
+    }
+
+    private fun updateDetailRowContent(): Boolean {
+        var changed = applyDetailRowEnabled(detailSettings.enabled)
+        val snap = snapshot
+        val content = if (snap != null) {
+            WeatherDetail.contents(
+                snapshot = snap,
+                settings = detailSettings,
+                directionLabels = directionLabels(),
+                is24Hour = DateFormat.is24HourFormat(context),
+                locale = locale,
+            )
+        } else {
+            detailSettings.normalizedSlots().map { metric ->
+                WeatherDetailContent(
+                    metric,
+                    null,
+                    if (metric == WeatherDetailMetric.NONE) "" else WeatherDetail.PLACEHOLDER,
+                )
+            }
+        }
+        detailRowSlots.forEachIndexed { index, slot ->
+            val slotContent = content.getOrElse(index) {
+                WeatherDetailContent(WeatherDetailMetric.NONE, null, "")
+            }
+            val bitmap = slotContent.iconName?.let { metricIcons[it] }
+            if (slot.appliedContent != slotContent) {
+                slot.appliedContent = slotContent
+                slot.textView.text = slotContent.text
+                slot.textView.visibility = if (slotContent.text.isEmpty()) GONE else VISIBLE
+                slot.iconView.visibility = if (slotContent.iconName != null) VISIBLE else GONE
+                changed = true
+            }
+            if (slot.appliedBitmap !== bitmap) {
+                slot.appliedBitmap = bitmap
+                slot.iconView.setBitmap(bitmap)
+                changed = true
+            }
+        }
+        detailContents = content
+        return changed
     }
 
     private fun updateClockAndDate(nowMillis: Long) {
@@ -449,6 +614,7 @@ class BitweatherSmartspaceView(
                 }
             }
         }
+        if (updateDetailRowContent()) changed = true
         if (changed) {
             contentRevision++
             updateContentDescription()
@@ -461,6 +627,11 @@ class BitweatherSmartspaceView(
         if (clockText.isNotEmpty()) parts.add(clockText)
         if (dateText.isNotEmpty()) parts.add(dateText)
         if (placeText.isNotEmpty()) parts.add(placeText)
+        if (detailSettings.enabled) {
+            detailContents.take(detailVisibleSlots).forEach { item ->
+                if (item.text.isNotEmpty()) parts.add(item.text)
+            }
+        }
         forecastColumns.forEach { column ->
             val label = column.labelView.text?.toString().orEmpty()
             val range = column.tempView.text?.toString().orEmpty()
@@ -490,9 +661,11 @@ class BitweatherSmartspaceView(
         val contentW = totalWidth - paddingLeft - paddingRight
         val contentH = totalHeight - paddingTop - paddingBottom
         if (contentW <= 0 || contentH <= 0) return
-        val row1H = (contentH * 34 / 100).coerceAtLeast(1)
-        val row2H = (contentH * 24 / 100).coerceAtLeast(1)
-        val row3H = (contentH - row1H - row2H).coerceAtLeast(1)
+        val detailEnabled = detailSettings.enabled
+        val row1H = (contentH * (if (detailEnabled) 31 else 34) / 100).coerceAtLeast(1)
+        val row2H = (contentH * (if (detailEnabled) 21 else 24) / 100).coerceAtLeast(1)
+        val detailH = if (detailEnabled) (contentH * 15 / 100).coerceAtLeast(1) else 0
+        val row3H = (contentH - row1H - row2H - detailH).coerceAtLeast(1)
 
         // Row 1: clock, optional localized stale marker, current icon (integer scale).
         val currentSourceW = currentIconView.bitmap?.width ?: 16
@@ -551,6 +724,34 @@ class BitweatherSmartspaceView(
         ) { px -> measureText(placeText, px) }
         if (placeView.textSize.toInt() != placePx) setTextPx(placeView, placePx)
 
+        // Detail row: configurable metric slots between the date and forecast rows.
+        if (detailEnabled) {
+            val detailTexts = detailContents.map { it.text }
+            val detailHasIcon = detailContents.map { it.iconName != null }
+            val fifthActive = detailContents.size >= WeatherDetailSettings.SLOT_COUNT &&
+                detailContents[WeatherDetailSettings.SLOT_COUNT - 1].metric != WeatherDetailMetric.NONE
+            val plan = WeatherDetailLayoutPlanner.plan(
+                slotTexts = detailTexts,
+                slotHasIcon = detailHasIcon,
+                fifthSlotActive = fifthActive,
+                nativePx = nativePx,
+                availableWidthPx = contentW,
+                availableHeightPx = (detailH - gapPx * 2).coerceAtLeast(1),
+                gapPx = gapPx,
+                maxTextMultiple = 2,
+                maxIconScale = 4,
+                measureText = { text, px -> measureText(text, px) },
+            )
+            detailVisibleSlots = plan.visibleSlots
+            detailRowSlots.forEachIndexed { index, slot ->
+                slot.visibility = if (index < plan.visibleSlots) VISIBLE else GONE
+                if (slot.textView.textSize.toInt() != plan.textSizePx) {
+                    setTextPx(slot.textView, plan.textSizePx)
+                }
+                sizeIcon(slot.iconView, plan.iconScale)
+            }
+        }
+
         // Row 3: five equal columns with label, integer-scaled icon, max/min.
         val columnW = (contentW / FORECAST_COLUMNS).coerceAtLeast(1)
         val columnTextMaxW = (columnW - gapPx * 2).coerceAtLeast(1)
@@ -606,8 +807,9 @@ class BitweatherSmartspaceView(
 
     private fun sizeIcon(view: PixelIconView, scale: Int) {
         val bitmap = view.bitmap
-        val w = (bitmap?.width ?: 16) * scale
-        val h = (bitmap?.height ?: 16) * scale
+        val sourceSize = view.sourceSize
+        val w = (bitmap?.width ?: sourceSize) * scale
+        val h = (bitmap?.height ?: sourceSize) * scale
         view.setScale(scale)
         val lp = view.layoutParams ?: LinearLayout.LayoutParams(w, h)
         if (lp.width != w || lp.height != h) {
@@ -627,6 +829,13 @@ class BitweatherSmartspaceView(
         )
     }
 
+    private class DetailSlot(context: Context) : LinearLayout(context) {
+        val iconView = PixelIconView(context, WeatherDetailLayoutPlanner.ICON_SOURCE_SIZE)
+        val textView = TextView(context)
+        var appliedContent: WeatherDetailContent? = null
+        var appliedBitmap: Bitmap? = null
+    }
+
     private class ForecastColumn(context: Context) : LinearLayout(context) {
         val labelView = TextView(context)
         val iconView = PixelIconView(context)
@@ -635,7 +844,10 @@ class BitweatherSmartspaceView(
         var dailyPendingIntent: PendingIntent? = null
     }
 
-    private class PixelIconView(context: Context) : View(context) {
+    private class PixelIconView(
+        context: Context,
+        val sourceSize: Int = 16,
+    ) : View(context) {
         var bitmap: Bitmap? = null
             private set
         private var scale = 1
@@ -646,6 +858,7 @@ class BitweatherSmartspaceView(
         }
 
         fun setBitmap(bitmap: Bitmap?) {
+            if (this.bitmap === bitmap) return
             this.bitmap = bitmap
             invalidate()
             requestLayout()

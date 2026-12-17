@@ -320,18 +320,47 @@ and integration details.
   and the original Smartspace together with the setting. The upstream
   preference keys and defaults are unchanged.
 
-- **Native view:** real `TextView`s in three rows (row 1: `HH:mm` clock left and
+- **Native view:** real `TextView`s in four rows (row 1: `HH:mm` clock left and
   current icon right; row 2: locale-aware date left and `<place> <temp>°` right;
-  row 3: five forecast columns with today/short weekday, day icon and
-  `max°/min°`). All labels—including the clock, date, weekdays, today and stale
-  strings—use the locale of the launcher's current `Configuration` (also
-  covering Android per-app languages); dates are formatted with
-  `DateFormat.getBestDateTimePattern`, and `ACTION_LOCALE_CHANGED` or a
-  configuration change re-renders the view (and refreshes cached launcher app
-  labels) without restarting the launcher. Text uses the provider TTF loaded with `Typeface.Builder` from
-  the provider's file descriptor and cached; every text size is an integer
-  multiple of the snapshot's `font.nativePx`. Icons are 16×16 provider PNGs
-  drawn at integer scale with filtering and antialiasing off (nearest neighbour).
+  detail row between the date and forecast; forecast row with five columns
+  showing today/short weekday, day icon and `max°/min°`). All labels—including
+  the clock, date, weekdays, today and stale strings—use the locale of the
+  launcher's current `Configuration` (also covering Android per-app languages);
+  dates are formatted with `DateFormat.getBestDateTimePattern`, and
+  `ACTION_LOCALE_CHANGED` or a configuration change re-renders the view (and
+  refreshes cached launcher app labels) without restarting the launcher. Text
+  uses the provider TTF loaded with `Typeface.Builder` from the provider's file
+  descriptor and cached; every text size is an integer multiple of the
+  snapshot's `font.nativePx`. Weather icons are 16×16 and detail metric icons
+  are 8×8 provider PNGs drawn at integer scale with filtering and antialiasing
+  off (nearest neighbour). The four rows still fit the two grid rows; existing
+  taps on clock, date, weather and forecast columns are unchanged.
+- **Detail row:** four fixed slots between the date line and the forecast plus
+  an optional fifth slot. Defaults are slot 1 feels-like (`2`), slot 2 humidity
+  (`81%`), slot 3 wind (direction arrow icon, localized 1–2 letter compass
+  sector and speed), slot 4 precipitation, slot 5 pressure (`1013`); UV (`3`)
+  and **None** are also selectable per slot. The eighth compass sectors use
+  string resources (`N, NO, O, SO, S, SW, W, NW` in German; `N, NE, E, SE, S,
+  SW, W, NW` in English); 22.5° starts the next sector clockwise and 337.5°
+  belongs to north again. Wind speed uses km/h or Beaufort (standard km/h
+  thresholds: 0 <1, 1 <6, 2 <12, 3 <20, 4 <29, 5 <39, 6 <50, 7 <62, 8 <75, 9
+  <89, 10 <103, 11 <118, 12 ≥118 km/h). Precipitation shows only the
+  probability when dry within 12 h, `60% 15-17` for a later wet window,
+  `60% -17` while ongoing; times are hidden when both `startsAt` and `endsAt`
+  are null, and unknown window ends fall back to the probability only. Times
+  follow the system 24-hour or 12-hour setting (compact ranges such as
+  `60% 3-5 PM`). A missing optional provider key shows `--` in its slot without
+  crashing, and an old snapshot without any new key keeps the old rendering plus
+  the `--` row. Detail text and icons use whole multiples of `font.nativePx`
+  and integer icon scales (never below the native pixel size); the fifth slot
+  is shown only when all five slots fit the available width, otherwise it is
+  hidden. The row is enabled by default and configured under
+  **Settings > At a Glance** while the bitweather view is on: **Detail row**
+  switch, one picker per slot (1–5) and **Wind unit** (km/h or Beaufort). Keys
+  in the main launcher preferences: `upbox_bitweather_detail_row_enabled`
+  (default `true`), `upbox_bitweather_detail_slot_1` … `_5` (`feels`,
+  `humidity`, `wind`, `precip`, `pressure`, `uv`, `none`) and
+  `upbox_bitweather_wind_unit` (`kmh` or `beaufort`).
 - **Past days and placeholders:** before rendering, daily entries before today
   in the device's local time zone are dropped and the first five remaining
   entries are shown, so column 1 is today (`Heute`/`Today`) whenever today's
@@ -367,15 +396,19 @@ and integration details.
   repeating the migration for the same page is a no-op.
 - **Tests and evidence:** `scripts/test.sh` runs `WeatherSnapshotParserTest`,
   `WeatherTextSizingTest`, `WeatherRowMigrationTest`, `WeatherDailyFilterTest`,
-  `WeatherLabelsTest`, `BitweatherSwapStateMachineTest` and
-  `WeatherRowMigrationIdempotenceTest`.
-  Emulator screenshots are in [`docs/upbox/screenshots/`](upbox/screenshots/):
-  permission granted through the real dialog, next-day `Heute`, empty cache
-  before and after a bitweather refresh, original Smartspace after permission
-  revoke, Breezy forecast-day taps, and the At a Glance settings with bitweather
-  on/off, each described in one line in `docs/upbox/SMARTSPACE.md`. The
+  `WeatherLabelsTest`, `BitweatherSwapStateMachineTest`,
+  `WeatherRowMigrationIdempotenceTest` and `WeatherDetailTest` (compass sector
+  borders, Beaufort thresholds, precipitation text cases, de/en direction
+  labels from resources, slot defaults, fifth-slot hiding and old snapshots
+  with `--` placeholders). Emulator screenshots are in
+  [`docs/upbox/screenshots/`](upbox/screenshots/): permission granted through
+  the real dialog, next-day `Heute`, empty cache before and after a bitweather
+  refresh, original Smartspace after permission revoke, Breezy forecast-day
+  taps, the At a Glance settings with bitweather on/off, and the detail row
+  default, slot 3 changed to pressure, detail row off and detail settings
+  screen, each described in one line in `docs/upbox/SMARTSPACE.md`. The
   emulator also verified taps, a real row-2 item migration through the launcher
-  model, same-PID live swaps, date filtering and live settings/preview swaps
-  with the What to show and Date and time sections hidden while on. Real-device
-  behaviour (OEM clock/calendar/Breezy apps, font rendering and TalkBack) is not
-  verified.
+  model, same-PID live swaps, date filtering, live settings/preview swaps with
+  the What to show and Date and time sections hidden while on, and live detail
+  row/slot updates without restarting the launcher. Real-device behaviour (OEM
+  clock/calendar/Breezy apps, font rendering and TalkBack) is not verified.

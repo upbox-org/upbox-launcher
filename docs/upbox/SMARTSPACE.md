@@ -199,6 +199,10 @@ Overlay (new files only):
   filtering of daily entries, first five future days and `--` placeholders.
 - `overlay/upbox/src/app/upbox/weather/model/WeatherLabels.kt` — locale-aware
   clock, date and weekday label formatting (de-DE/en-US/en-GB tested).
+- `overlay/upbox/src/app/upbox/weather/model/WeatherDetail.kt` — Android-free
+  detail-row model: additive provider keys, metric contents, compass sectors,
+  Beaufort scale, precipitation text, slot settings/defaults and the integer
+  slot layout planner that hides the fifth slot when five do not fit.
 - `overlay/upbox/src/app/upbox/weather/model/BreezyForecastIntents.kt` —
   date-mapped Breezy `DAILY_INDEX` targets, package resolution and distinct
   per-column request codes (see `docs/upbox/BREEZY_INTENTS.md`).
@@ -227,7 +231,10 @@ Overlay (new files only):
   — labels, TalkBack text, localized "veraltet".
 - `overlay/upbox/tests/src/test/kotlin/app/upbox/weather/*Test.kt` — JVM tests
   for snapshot parsing, text-size selection, row migration, date filtering,
-  locale label formatting for de-DE/en-US/en-GB and all swap state transitions.
+  locale label formatting for de-DE/en-US/en-GB, detail metrics (sector borders,
+  Beaufort thresholds, precipitation text, de/en direction labels, slot defaults,
+  fifth-slot hiding, old snapshot with `--` placeholders) and all swap state
+  transitions.
 - `docs/upbox/screenshots/` — emulator screenshots from the fix verification:
   - `a-bitweather-permission-granted.png` — German system locale after permission grant: date `Do., 17. Dez.`, columns `Heute`, `Fr.`, `Sa.`, `So.`, `Mo.`; all labels German.
   - `b-bitweather-next-day-heute.png` — German system locale after advancing to Fri, 18 Dec via `cmd alarm set-time`: stale marker `veraltet`, date `Fr., 18. Dez.`, columns `Heute`, `Sa.`, `So.`, `Mo.`, `Di.`; all labels German.
@@ -239,6 +246,10 @@ Overlay (new files only):
   - `g-at-a-glance-bitweather-on.png` — English launcher locale, bitweather on, top of the At a Glance screen: **Show on home screen**, bitweather **Preview**, **At a Glance provider**, **bitweather view replaces At a Glance** toggle with the note `bitweather replaces At a Glance. Its options are hidden while it is on.`; **What to show** and **Date and time** are hidden.
   - `h-at-a-glance-bitweather-off-top.png` — English launcher locale, bitweather off, top: **Show on home screen**, original Smartspace **Preview**, **At a Glance provider**, bitweather toggle (off), start of **What to show**.
   - `i-at-a-glance-bitweather-off-sections.png` — same bitweather-off screen scrolled down: **What to show** (Battery status, Flashlight status, Now playing, Onboarding) and **Date and time** (Date, Calendar Gregorian, Time, Time format Follow system) all visible.
+  - `j-bitweather-detail-default.png` — English system locale, detail row on with defaults (`upbox-nogms`, bitweather 0.5.0). Visible texts: status clock `06:54`; row 1 `06:54`; row 2 `Thu, Dec 17`, `Berlin 4°`; detail row `0` (thermometer), `93%` (drop), `S 10` (south arrow and speed), `6%` (precipitation), `1014` (pressure gauge, fifth slot visible because all five fit); forecast `Today 8°/4°`, `Fri 5°/3°`, `Sat 6°/4°`, `Sun 6°/4°`, `Mon 6°/4°`. No clipped or overlapping text.
+  - `k-bitweather-detail-slot3-pressure.png` — same screen with slot 3 changed to Pressure using the settings picker. Visible texts: status/row 1 `06:50`; date `Thu, Dec 17`; `Berlin 4°`; detail row `0`, `93%`, `1014`, `6%`, `1014`; forecast `Today 8°/4°`, `Fri 5°/3°`, `Sat 6°/4°`, `Sun 6°/4°`, `Mon 6°/4°`. No clipped or overlapping text.
+  - `l-bitweather-detail-row-off.png` — same screen with **Detail row** switched off. Visible texts: status/row 1 `06:54`; date `Thu, Dec 17`; `Berlin 4°`; forecast `Today 8°/4°`, `Fri 5°/3°`, `Sat 6°/4°`, `Sun 6°/4°`, `Mon 6°/4°`. The detail row is absent and the three-row layout keeps the pre-change bounds; no clipped or overlapping text.
+  - `m-bitweather-detail-settings.png` — At a Glance settings with bitweather view on (captured at 85% system font scale to fit the complete detail section in one frame). Visible texts: `At a Glance`; `bitweather view replaces At a Glance` with its description and the note `bitweather replaces At a Glance. Its options are hidden while it is on.`; `Detail row` switch and description; `Slot 1`/`Feels like`, `Slot 2`/`Humidity`, `Slot 3`/`Wind`, `Slot 4`/`Precipitation`, `Slot 5`/`Pressure`; `Wind unit`/`km/h`. No clipped or overlapping text.
 
 Patch (marked `upbox:` lines): `patches/1300-bitweather-smartspace.patch`,
 `patches/1301-bitweather-locale-config.patch`,
@@ -304,6 +315,19 @@ SDK) with the debug APK and bitweather 0.3.0:
 - Screenshot audit: `a` and `b` now show German dates/weekdays in the German
   system locale; `c-before`, `c-after` and `d` show English-only UI in the
   English system locale. No committed screenshot contains mixed languages.
+- Detail row verification on `upbox-nogms` with bitweather 0.5.0 debug and the
+  debug launcher: default row showed the provider values `0`, `93%`, `S 10`,
+  `6%`, `1014` with all five slots fit (16 px text = 2× nativePx, 32 px icons
+  = 4× 8 px nearest-neighbour); switching slot 3 to Pressure through the
+  settings picker updated the home view live to `1014`; switching Detail row
+  off restored the exact pre-change three-row bounds; switching it back on
+  restored the detail row live. Existing taps still resolved: forecast column
+  opened Breezy `DetailsActivity`, date opened `com.android.calendar`, clock
+  opened `com.android.deskclock`, and the current weather icon opened Breezy.
+  The snapshot also contained `precip` with null times (showing `6%` only) and
+  unit tests cover later/ongoing/12-hour/window-end precipitation cases,
+  Beaufort thresholds, de/en direction labels, sector borders, slot defaults,
+  fifth-slot hiding and old snapshots without new keys (`--` row).
 - At a Glance settings check on the same AVD (English launcher locale via the
   per-app locale, bitweather active with 0.3.0): with the view off, the screen
   shows the original Smartspace preview plus **What to show** (Battery status,
@@ -323,4 +347,10 @@ widgets/folders spanning larger areas on other grid sizes beyond the unit tests
 not observed live on the AVD because uninstalling bitweather also removed the
 permission definition and made Android kill and recreate the launcher process;
 the package-removed receiver path is covered by the state-machine tests and
-code inspection.
+code inspection. The detail row was not exercised on a real device; a snapshot
+without any new key was verified by unit test/model contents rather than by
+injecting an old snapshot into the emulator, and the fifth-slot hiding was
+covered by the layout planner unit test (the emulator screen shows all five
+slots). The settings screenshot was taken at 85% system font scale so the whole
+detail section fits one frame; the controls themselves were also exercised at
+100% font scale.
