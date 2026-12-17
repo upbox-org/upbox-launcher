@@ -1,0 +1,16 @@
+diff --git a/src/com/android/launcher3/statemanager/StatefulActivity.java b/src/com/android/launcher3/statemanager/StatefulActivity.java
+index 445701d19d..98be4ba15e 100644
+--- a/src/com/android/launcher3/statemanager/StatefulActivity.java
++++ b/src/com/android/launcher3/statemanager/StatefulActivity.java
+@@ -193,6 +193,11 @@ public abstract class StatefulActivity<STATE_TYPE extends BaseState<STATE_TYPE>>
+                 || rotation != mOldRotation) {
+             onHandleConfigurationChanged();
+         }
++        // upbox: begin - refresh localized labels when the locale changes in place
++        if ((diff & android.content.pm.ActivityInfo.CONFIG_LOCALE) != 0) {
++            com.android.launcher3.LauncherAppState.getInstance(this).getModel().reloadIfActive();
++        }
++        // upbox: end
+ 
+         mOldConfig.setTo(newConfig);
+         mOldRotation = rotation;

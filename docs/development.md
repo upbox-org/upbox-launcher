@@ -304,9 +304,10 @@ Together 89 changed lines (budget 120).
 | `LawnchairLauncher.kt` | 478 | re-check bitweather permission and snapshot on launcher resume |
 | `SmartspacePreferences.kt` | 98–102 | bitweather view setting + runtime permission request |
 | `AndroidManifest.xml` | 30–47 | `READ_WEATHER`, `SET_ALARM`, bitweather/Breezy/clock/calendar `<queries>` |
-| `quickstep/AndroidManifest-launcher.xml` | 60 | handle `locale`/`layoutDirection` configuration changes in place for bitweather |
+| `quickstep/AndroidManifest-launcher.xml` | 59 | handle `locale`/`layoutDirection` configuration changes in place for bitweather |
+| `StatefulActivity.java` | 196–200 | reload the launcher model on locale change so cached app labels refresh in place |
 
-Together 59 changed lines (budget 150).
+Together 64 changed lines (budget 150).
 
 ### Direct Boot hooks
 

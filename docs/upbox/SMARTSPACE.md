@@ -210,7 +210,9 @@ Overlay (new files only):
   All labels use the launcher configuration locale (`resources.configuration`
   or `onConfigurationChanged`), dates use `DateFormat.getBestDateTimePattern`,
   and the view re-renders on `ACTION_LOCALE_CHANGED` and configuration changes
-  without recreating the launcher.
+  without recreating the launcher. A small `StatefulActivity` hook reloads the
+  launcher model on locale changes, so cached home-screen app labels switch
+  together with the view.
 - `overlay/upbox/src/app/upbox/weather/BitweatherPreferences.kt` — Compose
   settings row + runtime permission request without launcher recreate.
 - `overlay/upbox/res/values/strings.xml`, `overlay/upbox/res/values-de/strings.xml`
@@ -225,9 +227,10 @@ Overlay (new files only):
   - `c-after-bitweather-refresh.png` — English system locale after bitweather's Refresh now without restarting the launcher: date `Thu, Dec 17`, columns `Today`, `Fri`, `Sat`, `Sun`, `Mon`; all labels English.
   - `d-smartspace-permission-revoked.png` — English system locale: original 1-row Smartspace after `pm revoke ... READ_WEATHER`; all UI labels English.
 
-Patch (marked `upbox:` lines): `patches/1300-bitweather-smartspace.patch`
-and `patches/1301-bitweather-locale-config.patch` (59 changed lines together;
-budget `1300 1399 smartspace 150` in `patches/BUDGETS`).
+Patch (marked `upbox:` lines): `patches/1300-bitweather-smartspace.patch`,
+`patches/1301-bitweather-locale-config.patch` and
+`patches/1302-locale-label-refresh.patch` (64 changed lines together; budget
+`1300 1399 smartspace 150` in `patches/BUDGETS`).
 
 ## Verification and remaining limits
 
@@ -268,15 +271,22 @@ SDK) with the debug APK and bitweather 0.3.0:
   the bitweather rows, persisted the move through `ModelWriter`, and the
   rendered bounds no longer overlap the view. Runtime migration is guarded per
   container and covered as an idempotent no-op by the migration tests.
+- Locale regression cause: `BitweatherSmartspaceView.updateClockAndDate()`
+  formatted date and weekdays with `Locale.getDefault()` while `Heute`/`Today`
+  came from `context.getString` (launcher configuration). A stale process
+  default after a system-locale switch therefore produced English date/weekdays
+  next to German `Heute`.
 - Locale regression check with the same AVD and bitweather 0.3.0: switched the
   system language German -> English -> German through Android's Languages
   settings without restarting the launcher. The launcher PID stayed unchanged
-  (2710) and the view re-rendered in place on every change:
-  German `Do., 17. Dez.` / `Heute` / `Fr.` / `Sa.` / `So.` / `Mo.`, English
-  `Thu, Dec 17` / `Today` / `Fri` / `Sat` / `Sun` / `Mon`, then German again.
-  Clearing the per-app locale override also switched live from German to
-  English without a PID change. The view contains no `Locale.US`,
-  `Locale.ROOT`, `Locale.getDefault` or hard-coded English UI strings.
+  (3154) and the view and cached home-screen app labels re-rendered in place
+  on every change: German `Do., 17. Dez.` / `Heute` / `Fr.` / `Sa.` / `So.` /
+  `Mo.` with `Einstellungen` / `Galerie`, English `Thu, Dec 17` / `Today` /
+  `Fri` / `Sat` / `Sun` / `Mon` with `Settings` / `Gallery`, then German again.
+  Setting and clearing the per-app locale override also switched the view live
+  between English and German without a PID change. The view contains no
+  `Locale.US`, `Locale.ROOT`, `Locale.getDefault` or hard-coded English UI
+  strings.
 - Screenshot audit: `a` and `b` now show German dates/weekdays in the German
   system locale; `c-before`, `c-after` and `d` show English-only UI in the
   English system locale. No committed screenshot contains mixed languages.

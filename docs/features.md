@@ -313,7 +313,8 @@ and integration details.
   strings—use the locale of the launcher's current `Configuration` (also
   covering Android per-app languages); dates are formatted with
   `DateFormat.getBestDateTimePattern`, and `ACTION_LOCALE_CHANGED` or a
-  configuration change re-renders the view without restarting the launcher. Text uses the provider TTF loaded with `Typeface.Builder` from
+  configuration change re-renders the view (and refreshes cached launcher app
+  labels) without restarting the launcher. Text uses the provider TTF loaded with `Typeface.Builder` from
   the provider's file descriptor and cached; every text size is an integer
   multiple of the snapshot's `font.nativePx`. Icons are 16×16 provider PNGs
   drawn at integer scale with filtering and antialiasing off (nearest neighbour).
