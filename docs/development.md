@@ -240,10 +240,10 @@ Together 39 changed lines (budget 80).
 | `LawnchairUtils.kt` | 220–222, 237–239 | folder icon/open folder color overrides for animations |
 | `PreviewBackground.java` | 279–282, 299–302, 387–392 | icon background color, shape, border |
 | `ClippedFolderIconLayoutRule.java` | 32–38, 100–106, 138–144 | per-folder preview id, stack/first-app preview and spring animation layout |
-| `FolderIcon.java` | 240–242, 710–722, 743–747 | folder id for per-folder preview, badges, per-folder label visibility |
+| `FolderIcon.java` | 240–242, 710–722, 727–742, 746–750 | folder id for per-folder preview, badges, per-folder label visibility, badge overlay during folder open/close |
 | `BubbleTextView.java` | 945–950, 1205–1209, 1225–1232 | badges and dock/folder labels |
 | `PreviewItemManager.java` | 170, 210–213 | skip hidden stack/first-app preview items; subtle backdrop behind stacked preview icons |
-| `Folder.java` | 345, 985–992, 2055–2058, 2069–2079 | opened folder background/color/shape, clip path and border; custom shape and animated border |
+| `Folder.java` | 345, 985–992, 1139–1144, 2055–2058, 2069–2089 | opened folder background/color/shape, clip path and border; custom shape and animated border; animated badge overlay and handoff reveal |
 | `FolderAnimationManager.java` | 246–251, 398–419 | custom shape and per-item preview scale/center anchors for the non-spring folder animation |
 | `IconAnimationData.kt` | 76–79, 103, 112 | per-item preview scale/center anchors for the spring folder animation |
 | `ShapeDelegate.kt` | 298–300, 328–330, 358–360 | clip progress hooks for the animated border |
@@ -264,6 +264,17 @@ preview styles, live re-layout of cached previews, animated folder borders/shape
 stack/first-app preview items, center-anchored per-item folder open/close animation, and the
 consolidated folder style: hidden duplicate Folders rows, app-icon-only Icon shape screen and
 opened-folder shape background/clip/border hooks).
+
+Patch `0710-folder-close-animation.patch` adds 56 changed lines and patch
+`0711-folder-badge-animation.patch` adds 27 changed lines in the same styling range (styling sum
+345/350). Together they align animated content icons with the exact static preview target
+(including the actual BubbleTextView drawable size), fade hidden items and Stack backdrops,
+order preview children, and draw the folder notification badge (custom background, border and
+number) as a scaled/faded overlay during folder open and close for Grid, Stack and First app only.
+When that overlay ran, the stock post-handoff dot scale reveal is skipped, so the last animated
+badge frame matches the static FolderIcon badge. The JVM `FolderCloseAnimationTest` covers the
+exact First app only rendered scale equality, no double scaling, and the badge reveal/fade
+curves for all three preview styles.
 
 ### Automatic backups, settings file and privacy hooks
 

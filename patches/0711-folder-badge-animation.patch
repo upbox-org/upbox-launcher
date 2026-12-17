@@ -1,0 +1,56 @@
+diff --git a/src/com/android/launcher3/folder/Folder.java b/src/com/android/launcher3/folder/Folder.java
+index 9864a357f9..f19c0a6947 100644
+--- a/src/com/android/launcher3/folder/Folder.java
++++ b/src/com/android/launcher3/folder/Folder.java
+@@ -1134,7 +1134,12 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+             if (wasAnimated) {
+                 mFolderIcon.animateBgShadowAndStroke();
+                 if (mFolderIcon.hasDot()) {
+-                    mFolderIcon.animateDotScale(0f, 1f);
++                    // upbox: begin - badge reveal already happened during the close animation
++                    if (!com.android.launcher3.folder.UpboxFolderCloseAnimation
++                            .consumeBadgeCloseReveal(this)) {
++                        mFolderIcon.animateDotScale(0f, 1f);
++                    }
++                    // upbox: end
+                 }
+                 mFolderIcon.requestFocus();
+             }
+@@ -2078,6 +2083,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+             app.upbox.style.StyleHooks.restoreOpenFolderClip(canvas, upboxClipSave);
+             // upbox: end
+         }
++        // upbox: begin - animated folder badge during open and close
++        app.upbox.style.StyleHooks.drawFolderAnimationBadge(this, canvas,
++                mClipPath != null ? mClipPath.getPath() : null);
++        // upbox: end
+     }
+ 
+     public FolderPagedView getContent() {
+diff --git a/src/com/android/launcher3/folder/FolderIcon.java b/src/com/android/launcher3/folder/FolderIcon.java
+index 6a5dc8bbd7..63a9f82406 100644
+--- a/src/com/android/launcher3/folder/FolderIcon.java
++++ b/src/com/android/launcher3/folder/FolderIcon.java
+@@ -724,6 +724,22 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
+         }
+     }
+ 
++    // upbox: begin - draw badge during folder open/close animation
++    public boolean isUpboxCoverMode() {
++        return mCoverDrawable != null;
++    }
++    public void drawUpboxBadge(Canvas canvas, float dotScale, float badgeAlpha) {
++        float previousScale = mDotScale;
++        mDotScale = dotScale;
++        app.upbox.style.StyleHooks.setFolderAnimationBadgeAlpha(badgeAlpha);
++        try {
++            drawDot(canvas);
++        } finally {
++            app.upbox.style.StyleHooks.setFolderAnimationBadgeAlpha(1f);
++            mDotScale = previousScale;
++        }
++    }
++    // upbox: end
+     @Override
+     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+         boolean shouldCenterIcon = mActivity.getDeviceProfile().iconCenterVertically;

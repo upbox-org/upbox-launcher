@@ -15,6 +15,9 @@ data class PreviewPlacement(
  * Sizes are fractions of the folder preview box so the result is independent of density.
  */
 object FolderPreviewLayout {
+    /** Static scale factor of the first-app-only preview icon inside the folder preview box. */
+    const val FIRST_APP_SCALE_FACTOR = 0.78f
+
     // Mirrors ClippedFolderIconLayoutRule.MIN_SCALE / MAX_SCALE so hidden items use the
     // same preview scale as the stock open/close animation content transform.
     private const val STOCK_PREVIEW_SCALE_MAX = 0.51f
@@ -57,7 +60,7 @@ object FolderPreviewLayout {
                 if (index != 0) {
                     centeredHiddenPlacement(count, availableSpace, intrinsicIconSize)
                 } else {
-                    val factor = 0.78f
+                    val factor = FIRST_APP_SCALE_FACTOR
                     val center = availableSpace * 0.5f
                     val half = availableSpace * factor * 0.5f
                     PreviewPlacement(center - half, center - half, baseline * factor)

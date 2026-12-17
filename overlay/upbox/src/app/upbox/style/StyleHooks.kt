@@ -385,6 +385,24 @@ object StyleHooks {
         container == LauncherSettings.Favorites.CONTAINER_HOTSEAT ||
             container == LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION
 
+    @Volatile
+    private var folderAnimationBadgeAlpha: Float = 1f
+
+    /** Sets a temporary alpha multiplier for the folder badge overlay during open/close. */
+    @JvmStatic
+    fun setFolderAnimationBadgeAlpha(alpha: Float) {
+        folderAnimationBadgeAlpha = alpha.coerceIn(0f, 1f)
+    }
+
+    @JvmStatic
+    fun drawFolderAnimationBadge(folder: Folder, canvas: Canvas, clipPath: Path?) {
+        com.android.launcher3.folder.UpboxFolderCloseAnimation.drawFolderBadge(
+            folder,
+            canvas,
+            clipPath,
+        )
+    }
+
     @JvmStatic
     fun drawNotificationBadge(
         context: Context,
@@ -398,6 +416,7 @@ object StyleHooks {
         if (renderer == null || params == null) return false
         val badge = StyleRepository.config(context).badge
         val showNumber = badge.mode == BadgeMode.NUMBER && count > 0
+        val opacity = folderAnimationBadgeAlpha
         val iconBounds = params.iconBounds
         val position = if (params.leftAlign) {
             renderer.leftDotPosition
@@ -443,7 +462,7 @@ object StyleHooks {
         val cornerRadius = BadgeGeometry.cornerRadius(badge.shape, width, height)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.style = Paint.Style.FILL
-        paint.color = background
+        paint.color = applyAlpha(background, opacity)
         canvas.drawRoundRect(
             -halfWidth,
             -halfHeight,
@@ -462,7 +481,7 @@ object StyleHooks {
             if (innerHalfWidth > 0f && innerHalfHeight > 0f && borderWidth > 0f) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = borderWidth
-                paint.color = badge.borderColor
+                paint.color = applyAlpha(badge.borderColor, opacity)
                 val innerCorner = BadgeGeometry.borderCornerRadius(
                     badge.shape,
                     width,
@@ -482,7 +501,10 @@ object StyleHooks {
         }
 
         if (showNumber && textPaint != null) {
-            textPaint.color = badge.numberColor ?: stockNumberColor(context, background)
+            textPaint.color = applyAlpha(
+                badge.numberColor ?: stockNumberColor(context, background),
+                opacity,
+            )
             val maxTextWidth = width * BadgeGeometry.TEXT_MAX_WIDTH_FACTOR
             textPaint.textSize = BadgeGeometry.fitTextSize(
                 baseTextSize,

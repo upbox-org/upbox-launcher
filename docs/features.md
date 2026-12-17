@@ -174,6 +174,10 @@ without a launcher restart:
   current on/off state as summary. The Folders screen no longer duplicates **Folder shape** or
   **Icon background color**; it links to **Folder style** instead, and **General > Icon shape** is
   app-icon-only. The existing upstream opacity sliders remain on the Folders screen.
+  Folder close handoffs align the animated preview icons to the static closed preview for Stack and
+  First app only within one pixel. The folder notification badge, including its custom background,
+  border and number, fades and scales with the folder open/close animation for Grid, Stack and
+  First app only instead of popping in after the handoff.
   README screenshots are in `docs/screenshots/` (`home-dark.png`, `drawer-dark.png`,
   `folder-style-light.png` and `badge-style-light.png`).
 - **Labels and per-folder customize:** long-pressing a folder (home screen, dock or app drawer) >
@@ -236,8 +240,9 @@ background (with the folder background opacity); existing Wobblechair colors alw
 marker prevents a reset from migrating old values again. The pure-Kotlin model, migration, closed
 vs opened shape resolution, preview geometry and badge shape math are tested by `StyleStoreTest`
 (26 JVM tests) and `BadgeGeometryTest` (6 JVM tests). The preview tests cover hidden items beyond
-the active stack/first-app count, the enlarged stack scales and the folder open/close animation
-anchor coordinates.
+the active stack/first-app count, the enlarged stack scales, the folder open/close animation
+anchor coordinates, exact First app only final-frame scale equality without double scaling and
+the shared badge reveal/fade curve for Grid, Stack and First app only.
 
 ## Backup and restore
 

@@ -11,6 +11,38 @@ data class FolderAlphaAnimation(
     val keyframes: List<FolderAlphaKeyframe>,
 )
 
+/** One badge keyframe in animation fraction space: alpha and scale around the badge center. */
+data class FolderBadgeKeyframe(
+    val fraction: Float,
+    val alpha: Float,
+    val scale: Float,
+)
+
+/** Reveal or fade curve for the folder notification badge during open or close. */
+data class FolderBadgeAnimation(
+    val keyframes: List<FolderBadgeKeyframe>,
+) {
+    fun alphaAt(fraction: Float): Float = valueAt(fraction) { it.alpha }
+
+    fun scaleAt(fraction: Float): Float = valueAt(fraction) { it.scale }
+
+    private fun valueAt(fraction: Float, selector: (FolderBadgeKeyframe) -> Float): Float {
+        val clamped = fraction.coerceIn(0f, 1f)
+        val first = keyframes.first()
+        if (clamped <= first.fraction) return selector(first)
+        for (i in 1 until keyframes.size) {
+            val prev = keyframes[i - 1]
+            val next = keyframes[i]
+            if (clamped <= next.fraction) {
+                val span = next.fraction - prev.fraction
+                val t = if (span <= 0f) 1f else (clamped - prev.fraction) / span
+                return selector(prev) + (selector(next) - selector(prev)) * t
+            }
+        }
+        return selector(keyframes.last())
+    }
+}
+
 /**
  * Exact geometry of an animated folder content icon at its final preview frame, in folder
  * content coordinates and in drag layer coordinates.
@@ -46,6 +78,12 @@ object FolderCloseAnimation {
     const val BACKDROP_FADE_OUT_END_FRACTION = 0.35f
     const val BACKDROP_FADE_IN_END_FRACTION = 0.65f
 
+    /** Folder badge reveal/fade curve on open and close. */
+    const val BADGE_HIDDEN_SCALE = 0.6f
+    const val BADGE_FADE_END_FRACTION = 0.35f
+    const val BADGE_REVEAL_START_FRACTION = 0.25f
+    const val BADGE_REVEAL_END_FRACTION = 0.75f
+
     /**
      * Number of items from [FolderPreviewLayout] that are actually drawn for [style].
      * Grid delegates to the stock layout and returns [count]; callers leave Grid untouched.
@@ -63,6 +101,35 @@ object FolderCloseAnimation {
     fun isHiddenPreviewItem(style: FolderPreviewStyle, index: Int, count: Int): Boolean =
         style != FolderPreviewStyle.GRID &&
             (index < 0 || index >= visiblePreviewCount(style, count))
+
+    /**
+     * Badge reveal/fade curve shared by Stack, first-app-only and Grid.
+     * Closing reveals the badge smoothly during the close animation and holds it at full size
+     * for the handoff; opening fades it out early while the folder expands.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun badgeAnimation(style: FolderPreviewStyle, isOpening: Boolean): FolderBadgeAnimation =
+        badgeAnimation(isOpening)
+
+    fun badgeAnimation(isOpening: Boolean): FolderBadgeAnimation =
+        if (isOpening) {
+            FolderBadgeAnimation(
+                listOf(
+                    FolderBadgeKeyframe(0f, 1f, 1f),
+                    FolderBadgeKeyframe(BADGE_FADE_END_FRACTION, 0f, BADGE_HIDDEN_SCALE),
+                    FolderBadgeKeyframe(1f, 0f, BADGE_HIDDEN_SCALE),
+                ),
+            )
+        } else {
+            FolderBadgeAnimation(
+                listOf(
+                    FolderBadgeKeyframe(0f, 0f, BADGE_HIDDEN_SCALE),
+                    FolderBadgeKeyframe(BADGE_REVEAL_START_FRACTION, 0f, BADGE_HIDDEN_SCALE),
+                    FolderBadgeKeyframe(BADGE_REVEAL_END_FRACTION, 1f, 1f),
+                    FolderBadgeKeyframe(1f, 1f, 1f),
+                ),
+            )
+        }
 
     /**
      * Alpha keyframes for a custom style item, or null when the item stays fully opaque
@@ -163,6 +230,20 @@ object FolderCloseAnimation {
         )
     }
 
+    /** View scale needed to render [iconSize] pixels at [targetSize] through [contentScale]. */
+    fun renderedIconScale(targetSize: Float, iconSize: Float, contentScale: Float): Float {
+        require(contentScale > 0f) { "contentScale must be positive" }
+        require(iconSize > 0f) { "iconSize must be positive" }
+        return targetSize / (iconSize * contentScale)
+    }
+
+    /** Static preview icon square size in drag-layer pixels. */
+    fun staticPreviewIconSize(
+        intrinsicIconSize: Float,
+        placementScale: Float,
+        scaleRelativeToDragLayer: Float = 1f,
+    ): Float = scaleRelativeToDragLayer * intrinsicIconSize * placementScale
+
     /**
      * Computes the view translation and scale that make an animated folder content icon cover
      * exactly the static [PreviewItemDrawingParams] rectangle described by [placement] on its
@@ -193,8 +274,12 @@ object FolderCloseAnimation {
             folderIconLeft + scaleRelativeToDragLayer * (basePreviewOffsetX + placement.transX)
         val targetTop =
             folderIconTop + scaleRelativeToDragLayer * (basePreviewOffsetY + placement.transY)
-        val targetSize = scaleRelativeToDragLayer * intrinsicIconSize * placement.scale
-        val iconScale = targetSize / (iconSize * contentScale)
+        val targetSize = staticPreviewIconSize(
+            intrinsicIconSize = intrinsicIconSize,
+            placementScale = placement.scale,
+            scaleRelativeToDragLayer = scaleRelativeToDragLayer,
+        )
+        val iconScale = renderedIconScale(targetSize, iconSize, contentScale)
         val iconLeftLocal = (viewWidth - iconSize) / 2f
         val iconTopLocal = iconPaddingTop
         val renderedOffsetX = viewPivotX + (iconLeftLocal - viewPivotX) * iconScale

@@ -14,7 +14,8 @@
 # animation hooks, stack/first-app hidden preview skipping, per-item open/close animation anchors,
 # the consolidated folder style (hidden duplicate Folders rows, app-icon-only shape screen, opened
 # shape background/clip/border hooks), and the folder close animation fix (exact preview target
-# alignment, early hidden-item fade, preview z-order and Stack backdrop handoff)
+# alignment, early hidden-item fade, preview z-order, Stack backdrop handoff and the animated
+# folder notification badge reveal/fade during open and close for Grid, Stack and First app only)
 0700 0799 styling 350
 0800 0899 actions 120
 0900 0999 drawerorg 200

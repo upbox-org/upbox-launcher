@@ -169,6 +169,148 @@ class FolderCloseAnimationTest {
         }
     }
 
+    @Test
+    fun `first app only final rendered bitmap equals static preview target without double scaling`() {
+        val availableSpace = 157f
+        val intrinsicIconSize = 171f
+        val viewIconSize = 148f
+        val stockPreviewFactor = 0.44f
+        val scaleRelativeToDragLayer = 1f
+        val contentScale = availableSpace * stockPreviewFactor / viewIconSize *
+            scaleRelativeToDragLayer
+        val placement = assertNotNull(
+            FolderPreviewLayout.placement(
+                style = FolderPreviewStyle.FIRST_APP,
+                index = 0,
+                count = 4,
+                availableSpace = availableSpace,
+                intrinsicIconSize = intrinsicIconSize,
+                rtl = false,
+            ),
+        )
+        val geometry = assertNotNull(
+            FolderCloseAnimation.finalIconTransform(
+                style = FolderPreviewStyle.FIRST_APP,
+                index = 0,
+                count = 4,
+                availableSpace = availableSpace,
+                rtl = false,
+                basePreviewOffsetX = 20f,
+                basePreviewOffsetY = 30f,
+                intrinsicIconSize = intrinsicIconSize,
+                folderIconLeft = 40f,
+                folderIconTop = 50f,
+                scaleRelativeToDragLayer = scaleRelativeToDragLayer,
+                contentOriginDragLeft = -10f,
+                contentOriginDragTop = -20f,
+                contentScale = contentScale,
+                viewLeftInContent = 30f,
+                viewTopInContent = 40f,
+                viewWidth = 219f,
+                viewPivotX = 109.5f,
+                viewPivotY = 125f,
+                iconPaddingTop = 18f,
+                iconSize = viewIconSize,
+            ),
+        )
+
+        val staticTargetSize = availableSpace * FolderPreviewLayout.FIRST_APP_SCALE_FACTOR
+        assertEquals(staticTargetSize, intrinsicIconSize * placement.scale, 0.0001f)
+        assertEquals(staticTargetSize, geometry.targetSize, 0.0001f)
+        assertEquals(
+            geometry.iconScale,
+            FolderCloseAnimation.renderedIconScale(staticTargetSize, viewIconSize, contentScale),
+            0.0001f,
+        )
+        // The animated content view renders `viewIconSize` through contentScale and iconScale.
+        val renderedAnimatedSize = contentScale * viewIconSize * geometry.iconScale
+        assertEquals(staticTargetSize, renderedAnimatedSize, 0.0001f)
+        // If the view size were applied twice (or intrinsic size mistaken for drawable size),
+        // the animated bitmap would be off by viewIconSize / intrinsicIconSize.
+        assertTrue(
+            kotlin.math.abs(renderedAnimatedSize - staticTargetSize * viewIconSize /
+                intrinsicIconSize) > 0.5f,
+        )
+
+        val expectedLeft =
+            40f + scaleRelativeToDragLayer * (20f + placement.transX)
+        val expectedTop =
+            50f + scaleRelativeToDragLayer * (30f + placement.transY)
+        val renderedLeft = -10f + contentScale * (
+            30f + geometry.xDistance + 109.5f +
+                ((219f - viewIconSize) / 2f - 109.5f) * geometry.iconScale
+            )
+        val renderedTop = -20f + contentScale * (
+            40f + geometry.yDistance + 125f +
+                (18f - 125f) * geometry.iconScale
+            )
+        assertEquals(expectedLeft, renderedLeft, 0.0001f)
+        assertEquals(expectedTop, renderedTop, 0.0001f)
+    }
+
+    @Test
+    fun `badge reveal and fade curves are smooth for stack first app and grid`() {
+        for (style in FolderPreviewStyle.entries) {
+            val close = FolderCloseAnimation.badgeAnimation(style, isOpening = false)
+            assertEquals(0f, close.alphaAt(0f), 0.0001f)
+            assertEquals(FolderCloseAnimation.BADGE_HIDDEN_SCALE, close.scaleAt(0f), 0.0001f)
+            assertEquals(
+                0f,
+                close.alphaAt(FolderCloseAnimation.BADGE_REVEAL_START_FRACTION),
+                0.0001f,
+            )
+            assertEquals(
+                1f,
+                close.alphaAt(FolderCloseAnimation.BADGE_REVEAL_END_FRACTION),
+                0.0001f,
+            )
+            assertEquals(1f, close.alphaAt(1f), 0.0001f)
+            assertEquals(1f, close.scaleAt(1f), 0.0001f)
+            var previousAlpha = 0f
+            var previousScale = FolderCloseAnimation.BADGE_HIDDEN_SCALE
+            for (step in 0..100) {
+                val fraction = step / 100f
+                val alpha = close.alphaAt(fraction)
+                val scale = close.scaleAt(fraction)
+                assertTrue(alpha >= previousAlpha)
+                assertTrue(scale >= previousScale)
+                assertTrue(alpha in 0f..1f)
+                assertTrue(scale in FolderCloseAnimation.BADGE_HIDDEN_SCALE..1f)
+                previousAlpha = alpha
+                previousScale = scale
+            }
+            val midReveal = (FolderCloseAnimation.BADGE_REVEAL_START_FRACTION +
+                FolderCloseAnimation.BADGE_REVEAL_END_FRACTION) / 2f
+            assertTrue(close.alphaAt(midReveal) > 0f && close.alphaAt(midReveal) < 1f)
+            assertTrue(close.scaleAt(midReveal) > FolderCloseAnimation.BADGE_HIDDEN_SCALE)
+            assertTrue(close.scaleAt(midReveal) < 1f)
+
+            val open = FolderCloseAnimation.badgeAnimation(style, isOpening = true)
+            assertEquals(1f, open.alphaAt(0f), 0.0001f)
+            assertEquals(1f, open.scaleAt(0f), 0.0001f)
+            assertEquals(0f, open.alphaAt(FolderCloseAnimation.BADGE_FADE_END_FRACTION), 0.0001f)
+            assertEquals(
+                FolderCloseAnimation.BADGE_HIDDEN_SCALE,
+                open.scaleAt(FolderCloseAnimation.BADGE_FADE_END_FRACTION),
+                0.0001f,
+            )
+            assertEquals(0f, open.alphaAt(1f), 0.0001f)
+            previousAlpha = 1f
+            previousScale = 1f
+            for (step in 0..100) {
+                val fraction = step / 100f
+                val alpha = open.alphaAt(fraction)
+                val scale = open.scaleAt(fraction)
+                assertTrue(alpha <= previousAlpha)
+                assertTrue(scale <= previousScale)
+                assertTrue(alpha in 0f..1f)
+                assertTrue(scale in FolderCloseAnimation.BADGE_HIDDEN_SCALE..1f)
+                previousAlpha = alpha
+                previousScale = scale
+            }
+        }
+    }
+
     private fun assertFinalFrameMatchesStaticPreview(style: FolderPreviewStyle, index: Int) {
         val count = 4
         val availableSpace = 200f

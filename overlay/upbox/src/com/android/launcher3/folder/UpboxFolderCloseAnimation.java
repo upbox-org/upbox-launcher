@@ -10,7 +10,9 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.util.Property;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,6 +36,7 @@ import java.util.WeakHashMap;
 import app.lawnchair.util.LawnchairUtilsKt;
 import app.upbox.style.StyleRepository;
 import app.upbox.style.model.FolderAlphaAnimation;
+import app.upbox.style.model.FolderBadgeAnimation;
 import app.upbox.style.model.FolderAlphaKeyframe;
 import app.upbox.style.model.FolderCloseAnimation;
 import app.upbox.style.model.FolderFinalIconGeometry;
@@ -54,6 +57,39 @@ public final class UpboxFolderCloseAnimation {
 
     private static final Paint BACKDROP_FILL = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint BACKDROP_RING = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private static final WeakHashMap<Folder, BadgeState> BADGE_STATES = new WeakHashMap<>();
+    private static final WeakHashMap<Folder, Boolean> SKIP_STOCK_BADGE_REVEAL =
+            new WeakHashMap<>();
+
+    private static final class BadgeState {
+        final boolean isOpening;
+        float fraction;
+
+        BadgeState(boolean isOpening) {
+            this.isOpening = isOpening;
+        }
+    }
+
+    private static final Property<Folder, Float> BADGE_FRACTION_PROPERTY =
+            new Property<Folder, Float>(Float.class, "upboxFolderBadgeFraction") {
+                @Override
+                public Float get(Folder folder) {
+                    BadgeState state = BADGE_STATES.get(folder);
+                    return state == null ? 0f : state.fraction;
+                }
+
+                @Override
+                public void set(Folder folder, Float value) {
+                    BadgeState state = BADGE_STATES.get(folder);
+                    if (state == null) {
+                        return;
+                    }
+                    float fraction = value == null ? 0f : Math.max(0f, Math.min(1f, value));
+                    state.fraction = fraction;
+                    folder.invalidate();
+                }
+            };
 
     private static final Property<View, Float> BACKDROP_PROPERTY =
             new Property<View, Float>(Float.class, "upboxFolderBackdropAlpha") {
@@ -83,6 +119,7 @@ public final class UpboxFolderCloseAnimation {
         final boolean isOpening;
         final List<View> icons = new ArrayList<>();
         boolean cancelled;
+        boolean badgeAdded;
 
         Session(Folder folder, boolean isOpening) {
             this.folder = folder;
@@ -129,10 +166,16 @@ public final class UpboxFolderCloseAnimation {
     }
 
     private static int iconSize(View icon) {
-        if (icon instanceof AppPairIcon pair) {
-            return pair.getTitleTextView().getIconSize();
+        BubbleTextView textView = icon instanceof AppPairIcon pair
+                ? pair.getTitleTextView() : (BubbleTextView) icon;
+        android.graphics.drawable.Drawable drawable = textView.getIcon();
+        if (drawable != null) {
+            Rect bounds = drawable.getBounds();
+            if (bounds.width() > 0 && bounds.height() > 0) {
+                return Math.min(bounds.width(), bounds.height());
+            }
         }
-        return ((BubbleTextView) icon).getIconSize();
+        return textView.getIconSize();
     }
 
     private static int animationDuration(Context context) {
@@ -166,6 +209,12 @@ public final class UpboxFolderCloseAnimation {
             if (session.isOpening || session.cancelled) {
                 icon.setAlpha(1f);
             }
+        }
+        if (BADGE_STATES.remove(session.folder) != null) {
+            session.folder.invalidate();
+        }
+        if (session.cancelled) {
+            SKIP_STOCK_BADGE_REVEAL.remove(session.folder);
         }
         List<ViewGroup> containers = new ArrayList<>();
         for (ViewGroup container : DRAW_ORDER.keySet()) {
@@ -272,6 +321,34 @@ public final class UpboxFolderCloseAnimation {
         return animator;
     }
 
+    private static void ensureBadgeAnimation(Context context, AnimatorSet animatorSet,
+            Folder folder, boolean isOpening) {
+        FolderIcon icon = folder.getFolderIcon();
+        if (icon != null && icon.isUpboxCoverMode()) {
+            return;
+        }
+        Session session = ensureSession(animatorSet, folder, isOpening);
+        if (session.badgeAdded) {
+            return;
+        }
+        session.badgeAdded = true;
+        if (isOpening) {
+            SKIP_STOCK_BADGE_REVEAL.remove(folder);
+        } else {
+            SKIP_STOCK_BADGE_REVEAL.put(folder, Boolean.TRUE);
+        }
+        BADGE_STATES.put(folder, new BadgeState(isOpening));
+        ObjectAnimator animator = ObjectAnimator.ofFloat(
+                folder, BADGE_FRACTION_PROPERTY, 0f, 1f);
+        animator.setDuration(animationDuration(context));
+        animatorSet.play(animator);
+    }
+
+    /** True when the badge reveal already happened during the folder close animation. */
+    public static boolean consumeBadgeCloseReveal(Folder folder) {
+        return SKIP_STOCK_BADGE_REVEAL.remove(folder) != null;
+    }
+
     private static void configureCustomIcon(Context context, AnimatorSet animatorSet,
             Folder folder, View icon, int index, int count, FolderPreviewStyle style,
             boolean isOpening) {
@@ -314,6 +391,7 @@ public final class UpboxFolderCloseAnimation {
         if (folder == null) {
             return false;
         }
+        ensureBadgeAnimation(context, animatorSet, folder, data.isOpening());
         FolderPreviewStyle style = previewStyle(folder);
         if (style == FolderPreviewStyle.GRID) {
             return false;
@@ -333,6 +411,7 @@ public final class UpboxFolderCloseAnimation {
      */
     public static boolean addLegacyIconAnimators(Context context, AnimatorSet animatorSet,
             Folder folder, View icon, int index, int count, boolean isOpening) {
+        ensureBadgeAnimation(context, animatorSet, folder, isOpening);
         FolderPreviewStyle style = previewStyle(folder);
         if (style == FolderPreviewStyle.GRID) {
             return false;
@@ -477,6 +556,46 @@ public final class UpboxFolderCloseAnimation {
                 geometry.getYDistance(),
                 geometry.getIconScale(),
         };
+    }
+
+    /** Draws the folder notification badge over the animated folder during open and close. */
+    public static void drawFolderBadge(Folder folder, Canvas canvas, Path clipPath) {
+        BadgeState state = BADGE_STATES.get(folder);
+        if (state == null || clipPath == null) {
+            return;
+        }
+        FolderIcon icon = folder.getFolderIcon();
+        if (icon == null || !icon.hasDot()) {
+            return;
+        }
+        FolderBadgeAnimation spec =
+                FolderCloseAnimation.INSTANCE.badgeAnimation(state.isOpening);
+        float alpha = spec.alphaAt(state.fraction);
+        float scale = spec.scaleAt(state.fraction);
+        if (alpha <= 0f || scale <= 0f) {
+            return;
+        }
+        PreviewBackground background = icon.getFolderBackground();
+        if (background == null || background.previewSize <= 0) {
+            return;
+        }
+        RectF bounds = new RectF();
+        clipPath.computeBounds(bounds, true);
+        if (bounds.width() <= 0f || bounds.height() <= 0f) {
+            return;
+        }
+        // The closed folder clip box is (scaledRadius * 2) wide (an even, integer radius),
+        // while the static FolderIcon badge is scaled from previewSize. Map the preview box by
+        // the clip growth factor so the last animated frame lands on the exact static box.
+        float baseSize = Math.max(1f, background.getScaledRadius() * 2f);
+        float clipScaleX = bounds.width() / baseSize;
+        float clipScaleY = bounds.height() / baseSize;
+        int save = canvas.save();
+        canvas.translate(bounds.left, bounds.top);
+        canvas.scale(clipScaleX, clipScaleY);
+        canvas.translate(-background.basePreviewOffsetX, -background.basePreviewOffsetY);
+        icon.drawUpboxBadge(canvas, scale, alpha);
+        canvas.restoreToCount(save);
     }
 
     /** Clears per-view animation state before a folder view is recycled. */
