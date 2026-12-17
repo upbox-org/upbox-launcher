@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-az-rAZ; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="managed_by_lawnchair">Wobblechair tərəfindən idarə olunur</string>
+    <string name="accessibility_service_description">Telefonunuzu kilidləmək kimi bəzi əməliyyatları jestlər vasitəsilə yerinə yetirmək üçün Wobblechair əlçatanlıq girişinə ehtiyac duyur.\n\nBütün əlçatanlıq xidmətləri bu icazəni tələb etsə də, Wobblechair sizin fəaliyyətlərinizi izləmir. Wobblechair sistem tərəfindən göndərilən bütün hadisələri rədd edir.\n\nTelefonunuzu kilidləmək və ya Son Tətbiqlər ekranını açmaq üçün Wobblechair performGlobalAction əlçatanlıq xidmətindən istifadə edir.</string>
+    <string name="debug_restart_launcher">Wobblechair-i yenidən başlat</string>
+    <string name="missing_usage_access_desc">Tətbiq təkliflərini təkmilləşdirmək üçün <xliff:g id="name" example="Wobblechair">%1$s</xliff:g> tətbiqi üçün istifadə məlumatlarına girişi aktivləşdirin</string>
+    <string name="set_default_launcher_tip">Qısayollardan və əlavə funksiyalardan istifadə etmək üçün Wobblechair-i standart başlatıcı kimi təyin edin</string>
+    <string name="onboarding_open_settings_title">Wobblechair-i qurun</string>
+    <string name="onboarding_major_upgrade_title">Yeni Wobblechair ilə tanış olun</string>
+    <string name="onboarding_welcome">Wobblechair-ə xoş gəlmisiniz!</string>
+    <string name="smartspace_widget_toggle_description">At a Glance Wobblechair vidceti vasitəsilə əsas ekrana əlavə edilə bilər</string>
+    <string name="dt2s_admin_hint">Cihazı yuxu rejiminə keçirmək üçün Wobblechair-i cihaz administratoru tətbiqi kimi təyin edin. \"Parametrləri aç\" seçiminə, sonra isə \"Bu cihaz administratoru tətbiqini aktivləşdir\" seçiminə toxunun.</string>
+    <string name="generic_a11y_hint">%1$s üçün Wobblechair əlçatanlıq xidmətini aktivləşdirin. \"Parametrləri aç\" seçiminə toxunun, \"Wobblechair\" seçin və \"Wobblechair-dən istifadə et\" funksiyasını aktivləşdirin.</string>
+    <string name="generic_a11y_disclaimer">Wobblechair bu əməliyyatı yerinə yetirmək üçün Accessibility xidmətinin `performGlobalAction` metodundan istifadə edir. Bu, digər tətbiqləri izləməyə imkan verən həssas bir icazədir. Bununla belə, Wobblechair bu funksionallıq üçün konfiqurasiya edilməyib və heç bir hadisə qəbul etmir.</string>
+    <string name="lawnchair_bug_report">Wobblechair xəta hesabatı</string>
+    <string name="unfolded_grid_description">Wobblechair böyük ekranı doldurmaq üçün iki səhifəni cütləşdirir</string>
+    <string name="search_provider_sponsored_description">%1$s və Wobblechair arasında gəlir paylaşımı razılaşması mövcuddur.\n\n%1$s vasitəsilə axtarış etmək Wobblechair-ə dəstək olmağa kömək edir.</string>
+    <string name="quickswitch_ignored_warning">Wobblechair Son tətbiqlər ekranı provayderi kimi təyin edilmədiyi üçün bu parametrlər nəzərə alınmayacaq</string>
+</resources>

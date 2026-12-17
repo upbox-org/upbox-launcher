@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-sk-rSK; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="managed_by_lawnchair">Spravované Wobblechair</string>
+    <string name="accessibility_service_description">Na vykonanie určitých akcií, keď použijete gesto, ako napríklad uzamknutie telefónu, vyžaduje Wobblechair prístup k službe prístupnosti.\n\nWobblechair vaše akcie nesleduje, hoci všetky služby prístupnosti toto oprávnenie vyžadujú. Wobblechair zahodí všetky udalosti odoslané systémom.\n\nPre uzamknutie telefónu alebo otvorenie obrazovky posledných aplikácií Wobblechair využíva službu prístupnosti performGlobalAction.</string>
+    <string name="debug_restart_launcher">Reštartovať Wobblechair</string>
+    <string name="missing_usage_access_desc">Ak chcete zlepšiť návrhy aplikácií, povoľte prístup k údajom o používaní pre <xliff:g id="name" example="Wobblechair">%1$s</xliff:g></string>
+    <string name="set_default_launcher_tip">Pre prístup ku skratkám a ďalším funkciám nastavte Wobblechair ako predvolený spúšťač</string>
+    <string name="onboarding_open_settings_title">Nastaviť Wobblechair</string>
+    <string name="onboarding_major_upgrade_title">Zoznámte sa s Wobblechair</string>
+    <string name="onboarding_welcome">Vitajte v Wobblechair!</string>
+    <string name="smartspace_widget_toggle_description">Funkciu „Prehľad udalostí“ možno pridať na domovskú obrazovku pomocou widgetu Wobblechair</string>
+    <string name="dt2s_admin_hint">Ak chcete zariadenie uspať, nastavte Wobblechair ako aplikáciu správcu zariadenia. Klepnite na „Otvoriť nastavenia“ a následne na „Aktivovať túto aplikáciu ako správca zariadenia“.</string>
+    <string name="generic_a11y_hint">Pre %1$s zapnite službu prístupnosti Wobblechair. Kliknite na „Otvoriť nastavenia“, vyberte „Wobblechair“ a zapnite možnosť „Používať Wobblechair“.</string>
+    <string name="generic_a11y_disclaimer">Wobblechair využíva metódu `performGlobalAction` v rámci rozhrania pre sprístupnenie na vykonanie tejto akcie. Ide o citlivé oprávnenie, ktoré umožňuje monitorovať iné aplikácie. Aplikácia Wobblechair však na túto funkcionalitu nie je nakonfigurovaná a nezaznamenáva žiadne udalosti.</string>
+    <string name="lawnchair_bug_report">Správa o chybe v Wobblechair</string>
+    <string name="unfolded_grid_description">Wobblechair spája dve stránky dohromady, aby zaplnili väčšiu časť displeja</string>
+    <string name="search_provider_sponsored_description">​%1$s a Wobblechair majú zmluvu o zdieľaní príjmov.\n\nVyhľadávanie pomocou %1$s pomáha podporiť Wobblechair.</string>
+    <string name="quickswitch_ignored_warning">Tieto nastavenia budú ignorované, pretože Wobblechair nie je nastavený ako poskytovateľ obrazovky nedávnych aplikácií</string>
+</resources>

@@ -24,7 +24,9 @@
 1000 1099 search 150
 1100 1199 fallbackicons 80
 1200 1299 data 150
-1400 1499 branding 40
+# branding raised 40 -> 120: hook for localized Wobblechair branding resource overrides,
+# independent About screen, removal of upstream About links and remaining brand strings (above 120 STOP)
+1400 1499 branding 120
 # 1500-1599: Direct Boot guards for CE dependent init.
 1500 1599 directboot 60
 

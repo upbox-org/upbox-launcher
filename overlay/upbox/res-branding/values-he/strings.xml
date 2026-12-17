@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-he; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="dt2s_admin_hint">To use Double-Tap to Sleep, set Wobblechair as a device admin app. Tap Open Settings, then tap “Activate this device admin app.”</string>
+    <string name="dt2s_a11y_hint">To use Double-Tap to Sleep, turn on the Wobblechair accessibility service. Tap Open Settings, then select Wobblechair and turn on Use Wobblechair.</string>
+    <string name="debug_restart_launcher">Restart Wobblechair</string>
+    <string name="lawnchair_bug_report">Wobblechair Bug Report</string>
+</resources>

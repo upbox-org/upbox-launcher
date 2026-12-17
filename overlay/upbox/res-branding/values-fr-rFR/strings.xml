@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-fr-rFR; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="managed_by_lawnchair">Gérée par Wobblechair</string>
+    <string name="accessibility_service_description">Pour pouvoir effectuer certaines actions lorsque vous faites un geste (par exemple : verrouiller votre téléphone), Wobblechair a besoin des droits d\'accessibilité.\n\nWobblechair ne surveille pas vos actions, bien que tous les services d\'accessibilité demandent ce droit. Wobblechair ignore tous les événements envoyés par le système.\n\nPour verrouiller votre téléphone ou ouvrir l\'écran Récents, Wobblechair utilise le service d\'accessibilité performGlobalAction.</string>
+    <string name="debug_restart_launcher">Redémarrer Wobblechair</string>
+    <string name="missing_usage_access_desc">Pour améliorer les suggestions d\'applis, activez l\'accès aux données d\'utilisation pour <xliff:g id="name" example="Wobblechair">%1$s</xliff:g></string>
+    <string name="set_default_launcher_tip">Pour accéder aux raccourcis et à plus de fonctionnalités, définissez Wobblechair en tant que lanceur d\'applications par défaut</string>
+    <string name="onboarding_open_settings_title">Configurez Wobblechair</string>
+    <string name="onboarding_major_upgrade_title">Dites bonjour au nouveau Wobblechair</string>
+    <string name="onboarding_welcome">Bienvenue dans Wobblechair !</string>
+    <string name="smartspace_widget_toggle_description">Aperçu peut être ajouté à l\'écran d\'accueil grâce au widget Wobblechair</string>
+    <string name="dt2s_admin_hint">Pour mettre l\'appareil en veille, définissez Wobblechair comme appli d\'administration de l\'appareil. Appuyez sur « Ouvrir les paramètres » puis appuyez sur « Activer l\'appli d\'administration de cet appareil. »</string>
+    <string name="generic_a11y_hint">Pour %1$s, activez le service d\'accessibilité Wobblechair. Appuyez sur « Ouvrir les paramètres », sélectionnez « Wobblechair » puis activez « Utiliser Wobblechair. »</string>
+    <string name="generic_a11y_disclaimer">Wobblechair utilise la méthode d\'accessibilité `performGlobalAction`. Il s\'agit d\'une autorisation sensible qui permet de suivre le comportement des autres applis, mais Wobblechair n\'est pas configuré de manière à utiliser ces fonctionnalités et ne reçoit donc aucun événement.</string>
+    <string name="lawnchair_bug_report">Signalement de bug Wobblechair</string>
+    <string name="unfolded_grid_description">Wobblechair associe deux pages pour remplir le grand écran</string>
+    <string name="search_provider_sponsored_description">%1$s et Wobblechair ont signé un accord de partage des revenus.\n\nEn effectuant vos recherches avec %1$s, vous soutenez Wobblechair.</string>
+    <string name="quickswitch_ignored_warning">Ces paramètres seront ignorés car Wobblechair n\'est pas défini comme fournisseur d\'écran Récents</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-sw; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="debug_restart_launcher">Anzisha Wobblechair</string>
+    <string name="launcher_default_color">Inasimamiwa na Wobblechair</string>
+    <string name="smartspace_widget_toggle_description">Kwa Mtazamo inaweza kuongezwa kwa mikono kwa kuwekan\"Wobblechair \" wijeti.</string>
+    <string name="smartspace_mode_lawnchair">Wobblechair</string>
+    <string name="hotseat_mode_lawnchair">Wobblechair</string>
+    <string name="dt2s_admin_hint">Ili kutumia Gusa Mara Mbili ili Kulala, weka Wobblechair kama programu ya msimamizi wa kifaa. Gusa Fungua Mipangilio, kisha uguse \"Washa programu ya msimamizi wa kifaa hiki.\"</string>
+    <string name="dt2s_a11y_hint">Ili kutumia Gusa Mara Mbili ili Ulale, washa huduma ya ufikiaji wa Wobblechair. Gusa Fungua Mipangilio, kisha uchague Wobblechair na uwashe Tumia Wobblechair.</string>
+    <string name="lawnchair_bug_report">Ripoti ya Hitilafu ya Wobblechair</string>
+</resources>

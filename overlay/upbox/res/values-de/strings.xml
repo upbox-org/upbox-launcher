@@ -413,4 +413,18 @@
     <string name="upbox_privacy_vault_search_hint">Versteckte Apps durchsuchen</string>
     <string name="upbox_privacy_disable_title">Sichtschutz deaktivieren</string>
     <string name="upbox_privacy_disable_subtitle">Zum Ausschalten des Sichtschutzes authentifizieren</string>
+
+    <!-- upbox: unabhängiger Wobblechair-Über-Bildschirm und Upstream-Danksagungen. -->
+    <string name="upbox_about_version">Version %1$s</string>
+    <string name="upbox_about_fork_note">Inoffizieller Fork auf Basis von Lawnchair 16-dev. Nicht mit dem Lawnchair-Projekt verbunden.</string>
+    <string name="upbox_about_issues">Probleme melden</string>
+    <string name="upbox_about_upstream_heading">Upstream: Lawnchair-Team und Mitwirkende</string>
+    <string name="upbox_about_upstream_note">Diese Personen pflegen und unterstützen Lawnchair upstream. Sie pflegen und unterstützen Wobblechair nicht.</string>
+    <string name="upbox_about_other_projects">Weitere Projekte</string>
+    <string name="upbox_about_credit_fugueti_title">Fugueti Launcher</string>
+    <string name="upbox_about_credit_fugueti_summary">Startbildschirm-Gesten sowie Backup und Wiederherstellung (GPL-3.0-or-later)</string>
+    <string name="upbox_about_credit_pixelarticons_title">Pixelarticons</string>
+    <string name="upbox_about_credit_pixelarticons_summary">Mitgelieferte Symbole (MIT)</string>
+    <string name="upbox_about_credit_fontsource_title">Fontsource</string>
+    <string name="upbox_about_credit_fontsource_summary">Google-freie Schrift-Downloads</string>
 </resources>

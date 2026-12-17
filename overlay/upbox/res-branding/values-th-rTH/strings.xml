@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-th-rTH; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="managed_by_lawnchair">จัดการโดย Wobblechair</string>
+    <string name="accessibility_service_description">To perform certain actions when you use a gesture, such as locking your phone, Wobblechair requires accessibility access.\n\nWobblechair doesn\'t watch your actions, though all accessibility services require this privilege. Wobblechair discards any event sent by the system.\n\nTo lock your phone or open the Recents screen, Wobblechair uses the performGlobalAction accessibility service.</string>
+    <string name="debug_restart_launcher">เริ่มต้น Wobblechair ใหม่</string>
+    <string name="missing_usage_access_desc">To improve app suggestions, turn on usage access for <xliff:g id="name" example="Wobblechair">%1$s</xliff:g></string>
+    <string name="set_default_launcher_tip">หากต้องการเข้าถึงทางลัดและคุณสมบัติเพิ่มเติม ให้ตั้งค่า Wobblechair เป็นแอปหน้าแรกเริ่มต้น</string>
+    <string name="onboarding_open_settings_title">Set up Wobblechair</string>
+    <string name="onboarding_major_upgrade_title">Meet the new Wobblechair</string>
+    <string name="onboarding_welcome">ยินดีต้อนรับเข้าสู่ Wobblechair!</string>
+    <string name="smartspace_widget_toggle_description">สามารถเพิ่มข้อมูลโดยย่อในหน้าหลักได้ด้วยตนเองด้วยวิดเจ็ต Wobblechair</string>
+    <string name="dt2s_admin_hint">เพื่อปิดหน้าจอ ให้ตั้งค่า Wobblechair เป็นแอปผู้ดูแลระบบอุปกรณ์ แตะ \"เปิดการตั้งค่า\" แล้วแตะ \"เปิดใช้งานแอปผู้ดูแลอุปกรณ์นี้\"</string>
+    <string name="generic_a11y_hint">To %1$s, turn on the Wobblechair accessibility service. Tap \"Open settings\", choose \"Wobblechair\" and turn on \"Use Wobblechair.\"</string>
+    <string name="generic_a11y_disclaimer">Wobblechair ใช้วิธี performGlobalAction ของการช่วยเหลือพิเศษเพื่อดำเนินการนี้ นี่เป็นสิทธิ์ที่ละเอียดอ่อนที่อนุญาตให้ตรวจสอบแอปอื่นได้ อย่างไรก็ตาม Wobblechair ไม่ได้ตั้งค่ามาเพื่อฟังก์ชันดังกล่าวและจะไม่ได้รับข้อมูลเหตุการณ์ใด ๆ</string>
+    <string name="lawnchair_bug_report">รายงานข้อผิดพลาดให้กับ Wobblechair</string>
+    <string name="unfolded_grid_description">Wobblechair pairs two pages together to fill the larger display</string>
+    <string name="search_provider_sponsored_description">%1$s และ Wobblechair มีข้อตกลงแบ่งรายได้ร่วมกัน\n\nการค้นหาด้วย %1$s ช่วยสนับสนุน Wobblechair</string>
+    <string name="quickswitch_ignored_warning">These settings will be ignored because Wobblechair isn\'t set as the Recents screen provider</string>
+</resources>

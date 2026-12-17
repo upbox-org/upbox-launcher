@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-zh-rTW; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="managed_by_lawnchair">由 Wobblechair 管理</string>
+    <string name="accessibility_service_description">當您使用手勢執行某些動作時，例如鎖定手機，Wobblechair 需要無障礙存取權。\n\nWobblechair 不會監視您的操作，儘管所有無障礙服務都必須取得這項權限。Wobblechair 會捨棄系統傳送的任何事件。\n\n若要鎖定手機或開啟「最近使用的應用程式」畫面，Wobblechair 會使用 performGlobalAction 無障礙服務。</string>
+    <string name="debug_restart_launcher">重啟 Wobblechair</string>
+    <string name="missing_usage_access_desc">若要改善應用程式建議準確度，請為 <xliff:g id="name" example="Wobblechair">%1$s</xliff:g> 開啟使用情況存取權</string>
+    <string name="set_default_launcher_tip">若要使用捷徑及額外功能，請將 Wobblechair 設為預設啟動器</string>
+    <string name="onboarding_open_settings_title">設定 Wobblechair</string>
+    <string name="onboarding_major_upgrade_title">認識全新的 Wobblechair</string>
+    <string name="onboarding_welcome">歡迎使用 Wobblechair！</string>
+    <string name="smartspace_widget_toggle_description">資訊一覽可透過 Wobblechair 小工具新增至主畫面</string>
+    <string name="dt2s_admin_hint">若要讓裝置進入休眠，請將 Wobblechair 設為裝置管理員應用程式。輕觸「開啟設定」，然後輕觸「啟用這個裝置管理員應用程式」。</string>
+    <string name="generic_a11y_hint">若要%1$s，請開啟 Wobblechair 無障礙服務。輕觸「開啟設定」，選擇「Wobblechair」，然後開啟「使用 Wobblechair」。</string>
+    <string name="generic_a11y_disclaimer">Wobblechair 使用無障礙功能的 「performGlobalAction」 方法來執行此動作。此為敏感權限，允許監控其他應用程式；但 Wobblechair 並未設定該功能，也不會接收任何事件。</string>
+    <string name="lawnchair_bug_report">回報 Wobblechair 問題</string>
+    <string name="unfolded_grid_description">Wobblechair 會將兩個頁面配對顯示，以填滿展開後的較大螢幕</string>
+    <string name="search_provider_sponsored_description">%1$s 和 Wobblechair 擁有共享收入協議。\n\n使用 %1$s 搜尋將可幫助 Wobblechair。</string>
+    <string name="quickswitch_ignored_warning">由於 Wobblechair 尚未設為「最近使用的應用程式」畫面提供者，這些設定將會被忽略</string>
+</resources>

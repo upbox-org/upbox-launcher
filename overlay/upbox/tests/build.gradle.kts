@@ -45,6 +45,8 @@ sourceSets {
         kotlin.srcDir("../src/app/upbox/data/model")
         // Android-free hidden-app privacy screen rules.
         kotlin.srcDir("../src/app/upbox/privacy/model")
+        // Android-free About credit grouping and Wobblechair branding rules.
+        kotlin.srcDir("../src/app/upbox/branding/model")
         // Android-free webhook validation, action template resolution and swipe thresholds.
         kotlin.srcDir("../src/app/upbox/actions/model")
         // Android-free recents compatibility layouts, ProtoLog guard and recovery policy.

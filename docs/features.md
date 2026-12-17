@@ -10,6 +10,7 @@ upstream hooks, patch budgets, building, releases and emulator details see
 ## Table of contents
 
 - [No Google by default](#no-google-by-default)
+- [Branding and About](#branding-and-about)
 - [Gestures](#gestures)
 - [Swipe actions, webhooks and templates](#swipe-actions-webhooks-and-templates)
 - [App drawer search bar](#app-drawer-search-bar)
@@ -33,6 +34,12 @@ Wobblechair works without Google services and removes dead ends:
 - **Default workspace:** fresh installs use a neutral layout without a Google folder or Play Store items. Existing installations are unchanged.
 - **Cleanup:** unused GMS font certificates (`res/values/font_certs.xml`) are removed. The global ASI search entry checks for `SearchUiManager` and catches compatibility failures so it cannot crash on ROMs where Lawnchair is the recents provider but Android System Intelligence is missing.
 - **Remaining:** the Google feed / minus-one integration (G1 in the [Google dependency audit](google-dependency-audit.md)) is intentionally unchanged and open.
+
+## Branding and About
+
+User-facing self-references now say **Wobblechair** instead of Lawnchair across the visible launcher strings: notification and permission hints, accessibility descriptions, onboarding, widget and mode labels, restart and bug-report labels, foldable grid text and QuickSwitch warnings. `overlay/upbox/res-branding` holds one branded resource override per locale, loaded through the `debug` and `release` source sets, so upstream localized files and their copyright headers stay untouched. English and German About-specific strings live in `overlay/upbox/res/values/strings.xml` and `overlay/upbox/res/values-de/strings.xml`. Provenance notes such as "Unofficial fork based on Lawnchair 16-dev" and "Inoffizieller Fork auf Basis von Lawnchair 16-dev" stay accurate, as do the `.lawnchairbackup` format, the legacy `Lawnchair_Backup` manual backup file name, upstream package and class names, copyright headers and the upstream licence text. Live information is off by default so upstream Lawnchair announcements and their links are not fetched; the switch remains available under **General > Updates**.
+
+**Settings > About** presents Wobblechair as an independent fork: the Wobblechair icon and name, version information and the fork provenance note, with links only to `upbox-org/upbox-launcher` (GitHub and Issues). The upstream support, bug tracker, translation, donation, chat and social links are removed. Upstream Lawnchair core and support contributors remain listed under **Upstream: Lawnchair Team and Contributors**, with a note that they maintain and support Lawnchair upstream and not Wobblechair. Short credits for Fugueti Launcher, Pixelarticons and Fontsource are shown separately, and the open-source **Acknowledgements** licences screen stays unchanged. `AboutBrandingTest` covers contributor grouping, header links, string rules and override completeness.
 
 ## Gestures
 

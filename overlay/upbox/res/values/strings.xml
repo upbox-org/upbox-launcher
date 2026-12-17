@@ -416,4 +416,18 @@
     <string name="upbox_privacy_vault_search_hint">Search hidden apps</string>
     <string name="upbox_privacy_disable_title">Disable privacy screen</string>
     <string name="upbox_privacy_disable_subtitle">Authenticate to turn off the privacy screen</string>
+
+    <!-- upbox: independent Wobblechair About screen and upstream credits. -->
+    <string name="upbox_about_version">Version %1$s</string>
+    <string name="upbox_about_fork_note">Unofficial fork based on Lawnchair 16-dev. Not affiliated with the Lawnchair project.</string>
+    <string name="upbox_about_issues">Issues</string>
+    <string name="upbox_about_upstream_heading">Upstream: Lawnchair Team and Contributors</string>
+    <string name="upbox_about_upstream_note">These people maintain and support Lawnchair upstream. They do not maintain or support Wobblechair.</string>
+    <string name="upbox_about_other_projects">Other projects</string>
+    <string name="upbox_about_credit_fugueti_title">Fugueti Launcher</string>
+    <string name="upbox_about_credit_fugueti_summary">Home-screen gestures and backup and restore (GPL-3.0-or-later)</string>
+    <string name="upbox_about_credit_pixelarticons_title">Pixelarticons</string>
+    <string name="upbox_about_credit_pixelarticons_summary">Bundled icons (MIT)</string>
+    <string name="upbox_about_credit_fontsource_title">Fontsource</string>
+    <string name="upbox_about_credit_fontsource_summary">Google-free font downloads</string>
 </resources>

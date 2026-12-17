@@ -26,6 +26,21 @@ index efaca3a83b..74debdb520 100644
  
          <!-- Intent received when a session is committed -->
          <receiver
+diff --git a/build.gradle b/build.gradle
+index 9e3d311ce8..28922a2203 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -313,6 +313,10 @@ android {
+             kotlin.directories.add('upbox/testsrc')
+         }
+ 
++        // upbox: end
++        // upbox: begin - localized Wobblechair branding overrides
++        debug.res.srcDirs += ['upbox/res-branding']
++        release.res.srcDirs += ['upbox/res-branding']
+         // upbox: end
+         lawn {
+             java.srcDirs = ['src_flags', 'src_shortcuts_overrides', 'lawnchair/src', 'tests/shared']
 diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
 index 929dc726d0..389a0ce202 100644
 --- a/lawnchair/AndroidManifest.xml
@@ -65,32 +80,19 @@ index 929dc726d0..389a0ce202 100644
              <intent-filter>
                  <action android:name="android.intent.action.CREATE_SHORTCUT" />
                  <category android:name="android.intent.category.DEFAULT" />
-diff --git a/lawnchair/res/values-de-rDE/strings.xml b/lawnchair/res/values-de-rDE/strings.xml
-index a82e95e20f..b18649abaf 100644
---- a/lawnchair/res/values-de-rDE/strings.xml
-+++ b/lawnchair/res/values-de-rDE/strings.xml
-@@ -79,7 +79,7 @@
-         <item quantity="one">%dJ.</item>
-         <item quantity="other">%dJ.</item>
-     </plurals>
--    <string name="managed_by_lawnchair">Von Lawnchair verwaltet</string>
-+    <string name="managed_by_lawnchair">Von Wobblechair verwaltet</string> <!-- upbox: Wobblechair branding -->
-     <!-- When mentioning settings UI -->
-     <string name="smartspace_preferences">Voreinstellungen</string>
-     <string name="settings_button_text">Home-Einstellungen</string>
-diff --git a/lawnchair/res/values/strings.xml b/lawnchair/res/values/strings.xml
-index 24d2c7c436..0e3ac5ca16 100644
---- a/lawnchair/res/values/strings.xml
-+++ b/lawnchair/res/values/strings.xml
-@@ -91,7 +91,7 @@
-         <item quantity="other">%dy</item>
-     </plurals>
- 
--    <string name="managed_by_lawnchair">Managed by Lawnchair</string>
-+    <string name="managed_by_lawnchair">Managed by Wobblechair</string> <!-- upbox: Wobblechair branding -->
- 
-     <!-- When mentioning settings UI -->
-     <string name="smartspace_preferences">Preferences</string>
+diff --git a/lawnchair/res/values/config.xml b/lawnchair/res/values/config.xml
+index 2ac6b00df3..116becab6c 100644
+--- a/lawnchair/res/values/config.xml
++++ b/lawnchair/res/values/config.xml
+@@ -155,7 +155,7 @@
+     <bool name="config_default_smartspace_show_date">true</bool>
+     <bool name="config_default_smartspace_show_time">false</bool>
+     <bool name="config_default_perform_wide_search">true</bool>
+-    <bool name="config_default_live_information_enabled">true</bool>
++    <bool name="config_default_live_information_enabled">false</bool> <!-- upbox: no upstream announcements by default -->
+     <bool name="config_default_live_information_show_announcements">true</bool>
+     <bool name="config_default_enable_dot_pagination">true</bool>
+     <bool name="config_default_enable_material_u_popup">true</bool>
 diff --git a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt b/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt
 index 9a6bc0ebb8..15db129781 100644
 --- a/lawnchair/src/app/lawnchair/gestures/config/GestureHandlerConfig.kt
@@ -153,18 +155,114 @@ index af38518bd2..ae66609412 100644
          var defaultIconPack = listOf(
              IconPackInfo(
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt b/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
-index 2e7d551f33..64175ffbe2 100644
+index 2e7d551f33..2ee2fd5f45 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
-@@ -112,7 +112,7 @@ fun About(
-                 horizontalArrangement = Arrangement.Center,
-             ) {
-                 Image(
--                    painter = painterResource(id = R.drawable.ic_launcher_home_comp),
-+                    painter = painterResource(id = R.drawable.upbox_ic_launcher_comp), // upbox: Wobblechair icon
-                     contentDescription = null,
-                     modifier = Modifier
-                         .size(72.dp)
+@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
+ 
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+-fun About(
++fun LawnchairAbout( // upbox: upstream About is replaced by the independent Wobblechair About in UpboxAbout.kt
+     modifier: Modifier = Modifier,
+     viewModel: AboutViewModel = viewModel(),
+ ) {
+@@ -151,7 +151,7 @@ fun About(
+                             onClick = {},
+                             onLongClick = {
+                                 val commitUrl =
+-                                    "https://github.com/LawnchairLauncher/lawnchair/commit/${BuildConfig.COMMIT_HASH}"
++                                    "https://github.com/upbox-org/upbox-launcher" // upbox: Wobblechair repository
+                                 context.startActivity(Intent(Intent.ACTION_VIEW, commitUrl.toUri()))
+                             },
+                         ),
+@@ -271,4 +271,4 @@ fun About(
+     }
+ }
+ 
+-private const val PRIVACY_POLICY = "https://lawnchair.app/privacy_policy"
++private const val PRIVACY_POLICY = "https://github.com/upbox-org/upbox-launcher" // upbox: Wobblechair repository
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt b/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
+index aa567958f2..1db8a4a867 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
+@@ -44,9 +44,7 @@ class AboutViewModel(
+                 },
+                 commitHash = BuildConfig.COMMIT_HASH,
+                 coreTeam = team,
+-                supportAndPr = supportAndPr,
+-                topLinks = topLinks,
+-                bottomLinks = bottomLinks,
++                supportAndPr = supportAndPr, // upbox: upstream support, community and donation links removed
+             )
+         }
+ 
+@@ -184,52 +182,6 @@ class AboutViewModel(
+             ),
+         )
+ 
+-        private val topLinks = listOf(
+-            Link(
+-                iconResId = R.drawable.ic_new_releases,
+-                labelResId = R.string.news,
+-                url = "https://t.me/lawnchairci",
+-            ),
+-            Link(
+-                iconResId = R.drawable.ic_help,
+-                labelResId = R.string.support,
+-                url = "https://lawnchair.app/support",
+-            ),
+-            Link(
+-                iconResId = R.drawable.ic_github,
+-                labelResId = R.string.github,
+-                url = "https://github.com/LawnchairLauncher/lawnchair",
+-            ),
+-            Link(
+-                iconResId = R.drawable.ic_translate,
+-                labelResId = R.string.translate,
+-                url = "https://lawnchair.crowdin.com/lawnchair",
+-            ),
+-            Link(
+-                iconResId = R.drawable.ic_open_collective,
+-                labelResId = R.string.donate,
+-                url = "https://opencollective.com/lawnchair",
+-            ),
+-        )
+-
+-        private val bottomLinks = listOf(
+-            Link(
+-                iconResId = R.drawable.ic_telegram,
+-                labelResId = R.string.telegram,
+-                url = "https://t.me/lccommunity",
+-            ),
+-            Link(
+-                iconResId = R.drawable.ic_discord,
+-                labelResId = R.string.discord,
+-                url = "https://discord.com/invite/3x8qNWxgGZ",
+-            ),
+-            Link(
+-                iconResId = R.drawable.ic_x_twitter,
+-                labelResId = R.string.x_twitter,
+-                url = "https://x.com/lawnchairapp",
+-            ),
+-        )
+-
+         private val supportAndPr = listOf(
+             TeamMember(
+                 name = "Daniel Souza",
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt
+index 407385c854..105143ec49 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt
+@@ -80,7 +80,7 @@ fun FeatureFlagsPreference(modifier: Modifier = Modifier) {
+ 
+         preferenceCategory(
+             "Workspace grid layout",
+-            "To share your current workspace, use Lawnchair's backup and restore system.",
++            "To share your current workspace, use Wobblechair's backup and restore system.", // upbox: Wobblechair branding
+         )
+         item(key = "open_backup_system") {
+             val navController = LocalNavController.current
 diff --git a/quickstep/AndroidManifest-launcher.xml b/quickstep/AndroidManifest-launcher.xml
 index 8cae175867..7c85b2be84 100644
 --- a/quickstep/AndroidManifest-launcher.xml

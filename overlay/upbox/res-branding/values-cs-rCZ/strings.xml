@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-cs-rCZ; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="managed_by_lawnchair">Spravováno aplikací Wobblechair</string>
+    <string name="accessibility_service_description">Pro provedení určitých akcí když použijete gesto, Wobblechair vyžaduje nastavení přístupnosti.\n\nWobblechair vaše akce nesleduje, ačkoli všechny služby přístupnosti toto oprávnění vyžadují. Wobblechair zahazuje jakékoli události od systému.\n\nPro uzamčení telefonu nebo otevření posledních aplikací, Wobblechair využívá službu přístupnosti performGlobalAction.</string>
+    <string name="debug_restart_launcher">Restartovat Wobblechair</string>
+    <string name="missing_usage_access_desc">To improve app suggestions, turn on usage access for <xliff:g id="name" example="Wobblechair">%1$s</xliff:g></string>
+    <string name="set_default_launcher_tip">Pro přístup ke zkratkám a dalším funkcím nastavte Wobblechair jako výchozí spouštěč</string>
+    <string name="onboarding_open_settings_title">Set up Wobblechair</string>
+    <string name="onboarding_major_upgrade_title">Meet the new Wobblechair</string>
+    <string name="onboarding_welcome">Vítejte v Wobblechairu!</string>
+    <string name="smartspace_widget_toggle_description">At a Glance can be added to the home screen with the Wobblechair widget</string>
+    <string name="dt2s_admin_hint">To put the device to sleep, set Wobblechair as a device admin app. Tap \"Open settings\", then tap \"Activate this device admin app.\"</string>
+    <string name="generic_a11y_hint">To %1$s, turn on the Wobblechair accessibility service. Tap \"Open settings\", choose \"Wobblechair\" and turn on \"Use Wobblechair.\"</string>
+    <string name="generic_a11y_disclaimer">Wobblechair uses Accessibility\'s `performGlobalAction` method to perform this action. This is a sensitive permission that allows monitoring other apps. However, Wobblechair is not configured for that functionality and receives no events.</string>
+    <string name="lawnchair_bug_report">Hlášení o chybě v Wobblechair</string>
+    <string name="unfolded_grid_description">Wobblechair pairs two pages together to fill the larger display</string>
+    <string name="search_provider_sponsored_description">%1$s a Wobblechair má smlouvu o sdílení příjmů.\n\nVyhledávání pomocí %1$s pomáhá podpořit Wobblechair.</string>
+    <string name="quickswitch_ignored_warning">These settings will be ignored because Wobblechair isn\'t set as the Recents screen provider</string>
+</resources>

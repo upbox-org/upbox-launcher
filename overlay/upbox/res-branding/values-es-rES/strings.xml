@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: Wobblechair branding overrides for values-es-rES; self-references renamed, copyright notices stay upstream. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="managed_by_lawnchair">Gestionado por Wobblechair</string>
+    <string name="accessibility_service_description">Para realizar ciertas acciones cuando usas un gesto, como bloquear el teléfono, Wobblechair requiere los servicios de accesibilidad.\n\nWobblechair no mira tus acciones, aunque todos los servicios de accesibilidad requieran este privilegio. Wobblechair descarta cada evento enviado por el sistema.\n\nPara bloquear el teléfono o abrir la pestaña de recientes, Wobblechair usa el performGlobalAction servicio de accesibilidad.</string>
+    <string name="debug_restart_launcher">Reiniciar Wobblechair</string>
+    <string name="missing_usage_access_desc">Para mejorar las sugerencias de apps, activa el acceso de uso para <xliff:g id="name" example="Wobblechair">%1$s</xliff:g></string>
+    <string name="set_default_launcher_tip">Para acceder a atajos y más cosas pon a Wobblechair como tu lanzador de aplicaciones predeterminado</string>
+    <string name="onboarding_open_settings_title">Configurar Wobblechair</string>
+    <string name="onboarding_major_upgrade_title">Conoce el nuevo Wobblechair</string>
+    <string name="onboarding_welcome">¡Bienvenido a Wobblechair!</string>
+    <string name="smartspace_widget_toggle_description">De un vistazo se puede agregar a la pantalla de inicio con el widget de Wobblechair</string>
+    <string name="dt2s_admin_hint">Para poner el dispositivo en reposo, configure Wobblechair como aplicación de administración. Pulse \"Abrir configuración\" y luego \"Activar esta aplicación de administración\".</string>
+    <string name="generic_a11y_hint">Para %1$s, activa el servicio de accesibilidad de Wobblechair. Toca \"Abrir ajustes\", elige \"Wobblechair\" y activa \"Usar Wobblechair\".</string>
+    <string name="generic_a11y_disclaimer">Wobblechair utiliza el método `performGlobalAction` de Accesibilidad para realizar esta acción. Este es un permiso confidencial que permite supervisar otras aplicaciones. Sin embargo, Wobblechair no está configurado para esa función.</string>
+    <string name="lawnchair_bug_report">Informar de fallos de Wobblechair</string>
+    <string name="unfolded_grid_description">Wobblechair junta dos páginas para llenar la pantalla más grande</string>
+    <string name="search_provider_sponsored_description">%1$s Wobblechair tienen un acuerdo de reparto de ingresos.\n\nPor lo que al buscar con %1$s nos ayudas económicamente.</string>
+    <string name="quickswitch_ignored_warning">Estos ajustes se ignorarán porque Wobblechair no está configurado como proveedor de la pantalla de recientes</string>
+</resources>
