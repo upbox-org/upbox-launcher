@@ -1,5 +1,7 @@
 # Wobblechair Recents Overlay KernelSU module
 
+Combined successor: [upbox_recents](../upbox_recents/README.md) replaces QuickSwitch plus this module with one standalone module.
+
 KernelSU-Next module `upbox_recents_overlay` (version v0.1, versionCode 1, see `module.prop`) that
 provides the QuickSwitch static RRO on `/product/overlay` without Magic Mount.
 

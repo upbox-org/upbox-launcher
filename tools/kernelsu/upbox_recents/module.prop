@@ -1,0 +1,6 @@
+id=upbox_recents
+name=Wobblechair Recents Provider
+version=v1.0
+versionCode=1
+author=Dennis
+description=Standalone Wobblechair Recents provider with systemless priv-app, permissions, hidden-API whitelist and tmpfs static overlay.

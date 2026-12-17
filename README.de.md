@@ -73,8 +73,19 @@ UPBOX_RELEASE_TAG=v0.2.0-beta.1 ./scripts/build.sh
 | [docs/development.md](docs/development.md) | Overlay- und Patch-Stack, Voraussetzungen, lokaler Ablauf, Releases, Upstream-Hooks, Emulator, CI, Secrets und App-Icon (englisch). |
 | [docs/upbox/SMARTSPACE.md](docs/upbox/SMARTSPACE.md) | Upstream-Untersuchung und Integration der bitweather-Smartspace-Ansicht (englisch). |
 | [docs/google-dependency-audit.md](docs/google-dependency-audit.md) | Audit der Google-Abhängigkeiten und De-Googling-Status (deutsch). |
-| [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch als Recents-Anbieter auf Android 16: Untersuchung, Einrichtung, Rückbau und Overview-Karte (englisch). |
+| [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch-Recherche und Rückbau als Hintergrund für das kombinierte [upbox_recents-Modul](tools/kernelsu/upbox_recents/README.md) auf Android 16 (englisch). |
+| [docs/direct-boot.md](docs/direct-boot.md) | Direct-Boot-Fix gegen den Crashloop des Recents-Anbieters vor dem ersten Entsperren, inklusive Gerätetest (englisch). |
 | [art/icon/README.md](art/icon/README.md) | App-Icon-Pixelvorlage, Raster und Regenerierung (englisch). |
+
+## Recents-Anbieter
+
+Wobblechair als Recents-Anbieter auf Android 16 nutzt das einzelne eigenständige KernelSU-Next-Modul
+[`tools/kernelsu/upbox_recents`](tools/kernelsu/upbox_recents/README.md), das QuickSwitch und den
+früheren `upbox_recents_overlay`-Workaround ersetzt. Die Modul-README beschreibt den reproduzierbaren
+Build, die Migration von QuickSwitch plus `upbox_recents_overlay`, das KernelSU-Next-App-Profil
+(„Umount modules“ für `app.lawnchair.upbox` aus), Verifikation, Updates und Rettungswege. Hintergrund
+zu Direct Boot und der Test auf dem Gerät stehen in [docs/direct-boot.md](docs/direct-boot.md);
+QuickSwitch-Recherche und Rückbau stehen in [docs/quickswitch.md](docs/quickswitch.md).
 
 ## Danksagung und Lizenz
 

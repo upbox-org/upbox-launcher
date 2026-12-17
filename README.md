@@ -66,7 +66,7 @@ Current UI in dark and light themes (optimized images from `docs/screenshots/`):
 
 | Home screen (dark) | App drawer (dark) | Folder style (light) | Badge style (light) |
 | :---: | :---: | :---: | :---: |
-| ![Wobblechair home screen in dark theme](docs/screenshots/home-dark.png) | ![Wobblechair app drawer in dark theme](docs/screenshots/drawer-dark.png) | ![Wobblechair folder style settings in light theme](docs/screenshots/folder-style-light.png) | ![Wobblechair notification badge style settings in light theme](docs/screenshots/badge-style-light.png) |
+| ![Wobblechair home screen in dark theme](docs/screenshots/home-dark.png) | ![Wobblechair app drawer in dark theme](docs/screenshots/drawer-dark.png) | ![Wobblechair folder style settings in light theme](docs/screenshots/folder-style-light.png) | ![Wobblechair work-profile badge settings in light theme](docs/screenshots/badge-style-light.png) |
 | Dark theme: home screen | Dark theme: app drawer | Light theme: folder style | Light theme: badge style |
 
 ## Installation
@@ -125,7 +125,7 @@ UPBOX_RELEASE_TAG=v0.2.0-beta.1 ./scripts/build.sh
 | [docs/development.md](docs/development.md) | Overlay and patch stack, requirements, local workflow, releases, upstream hook map, emulator, CI, secrets and app icon. |
 | [docs/upbox/SMARTSPACE.md](docs/upbox/SMARTSPACE.md) | bitweather Smartspace upstream research and integration details. |
 | [docs/google-dependency-audit.md](docs/google-dependency-audit.md) | Google dependency audit and de-Googling status. |
-| [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch recents provider research, setup, rollback and Overview map on Android 16. |
+| [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch recents provider research, rollback and Overview map on Android 16, background for the combined [upbox_recents module](tools/kernelsu/upbox_recents/README.md). |
 | [docs/direct-boot.md](docs/direct-boot.md) | Direct Boot fix for the Recents provider crash loop before first unlock, including the on-device test. |
 | [art/icon/README.md](art/icon/README.md) | App icon pixel-art template, grid and regeneration workflow. |
 
@@ -133,14 +133,17 @@ Suggested reading paths:
 
 - New install or feature question: start with [docs/features.md](docs/features.md).
 - Building, patching or releasing: read [docs/development.md](docs/development.md).
-- Recents provider on Android 16: see [docs/quickswitch.md](docs/quickswitch.md).
+- Recents provider on Android 16: see [tools/kernelsu/upbox_recents/README.md](tools/kernelsu/upbox_recents/README.md) and [docs/direct-boot.md](docs/direct-boot.md); background in [docs/quickswitch.md](docs/quickswitch.md).
 
 ## Recents provider
 
-Wobblechair as Recents provider on Android 16 uses QuickSwitch plus the KernelSU module
-[`tools/kernelsu/upbox_recents_overlay`](tools/kernelsu/upbox_recents_overlay/README.md). The module
-README covers root cause, requirements, adb install, verification and rescue. Background:
-[docs/quickswitch.md](docs/quickswitch.md).
+Wobblechair as Recents provider on Android 16 uses the single standalone KernelSU-Next module
+[`tools/kernelsu/upbox_recents`](tools/kernelsu/upbox_recents/README.md), which replaces QuickSwitch
+plus the earlier `upbox_recents_overlay` workaround. The module README covers the reproducible build,
+migration from QuickSwitch + `upbox_recents_overlay`, the KernelSU-Next custom profile
+(`Umount modules` off for `app.lawnchair.upbox`), verification, updates and rescue paths. Direct Boot
+background and the on-device test are in [docs/direct-boot.md](docs/direct-boot.md); QuickSwitch
+research and rollback history remain in [docs/quickswitch.md](docs/quickswitch.md).
 
 ## Credits and License
 

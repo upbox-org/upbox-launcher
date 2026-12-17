@@ -1,0 +1,262 @@
+# upbox_recents KernelSU-Next module
+
+Single standalone KernelSU-Next module for Wobblechair (`app.lawnchair.upbox`) as the Android 16
+Recents provider. It replaces the QuickSwitch module plus the separate
+`upbox_recents_overlay` workaround with one reproducible module zip.
+
+## What the module does
+
+- Compiles and signs `QuickSwitchOverlay.apk` from `overlay-src/`. The static RRO targets `android`
+  and sets `config_recentsComponentName` to
+  `app.lawnchair.upbox/com.android.quickstep.RecentsActivity` with priority `9999`.
+- Bundles the signed Wobblechair APK as a systemless privileged app at
+  `system/system_ext/priv-app/Wobblechair/Wobblechair.apk`.
+- Generates `system/system_ext/etc/permissions/privapp-permissions-app.lawnchair.upbox.xml` from the
+  requested permissions in the supplied Wobblechair APK, and generates
+  `system/system_ext/etc/sysconfig/hiddenapi-package-whitelist-app.lawnchair.upbox.xml`.
+- Places `QuickSwitchOverlay.apk` in the module root, never under `system/product/overlay`.
+  `post-fs-data.sh` copies `/product/overlay` into a tmpfs, adds
+  `QuickSwitchOverlay/QuickSwitchOverlay.apk` with the copied SELinux context
+  (`u:object_r:system_file:s0`), and bind mounts the tmpfs over `/product/overlay`. Magic Mount-rs
+  does not put that bind mount on its umount list, so the overlay stays visible in every app process.
+
+### Partition paths on Android 16 and iodeOS
+
+The QuickSwitch script documented in [docs/quickswitch.md](../../../docs/quickswitch.md) writes
+`system/priv-app`, `system/etc/permissions` and `system/etc/sysconfig`. On the standard Android 16 and
+iodeOS partition layout these files belong on the `system_ext` partition, which KernelSU-Next modules
+expose through `system/system_ext/...` and Magic Mount-rs maps to `/system_ext/...`. PackageManager
+scans `/system_ext/etc/permissions` and SystemConfig scans `/system_ext/etc/sysconfig` alongside the
+`/system` paths. The module therefore uses:
+
+- `system/system_ext/priv-app/Wobblechair/Wobblechair.apk`
+- `system/system_ext/etc/permissions/privapp-permissions-app.lawnchair.upbox.xml`
+- `system/system_ext/etc/sysconfig/hiddenapi-package-whitelist-app.lawnchair.upbox.xml`
+
+## Requirements
+
+- KernelSU-Next with a working Magic Mount-rs metamodule (the current device setup).
+- A custom KernelSU-Next app profile for `app.lawnchair.upbox` with `Umount modules` turned off.
+  Without that profile the systemless priv-app, permissions XMLs and overlay path may be hidden from
+  the launcher process.
+- A signed Wobblechair APK from this repository, for example `out/upbox-0437e04.apk` built with
+  `./scripts/apply.sh` and `./scripts/build.sh`.
+- Host build tools: Android SDK `aapt2` and `apksigner`, an Android platform `android.jar`, `bash`,
+  `zip`, `unzip` and a JDK for `apksigner`. No binaries or keystores are committed to Git.
+- Stock launcher installed and enabled as a fallback, and a current Wobblechair settings backup.
+
+## Build the module zip
+
+Run from the repository root:
+
+```bash
+./scripts/apply.sh
+./scripts/build.sh
+./tools/kernelsu/upbox_recents/build-module.sh out/upbox-0437e04.apk
+```
+
+The builder writes `out/upbox-recents-ksu-module.zip` (gitignored under `out/`) and prints PASS/FAIL
+checks. It performs these steps:
+
+1. Compiles `overlay-src/` with `aapt2`, links against the platform `android.jar`, signs it with
+   `apksigner`, and verifies the signature, `config_recentsComponentName`, `targetPackage=android`,
+   `isStatic=true` and `priority=9999`.
+2. Reads `aapt2 dump permissions` from the supplied APK, verifies package `app.lawnchair.upbox` and
+   `MANAGE_ACTIVITY_TASKS`, and writes the privapp allowlist and hidden-API whitelist XMLs.
+3. Packages the staged module files with fixed timestamps and sorted entries, then checks zip
+   integrity, required entries, the verified overlay inside the zip, and the absence of any
+   `system/product/overlay` entry.
+
+The overlay signing key is resolved in this order:
+
+- `UPBOX_KEYSTORE_PROPERTIES`, or `~/.config/upbox-launcher/keystore.properties`, or
+  `work/keystore.properties` (the repository release keystore).
+- `~/.android/debug.keystore` with the standard Android debug alias.
+- A local generated keystore at `out/upbox-recents-overlay.keystore` (gitignored).
+
+Set `ANDROID_SDK_ROOT`, `ANDROID_HOME`, `AAPT2`, `APKSIGNER` or `ANDROID_JAR` if the SDK is installed
+in a non-default location.
+
+## Migration from QuickSwitch plus upbox_recents_overlay
+
+Follow these steps on the host and device in order.
+
+1. Back up Wobblechair settings and confirm the stock launcher is installed and can still be selected
+   as the Home app. Keep the Wobblechair APK used for this migration.
+2. Build the combined module from the current signed APK and inspect the zip listing:
+
+   ```bash
+   ./tools/kernelsu/upbox_recents/build-module.sh out/upbox-0437e04.apk
+   unzip -l out/upbox-recents-ksu-module.zip
+   ```
+
+   The listing must contain `module.prop`, `post-fs-data.sh`, `QuickSwitchOverlay.apk`, the
+   `system/system_ext/priv-app/Wobblechair/Wobblechair.apk`, both XML files and both `META-INF`
+   files. It must contain no `system/product/overlay` entry.
+
+3. In KernelSU-Next Manager, open the custom app profile for `app.lawnchair.upbox` and turn
+   `Umount modules` off. Apply the profile before the next launcher start or reboot.
+
+4. Push the zip and replace the old two-module stack. The `ksud` commands mark the old modules for
+   removal and install the new module for the next boot:
+
+   ```bash
+   adb push out/upbox-recents-ksu-module.zip /data/local/tmp/upbox-recents-ksu-module.zip
+
+   adb shell su -c 'ksud module list'
+   adb shell su -c 'ksud module uninstall quickswitch'
+   adb shell su -c 'ksud module uninstall upbox_recents_overlay'
+   adb shell su -c 'rm -f /data/resource-cache/overlays.list'
+   adb shell su -c 'find /data/resource-cache -name "*QuickSwitchOverlay*" -exec rm -rf {} +'
+   adb shell su -c 'ksud module install /data/local/tmp/upbox-recents-ksu-module.zip'
+   adb shell su -c reboot
+   ```
+
+   Skip the `ksud module uninstall` line for a module that is already absent. As an alternative use
+   KernelSU-Next Manager: uninstall `quickswitch` and `upbox_recents_overlay`, install
+   `out/upbox-recents-ksu-module.zip`, then reboot. Do not run the QuickSwitch script again. Keep both
+   old modules removed so nothing else mounts `/product/overlay` or provides a second Wobblechair
+   priv-app copy.
+
+5. After the reboot, run the verification block below. Then remove the staging file:
+
+   ```bash
+   adb shell rm -f /data/local/tmp/upbox-recents-ksu-module.zip
+   ```
+
+## KernelSU-Next custom profile
+
+In KernelSU-Next Manager open the app profile for `app.lawnchair.upbox` and set `Umount modules` to
+off. The launcher process must keep module mounts visible so it sees the system_ext priv-app copy,
+the permission XMLs and the bind-mounted overlay path. The profile is applied when the app process
+starts; reboot after changing it. Other apps can keep the default profile.
+
+## Verification
+
+Run these checks after the migration reboot. Each check has a PASS and FAIL marker.
+
+```bash
+# 1. Overlay bind mount and visibility: module log, mounted path and SELinux context.
+adb shell 'su -c "cat /data/adb/modules/upbox_recents/upbox-recents.log"'
+adb shell 'su -c "ls -lZ /product/overlay/QuickSwitchOverlay/QuickSwitchOverlay.apk"'
+# PASS: log contains "PASS: overlay mounted"; ls shows QuickSwitchOverlay.apk with
+#       u:object_r:system_file:s0.
+# FAIL: log missing, contains "FAIL:", or contains "SKIP:" without the kill switch present.
+
+# 2. Overlay visibility and active Recents component resource.
+adb shell cmd overlay list | grep -i QuickSwitch
+adb shell cmd overlay lookup android android:string/config_recentsComponentName
+# PASS: QuickSwitchOverlay is listed and enabled ([x]) and lookup prints
+#       app.lawnchair.upbox/com.android.quickstep.RecentsActivity.
+# FAIL: overlay missing or disabled, or lookup prints another component or an error.
+
+# 3. Privileged task permission.
+adb shell dumpsys package app.lawnchair.upbox | grep MANAGE_ACTIVITY_TASKS
+# PASS: the output line contains granted=true.
+# FAIL: granted=false or no line.
+
+# 4. No startup or Direct Boot crash for Wobblechair.
+adb shell 'su -c "dumpsys dropbox --print system_app_crash"' | grep -nE 'app\.lawnchair\.upbox|LawnchairApp' || true
+# PASS: no system_app_crash entry naming app.lawnchair.upbox or LawnchairApp after the
+#       latest SYSTEM_BOOT (0 matches on a clean boot; older historical entries may exist).
+# FAIL: a new system_app_crash entry after boot, or a crash before the first unlock.
+```
+
+For the Direct Boot check from [docs/direct-boot.md](../../../docs/direct-boot.md), reboot and leave
+the phone locked for 60 seconds, then confirm there is no new `system_app_crash` entry naming
+`app.lawnchair.upbox` or `LawnchairApp` after the last `SYSTEM_BOOT` in `dumpsys dropbox`.
+
+## Update workflow
+
+After building or receiving a new signed Wobblechair APK, rebuild the module from that exact APK and
+reinstall it:
+
+```bash
+./scripts/apply.sh
+./scripts/build.sh
+./tools/kernelsu/upbox_recents/build-module.sh out/upbox-<shortsha>.apk
+
+adb push out/upbox-recents-ksu-module.zip /data/local/tmp/upbox-recents-ksu-module.zip
+adb shell su -c 'ksud module install /data/local/tmp/upbox-recents-ksu-module.zip'
+adb shell su -c reboot
+```
+
+Alternatively use KernelSU-Next Manager to install `out/upbox-recents-ksu-module.zip` as an update.
+The builder refreshes the overlay, priv-app APK, permissions XML and hidden-API whitelist from the
+new APK, so QuickSwitch does not need to be reinstalled or rerun. If an update changes the package
+name or the Recents activity name, update `overlay-src/res/values/config.xml` and the expected
+package and component values in `build-module.sh` before rebuilding. Run the verification block after
+each update.
+
+## Rescue paths
+
+All rescue paths take effect at boot and need a reboot unless noted.
+
+### 1. Disable the module
+
+This disables the whole module, including the system_ext priv-app copy, XMLs and post-fs-data script:
+
+```bash
+adb shell su -c 'ksud module disable upbox_recents'
+# Equivalent without ksud:
+adb shell su -c 'touch /data/adb/modules/upbox_recents/disable'
+adb shell su -c reboot
+```
+
+Re-enable later:
+
+```bash
+adb shell su -c 'ksud module enable upbox_recents'
+# Or: adb shell su -c 'rm /data/adb/modules/upbox_recents/disable'
+adb shell su -c reboot
+```
+
+### 2. Kill switch
+
+The kill switch skips only the tmpfs overlay bind mount in `post-fs-data.sh`. The framework then
+uses the stock Recents component; the systemless priv-app and XMLs remain mounted until the module
+is disabled or removed:
+
+```bash
+adb shell su -c 'touch /data/local/tmp/upbox-recents-off'
+adb shell su -c reboot
+```
+
+With the file present, the log shows `SKIP: kill switch /data/local/tmp/upbox-recents-off present`
+and the script exits 0 before creating the tmpfs or bind mount. Re-enable later:
+
+```bash
+adb shell su -c 'rm /data/local/tmp/upbox-recents-off'
+adb shell su -c reboot
+```
+
+### 3. KernelSU Safe Mode
+
+If the phone does not boot normally, enter KernelSU-Next Safe Mode (hold or press volume down during
+boot as prompted, typically three volume down presses) so modules are not loaded, then create the
+disable file or remove the module. Reboot normally afterwards:
+
+```bash
+adb shell su -c 'touch /data/adb/modules/upbox_recents/disable'
+# Or use the kill switch:
+adb shell su -c 'touch /data/local/tmp/upbox-recents-off'
+adb shell su -c reboot
+```
+
+In recovery you can also remove `/data/adb/modules/upbox_recents` directly. See the KernelSU rescue
+guide at <https://kernelsu.org/guide/rescue-from-bootloop.html> for the underlying method.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| [module.prop](module.prop) | Module id `upbox_recents`, name, version and description. |
+| [post-fs-data.sh](post-fs-data.sh) | Tmpfs bind mount for `/product/overlay`, SELinux context copy, kill switch and logging. |
+| [overlay-src/AndroidManifest.xml](overlay-src/AndroidManifest.xml) | Static RRO manifest targeting `android` with priority `9999`. |
+| [overlay-src/res/values/config.xml](overlay-src/res/values/config.xml) | `config_recentsComponentName` resource value. |
+| [build-module.sh](build-module.sh) | Reproducible module builder and PASS/FAIL checks. |
+| [README.md](README.md) | This document. |
+
+The generated `out/upbox-recents-ksu-module.zip` and `out/upbox-recents-overlay.keystore` are
+gitignored and must not be committed. The predecessor module is kept for reference at
+[upbox_recents_overlay](../upbox_recents_overlay/README.md); it is superseded by this combined module.
