@@ -1,0 +1,234 @@
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/components/QuickActionsPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/components/QuickActionsPreferences.kt
+index a2dc2e5cbf..e6969ed3b1 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/components/QuickActionsPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/components/QuickActionsPreferences.kt
+@@ -29,12 +29,14 @@ private const val DEFAULT_ORDER = "0,1,2,3,4"
+ fun QuickActionsPreferences(
+     adapter: PreferenceAdapter<String>,
+     items: List<RecentsQuickAction>,
++    enabled: Boolean = true, // upbox: gate customization
+     modifier: Modifier = Modifier,
+ ) {
+     QuickActionsPreferences(
+         order = adapter.state.value,
+         onOrderChange = adapter::onChange,
+         items = items,
++        enabled = enabled, // upbox: gate customization
+         modifier = modifier,
+     )
+ }
+@@ -44,6 +46,7 @@ fun QuickActionsPreferences(
+     order: String,
+     onOrderChange: (String) -> Unit,
+     items: List<RecentsQuickAction>,
++    enabled: Boolean = true, // upbox: gate customization
+     modifier: Modifier = Modifier,
+ ) {
+     val orderedItems = sortListByIdOrder(items, order)
+@@ -58,6 +61,7 @@ fun QuickActionsPreferences(
+                 newList.map { it.id }.joinToString(separator = ","),
+             )
+         },
++        enabled = enabled, // upbox: gate customization
+         modifier = modifier,
+     ) { item, _, _ ->
+         val interactionSource = remember { MutableInteractionSource() }
+@@ -68,11 +72,13 @@ fun QuickActionsPreferences(
+             onCheckedChange = item.adapter::onChange,
+             label = item.label,
+             description = item.description,
++            enabled = enabled, // upbox: gate customization
+             interactionSource = interactionSource,
+             dragHandle = {
+                 ReorderableDragHandle(
+                     interactionSource = interactionSource,
+                     scope = scope,
++                    isDraggable = enabled, // upbox: gate customization
+                 )
+             },
+         )
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/components/reorderable/ReorderablePreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/components/reorderable/ReorderablePreference.kt
+index 6368efbb40..78525a6343 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/components/reorderable/ReorderablePreference.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/components/reorderable/ReorderablePreference.kt
+@@ -46,6 +46,7 @@ fun <T> ReorderablePreferenceGroup(
+     onOrderChange: (List<T>) -> Unit,
+     modifier: Modifier = Modifier,
+     onSettle: ((List<T>) -> Unit)? = null,
++    enabled: Boolean = true, // upbox: gate reorder group
+     itemContent: @Composable ReorderableListItemScope.(
+         item: T,
+         index: Int,
+@@ -132,7 +133,7 @@ fun <T> ReorderablePreferenceGroup(
+             }
+         }
+ 
+-        ExpandAndShrink(visible = localItems != defaultList) {
++        ExpandAndShrink(visible = enabled && localItems != defaultList) { // upbox: hide reset while disabled
+             PreferenceGroup {
+                 ClickablePreference(label = stringResource(id = R.string.action_reset)) {
+                     val resetList = defaultList
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/components/reorderable/ReorderablePreferenceDefaults.kt b/lawnchair/src/app/lawnchair/ui/preferences/components/reorderable/ReorderablePreferenceDefaults.kt
+index 0b8b1466d3..ce37e83e96 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/components/reorderable/ReorderablePreferenceDefaults.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/components/reorderable/ReorderablePreferenceDefaults.kt
+@@ -155,6 +155,16 @@ fun ReorderableDragHandle(
+     onDragStart: () -> Unit = {},
+     onDragStop: () -> Unit = {},
+ ) {
++    // upbox: begin - disabled drag handle must not attach long-press dragging
++    if (!isDraggable) {
++        ReorderableDragHandle(
++            modifier = modifier,
++            interactionSource = interactionSource,
++            isDraggable = false,
++        )
++        return
++    }
++    // upbox: end
+     ObserveReorderHapticFeedback(interactionSource)
+ 
+     ReorderableDragHandle(
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
+index 55d0efd52f..51d79d70ab 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
+@@ -53,7 +53,6 @@ import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.unit.dp
+ import androidx.core.content.getSystemService
+-import app.lawnchair.LawnchairApp
+ import app.lawnchair.LawnchairLauncher
+ import app.lawnchair.preferences.getAdapter
+ import app.lawnchair.preferences.observeAsState
+@@ -88,6 +87,7 @@ import app.lawnchair.ui.preferences.navigation.Smartspace
+ import app.lawnchair.ui.util.addIf
+ import app.lawnchair.util.isDefaultLauncher
+ import app.lawnchair.util.restartLauncher
++import app.upbox.recents.ui.upboxRecentsDashboardDescription // upbox: live Recents provider status
+ import com.android.launcher3.BuildConfig
+ import com.android.launcher3.R
+ import com.android.launcher3.util.MSDLPlayerWrapper
+@@ -200,17 +200,17 @@ fun PreferencesDashboard(
+                 isSelected = currentRoute is Gestures,
+             )
+ 
+-            ExpandAndShrink(
+-                visible = LawnchairApp.isRecentsEnabled || BuildConfig.DEBUG,
+-            ) {
+-                PreferenceCategory(
+-                    label = stringResource(id = R.string.quickstep_label),
+-                    description = stringResource(id = R.string.quickstep_description),
+-                    iconResource = R.drawable.ic_quickstep,
+-                    onNavigate = { onNavigate(Quickstep) },
+-                    isSelected = currentRoute is Quickstep,
+-                )
+-            }
++            // upbox: begin - always show Recents screen with live provider status
++            PreferenceCategory(
++                label = stringResource(id = R.string.quickstep_label),
++                description = upboxRecentsDashboardDescription(
++                    stringResource(id = R.string.quickstep_description),
++                ),
++                iconResource = R.drawable.ic_quickstep,
++                onNavigate = { onNavigate(Quickstep) },
++                isSelected = currentRoute is Quickstep,
++            )
++            // upbox: end
+ 
+             PreferenceCategory(
+                 label = stringResource(R.string.backup_and_restore_label),
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+index a960bd0ba8..ea59797ec1 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.unit.dp
+-import app.lawnchair.LawnchairApp
+ import app.lawnchair.preferences.getAdapter
+ import app.lawnchair.preferences.observeAsState
+ import app.lawnchair.preferences.preferenceManager
+@@ -27,6 +26,9 @@ import app.lawnchair.ui.theme.LawnchairTheme
+ import app.lawnchair.ui.util.preview.PreferenceGroupPreviewContainer
+ import app.lawnchair.ui.util.preview.PreviewLawnchair
+ import app.lawnchair.util.isOnePlusStock
++import app.upbox.recents.ui.UpboxRecentsInactiveNotice // upbox: Recents provider gate
++import app.upbox.recents.ui.UpboxRecentsProviderStatusCard // upbox: Recents provider status
++import app.upbox.recents.ui.rememberRecentsProviderStatusHandle // upbox: Recents provider status
+ import com.android.launcher3.R
+ import com.android.launcher3.Utilities
+ 
+@@ -70,16 +72,30 @@ fun QuickstepPreferences(
+         ),
+     )
+ 
++    // upbox: begin - live Recents provider status gates customization controls
++    val recentsStatusHandle = rememberRecentsProviderStatusHandle()
++    val recentsActive = recentsStatusHandle.active
++
++    // upbox: end
+     PreferenceLayout(
+         label = stringResource(id = R.string.quickstep_label),
+         modifier = modifier,
+     ) {
+-        if (!LawnchairApp.isRecentsEnabled) QuickSwitchIgnoredWarning()
++        // upbox: begin - Recents provider status card and inactive explanation
++        UpboxRecentsProviderStatusCard(
++            status = recentsStatusHandle.status,
++            onRefresh = { recentsStatusHandle.refresh() }, // upbox: refresh provider status
++        )
++        if (!recentsActive) {
++            UpboxRecentsInactiveNotice()
++        }
++        // upbox: end
+         val recentsTranslucentBackground by prefs.recentsTranslucentBackground.observeAsState()
+         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
+             SwitchPreference(
+                 adapter = prefs.recentsTranslucentBackground.getAdapter(),
+                 label = stringResource(id = R.string.custom_translucent_background_alpha_label),
++                enabled = recentsActive, // upbox: gate customization
+             )
+             ExpandAndShrink(visible = recentsTranslucentBackground) {
+                 SliderPreference(
+@@ -88,6 +104,7 @@ fun QuickstepPreferences(
+                     step = 0.05f,
+                     valueRange = 0f..1f,
+                     showAsPercentage = true,
++                    enabled = recentsActive, // upbox: gate customization
+                 )
+             }
+         }
+@@ -95,6 +112,7 @@ fun QuickstepPreferences(
+         QuickActionsPreferences(
+             items = recentActionsPreferences,
+             adapter = prefs.recentActionOrder.getAdapter(),
++            enabled = recentsActive, // upbox: gate customization
+         )
+ 
+         val overrideWindowCornerRadius by prefs.overrideWindowCornerRadius.observeAsState()
+@@ -106,6 +124,7 @@ fun QuickstepPreferences(
+             SwitchPreference(
+                 adapter = prefs.overrideWindowCornerRadius.getAdapter(),
+                 label = stringResource(id = R.string.override_window_corner_radius_label),
++                enabled = recentsActive, // upbox: gate customization
+             )
+             ExpandAndShrink(visible = overrideWindowCornerRadius) {
+                 SliderPreference(
+@@ -113,6 +132,7 @@ fun QuickstepPreferences(
+                     adapter = prefs.windowCornerRadius.getAdapter(),
+                     step = 0,
+                     valueRange = 70..150,
++                    enabled = recentsActive, // upbox: gate customization
+                 )
+             }
+         }
+@@ -124,6 +144,7 @@ fun QuickstepPreferences(
+                 SwitchPreference(
+                     adapter = prefs2.enableTaskbarOnPhone.getAdapter(),
+                     label = stringResource(id = R.string.enable_taskbar_experimental),
++                    enabled = recentsActive, // upbox: gate customization
+                 )
+             }
+         }

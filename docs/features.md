@@ -11,6 +11,7 @@ upstream hooks, patch budgets, building, releases and emulator details see
 
 - [No Google by default](#no-google-by-default)
 - [Branding and About](#branding-and-about)
+- [Recents screen and provider status](#recents-screen-and-provider-status)
 - [Gestures](#gestures)
 - [Swipe actions, webhooks and templates](#swipe-actions-webhooks-and-templates)
 - [App drawer search bar](#app-drawer-search-bar)
@@ -40,6 +41,22 @@ Wobblechair works without Google services and removes dead ends:
 User-facing self-references now say **Wobblechair** instead of Lawnchair across the visible launcher strings: notification and permission hints, accessibility descriptions, onboarding, widget and mode labels, restart and bug-report labels, foldable grid text and QuickSwitch warnings. `overlay/upbox/res-branding` holds one branded resource override per locale, loaded through the `debug` and `release` source sets, so upstream localized files and their copyright headers stay untouched. English and German About-specific strings live in `overlay/upbox/res/values/strings.xml` and `overlay/upbox/res/values-de/strings.xml`. Provenance notes such as "Unofficial fork based on Lawnchair 16-dev" and "Inoffizieller Fork auf Basis von Lawnchair 16-dev" stay accurate, as do the `.lawnchairbackup` format, the legacy `Lawnchair_Backup` manual backup file name, upstream package and class names, copyright headers and the upstream licence text. Live information is off by default so upstream Lawnchair announcements and their links are not fetched; the switch remains available under **General > Updates**.
 
 **Settings > About** presents Wobblechair as an independent fork: the Wobblechair icon and name, version information and the fork provenance note, with links only to `upbox-org/upbox-launcher` (GitHub and Issues). The upstream support, bug tracker, translation, donation, chat and social links are removed. Upstream Lawnchair core and support contributors remain listed under **Upstream: Lawnchair Team and Contributors**, with a note that they maintain and support Lawnchair upstream and not Wobblechair. Short credits for Fugueti Launcher, Pixelarticons and Fontsource are shown separately, and the open-source **Acknowledgements** licences screen stays unchanged. `AboutBrandingTest` covers contributor grouping, header links, string rules and override completeness.
+
+## Recents screen and provider status
+
+The **Recents screen** settings page (`QuickstepPreferences`, German **Zuletzt verwendet**) is always shown on the Settings dashboard, even when Wobblechair is not the active Android Recents provider. Its live subtitle shows **Active** plus the existing summary (`Clear all button, corner radius`) while active, or **Not active** while inactive. The dashboard status refreshes when the settings screen resumes.
+
+At the top of the Recents screen a status card shows **Active** or **Not active** with the detected reason when inactive:
+
+- **OVERLAY_MISSING:** `android:string/config_recentsComponentName` does not point to Wobblechair, is empty or malformed, or the framework resource is missing. The configured component value is shown as a diagnostic.
+- **PERMISSION_MISSING:** the overlay points to Wobblechair, but `android.permission.MANAGE_ACTIVITY_TASKS` is not granted (for example because the boot-time static overlay is missing or a `/data/app` update shadows the system app).
+- **SERVICE_INACTIVE:** the overlay matches and the permission is granted, but `LawnchairApp.isRecentsEnabled` is false, so Quickstep is not enabled for this package or Android version.
+
+The card also lists the configured Recents component, `MANAGE_ACTIVITY_TASKS` (Granted / Not granted) and Quickstep status (Enabled / Disabled), and has a **Refresh** button. The probe reads the framework resource and permission through `checkSelfPermission` with no root access. The pure Kotlin state machine is `RecentsProviderEvaluator` in `upbox/src/app/upbox/recents/model/`, the Android probe is `RecentsStatusProbe.inspect(context)` in `upbox/src/app/upbox/recents/`, and all status card and notice composables are in `upbox/src/app/upbox/recents/ui/RecentsProviderUi.kt`. English and German strings live in `overlay/upbox/res/values/strings.xml` and `overlay/upbox/res/values-de/strings.xml`.
+
+When the state is not **ACTIVE**, the customization controls remain visible but are visibly disabled with a concise explanation that they unlock when Wobblechair is the active Recents provider. This covers custom background opacity and its slider, Quick actions (Screenshot, Share, Lens when installed, App locking, Clear all), reordering and reset of Quick actions, custom screen corner radius and its slider, and Show taskbar (experimental) on Android 12L and newer. When the state is **ACTIVE** they are enabled automatically without a restart after the status is refreshed or the screen resumes. The Quick action drag handles and Reset button are disabled as well while locked.
+
+**Control audit:** the visible Quickstep options are the upstream custom background opacity switch and slider, the five Quick action toggles with drag reordering and reset, the custom screen corner radius switch and slider, and the experimental taskbar switch. All labels use localized Wobblechair wording or neutral Recents text; the upstream Lawnchair QuickSwitch warning is no longer used and its localized string already says Wobblechair. The Google-only **Lens** action is shown only when `com.google.ar.lens` has a launch intent, so no dead Google toggle appears on Google-free devices.
 
 ## Gestures
 

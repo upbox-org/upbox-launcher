@@ -31,4 +31,6 @@
 1500 1599 directboot 60
 
 # 1600-1699: Recents provider fixes for Android 16 QPR (36.1) on Fairphone 6.
-1600 1699 recents 120
+# raised 120 -> 160: live Recents provider status/diagnostics, always-visible Recents entry,
+# and disabled-state gating for Quickstep customization controls (above 160 STOP).
+1600 1699 recents 160

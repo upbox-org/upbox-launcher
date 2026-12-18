@@ -430,4 +430,22 @@
     <string name="upbox_about_credit_pixelarticons_summary">Bundled icons (MIT)</string>
     <string name="upbox_about_credit_fontsource_title">Fontsource</string>
     <string name="upbox_about_credit_fontsource_summary">Google-free font downloads</string>
+
+    <!-- upbox: live Recents provider status and diagnostics. -->
+    <string name="upbox_recents_provider_title">Recents provider status</string>
+    <string name="upbox_recents_status_active">Active</string>
+    <string name="upbox_recents_status_inactive">Not active</string>
+    <string name="upbox_recents_refresh">Refresh</string>
+    <string name="upbox_recents_reason_overlay_missing">Wobblechair is not the configured Recents provider. The system Recents component points to another package or is empty. Mount the Recents module overlay and reboot.</string>
+    <string name="upbox_recents_reason_permission_missing">The Recents overlay points to Wobblechair, but MANAGE_ACTIVITY_TASKS is not granted. The boot-time static overlay may be missing or a /data/app update shadows the system app.</string>
+    <string name="upbox_recents_reason_service_inactive">The overlay and permission are in place, but Quickstep is not enabled. Restart Wobblechair; if this persists, the configured Recents activity or Android version is incompatible.</string>
+    <string name="upbox_recents_diag_component">Configured Recents component</string>
+    <string name="upbox_recents_diag_permission">MANAGE_ACTIVITY_TASKS</string>
+    <string name="upbox_recents_diag_quickstep">Quickstep status</string>
+    <string name="upbox_recents_diag_not_set">Not set</string>
+    <string name="upbox_recents_diag_granted">Granted</string>
+    <string name="upbox_recents_diag_not_granted">Not granted</string>
+    <string name="upbox_recents_diag_enabled">Enabled</string>
+    <string name="upbox_recents_diag_disabled">Disabled</string>
+    <string name="upbox_recents_controls_locked">Recents customization is locked until Wobblechair is the active Recents provider. Refresh the status after changing the module or permissions.</string>
 </resources>

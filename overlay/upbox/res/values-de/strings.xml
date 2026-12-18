@@ -427,4 +427,22 @@
     <string name="upbox_about_credit_pixelarticons_summary">Mitgelieferte Symbole (MIT)</string>
     <string name="upbox_about_credit_fontsource_title">Fontsource</string>
     <string name="upbox_about_credit_fontsource_summary">Google-freie Schrift-Downloads</string>
+
+    <!-- upbox: Live-Status und Diagnose des Recents-Anbieters. -->
+    <string name="upbox_recents_provider_title">Status des Anbieters für „Zuletzt verwendet“</string>
+    <string name="upbox_recents_status_active">Aktiv</string>
+    <string name="upbox_recents_status_inactive">Nicht aktiv</string>
+    <string name="upbox_recents_refresh">Aktualisieren</string>
+    <string name="upbox_recents_reason_overlay_missing">Wobblechair ist nicht als Anbieter für „Zuletzt verwendet“ eingerichtet. Die Systemkomponente für „Zuletzt verwendet“ verweist auf ein anderes Paket oder ist leer. Das Overlay des Recents-Moduls einbinden und neu starten.</string>
+    <string name="upbox_recents_reason_permission_missing">Das Overlay für „Zuletzt verwendet“ verweist auf Wobblechair, aber MANAGE_ACTIVITY_TASKS ist nicht erteilt. Das statische Overlay beim Start fehlt möglicherweise oder ein /data/app-Update überlagert die System-App.</string>
+    <string name="upbox_recents_reason_service_inactive">Overlay und Berechtigung sind vorhanden, aber Quickstep ist nicht aktiviert. Wobblechair neu starten; bleibt das bestehen, sind die konfigurierte Recents-Activity oder die Android-Version nicht kompatibel.</string>
+    <string name="upbox_recents_diag_component">Konfigurierte Recents-Komponente</string>
+    <string name="upbox_recents_diag_permission">MANAGE_ACTIVITY_TASKS</string>
+    <string name="upbox_recents_diag_quickstep">Quickstep-Status</string>
+    <string name="upbox_recents_diag_not_set">Nicht gesetzt</string>
+    <string name="upbox_recents_diag_granted">Erteilt</string>
+    <string name="upbox_recents_diag_not_granted">Nicht erteilt</string>
+    <string name="upbox_recents_diag_enabled">Aktiviert</string>
+    <string name="upbox_recents_diag_disabled">Deaktiviert</string>
+    <string name="upbox_recents_controls_locked">Die Anpassung von „Zuletzt verwendet“ ist gesperrt, bis Wobblechair der aktive Anbieter für „Zuletzt verwendet“ ist. Nach Änderungen an Modul oder Berechtigungen den Status aktualisieren.</string>
 </resources>
