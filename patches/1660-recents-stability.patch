@@ -1,0 +1,190 @@
+diff --git a/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt b/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt
+index ebde1765be..361004e05b 100644
+--- a/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt
++++ b/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt
+@@ -127,8 +127,8 @@ class PreferenceManager @Inject constructor(
+     val feedProvider = StringPref("pref_feedProvider", "")
+     val ignoreFeedWhitelist = BoolPref("pref_ignoreFeedWhitelist", false)
+     val launcherTheme = StringPref("pref_launcherTheme", "system")
+-    val overrideWindowCornerRadius = BoolPref("pref_overrideWindowCornerRadius", false, recreate)
+-    val windowCornerRadius = IntPref("pref_windowCornerRadius", 80, recreate)
++    val overrideWindowCornerRadius = BoolPref("pref_overrideWindowCornerRadius", false) // upbox: live without recreate
++    val windowCornerRadius = IntPref("pref_windowCornerRadius", 80) // upbox: live without recreate
+     val autoLaunchRoot = BoolPref("pref_autoLaunchRoot", false)
+     val wallpaperScrolling = BoolPref("pref_wallpaperScrolling", true)
+     val infiniteScrolling = BoolPref("pref_infiniteScrolling", false)
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+index e45efa2f83..07c6b45c0d 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+@@ -135,7 +135,7 @@ fun QuickstepPreferences(
+                     label = stringResource(id = R.string.window_corner_radius_label),
+                     adapter = prefs.windowCornerRadius.getAdapter(),
+                     step = 0,
+-                    valueRange = 70..150,
++                    valueRange = 0..150, // upbox: 0 gives sharp corners
+                     enabled = recentsActive, // upbox: gate customization
+                 )
+             }
+diff --git a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
+index 034f99a7b7..6c79803402 100644
+--- a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
++++ b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
+@@ -142,7 +142,7 @@ fun getPrefsIfUnlocked(context: Context): PreferenceManager? {
+ fun getWindowCornerRadius(context: Context): Float {
+     val prefs = getPrefsIfUnlocked(context)
+     return when {
+-        prefs?.overrideWindowCornerRadius?.get() == true -> prefs.windowCornerRadius.get().toFloat()
++        prefs?.overrideWindowCornerRadius?.get() == true -> app.upbox.recents.RecentsCornerRadius.windowRadius(context) // upbox: clamp custom window radius
+         Utilities.ATLEAST_Q -> QuickStepContract.getWindowCornerRadius(context)
+         else -> 0.0f
+     }
+diff --git a/quickstep/src/com/android/quickstep/ImageActionsApi.java b/quickstep/src/com/android/quickstep/ImageActionsApi.java
+index b7acd29795..147f6982c4 100644
+--- a/quickstep/src/com/android/quickstep/ImageActionsApi.java
++++ b/quickstep/src/com/android/quickstep/ImageActionsApi.java
+@@ -86,6 +86,7 @@ public class ImageActionsApi {
+             Bitmap bitmap = mBitmapSupplier.get();
+             if (bitmap == null) {
+                 Log.e(TAG, "No snapshot available, not starting share.");
++                app.upbox.recents.RecentsActionFeedback.showPreviewNotReady(mContext); // upbox: missing preview feedback
+                 return;
+             }
+             persistBitmapAndStartActivity(mContext,
+@@ -97,7 +98,7 @@ public class ImageActionsApi {
+                         intentForUri.putExtra(EXTRA_STREAM, uri);
+                     }
+                     return new Intent[]{intentForUri};
+-                }, TAG, exceptionCallback);
++                }, TAG, () -> { app.upbox.recents.RecentsActionFeedback.showShareFailed(mContext); if (exceptionCallback != null) exceptionCallback.run(); }); // upbox: share failure feedback
+         });
+     }
+ 
+@@ -123,8 +124,10 @@ public class ImageActionsApi {
+      */
+     public void saveScreenshot(Bitmap screenshot, Rect screenshotBounds,
+             Insets visibleInsets, Task.TaskKey task) {
+-        ImageActionUtils.saveScreenshot(mSystemUiProxy, screenshot, screenshotBounds, visibleInsets,
+-                task);
++        if (!app.upbox.recents.RecentsActionFeedback.beginScreenshot(mContext, screenshot, mSystemUiProxy.isActive())) return; // upbox: readiness feedback
++        if (!ImageActionUtils.saveScreenshot(mSystemUiProxy, screenshot, screenshotBounds, visibleInsets, task)) { // upbox: check failure
++            app.upbox.recents.RecentsActionFeedback.showScreenshotNotReady(mContext); // upbox: screenshot failure feedback
++        } // upbox: end
+     }
+ 
+     /**
+diff --git a/quickstep/src/com/android/quickstep/SystemUiProxy.kt b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
+index b1ddf8c369..5ea40f085a 100644
+--- a/quickstep/src/com/android/quickstep/SystemUiProxy.kt
++++ b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
+@@ -517,10 +517,8 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
+         }
+     }
+ 
+-    fun takeScreenshot(request: ScreenshotRequest) =
+-        executeWithErrorLog({ "Failed call takeScreenshot" }) {
+-            systemUiProxy?.takeScreenshot(request)
+-        }
++    fun takeScreenshot(request: ScreenshotRequest): Boolean = // upbox: report failure to caller
++        systemUiProxy?.let { runCatching { it.takeScreenshot(request) }.onFailure { e -> Log.w(TAG, "Failed call takeScreenshot", e) }.isSuccess } ?: false // upbox: report failure to caller
+ 
+     fun expandNotificationPanel() =
+         executeWithErrorLog({ "Failed call expandNotificationPanel" }) {
+diff --git a/quickstep/src/com/android/quickstep/TaskOverlayFactory.java b/quickstep/src/com/android/quickstep/TaskOverlayFactory.java
+index c5191d72c9..be2fd54b5c 100644
+--- a/quickstep/src/com/android/quickstep/TaskOverlayFactory.java
++++ b/quickstep/src/com/android/quickstep/TaskOverlayFactory.java
+@@ -238,6 +238,7 @@ public class TaskOverlayFactory implements ResourceBasedOverride {
+          */
+         @SuppressLint("NewApi")
+         protected void saveScreenshot(Task task) {
++            if (getThumbnail() == null && app.upbox.recents.RecentsActionFeedback.showPreviewNotReady(mTaskContainer.getTaskView().getContext())) return; // upbox: feedback for missing preview
+             if (isRealSnapshot()) {
+                 mImageApi.saveScreenshot(getThumbnail(),
+                         getTaskSnapshotBounds(), getTaskSnapshotInsets(), task.key);
+diff --git a/quickstep/src/com/android/quickstep/util/ImageActionUtils.java b/quickstep/src/com/android/quickstep/util/ImageActionUtils.java
+index 285c7624ae..cc8d08bd90 100644
+--- a/quickstep/src/com/android/quickstep/util/ImageActionUtils.java
++++ b/quickstep/src/com/android/quickstep/util/ImageActionUtils.java
+@@ -79,8 +79,9 @@ public class ImageActionUtils {
+     /**
+      * Saves screenshot to location determine by SystemUiProxy
+      */
+-    public static void saveScreenshot(SystemUiProxy systemUiProxy, Bitmap screenshot,
+-            Rect screenshotBounds, Insets visibleInsets, Task.TaskKey task) {
++    public static boolean saveScreenshot(SystemUiProxy systemUiProxy, Bitmap screenshot, // upbox: return failure
++            Rect screenshotBounds, Insets visibleInsets, Task.TaskKey task) { // upbox: return failure
++        if (screenshot == null) return false; // upbox: missing preview
+         try {
+             ScreenshotRequest request =
+                 new ScreenshotRequest.Builder(TAKE_SCREENSHOT_PROVIDED_IMAGE, SCREENSHOT_OVERVIEW)
+@@ -92,7 +93,7 @@ public class ImageActionUtils {
+                     .setInsets(visibleInsets)
+                     .setDisplayId(task.displayId)
+                     .build();
+-            systemUiProxy.takeScreenshot(request);
++            return systemUiProxy.takeScreenshot(request); // upbox: propagate service failure
+         } catch (Throwable t) {
+             try {
+                 // Lawnchair-TODO-Merge: LC disabled this, but no code is in 16r2
+@@ -101,6 +102,7 @@ public class ImageActionUtils {
+             } catch (Throwable ee) {
+                 Shell.cmd("input keyevent 120").exec();
+             }
++            return false; // upbox: report service failure
+         }
+     }
+ 
+@@ -151,10 +153,12 @@ public class ImageActionUtils {
+             Bitmap bitmap = bitmapSupplier.get();
+             if (bitmap == null) {
+                 Log.e(tag, "No snapshot available, not starting share.");
++                app.upbox.recents.RecentsActionFeedback.showPreviewNotReady(context); // upbox: missing preview feedback
+                 return;
+             }
+             persistBitmapAndStartActivity(context, bitmap, crop, intent,
+-                    ImageActionUtils::getShareIntentForImageUri, tag);
++                    ImageActionUtils::getShareIntentForImageUri, tag, // upbox: share failure feedback
++                    () -> app.upbox.recents.RecentsActionFeedback.showShareFailed(context)); // upbox: share failure feedback
+         });
+     }
+ 
+diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
+index 996514438a..cf65214b8c 100644
+--- a/src/com/android/launcher3/DeviceProfile.java
++++ b/src/com/android/launcher3/DeviceProfile.java
+@@ -2032,7 +2032,7 @@ public class DeviceProfile {
+ 
+     /** LC-Note: For ID'ing tablet/foldable mode */
+     private boolean isQsbOnTop() {
+-        return isTaskbarPresent || mDeviceProperties.isTwoPanels();
++        return (isTaskbarPresent && !mDeviceProperties.isPhone()) || mDeviceProperties.isTwoPanels(); // upbox: keep phone dock/QSB order
+     }
+ 
+     /**
+diff --git a/src/com/android/launcher3/allapps/WorkUtilityView.java b/src/com/android/launcher3/allapps/WorkUtilityView.java
+index 35b7e1cb86..fa1571dc30 100644
+--- a/src/com/android/launcher3/allapps/WorkUtilityView.java
++++ b/src/com/android/launcher3/allapps/WorkUtilityView.java
+@@ -186,7 +186,7 @@ public class WorkUtilityView extends LinearLayout implements Insettable,
+                 bottomMargin += dp.getHotseatProfile().getQsbHeight();
+             }
+ 
+-            if (!dp.getDeviceProperties().isGestureMode() && dp.isTaskbarPresent) {
++            if (!dp.getDeviceProperties().isGestureMode() && dp.isTaskbarPresent && !dp.getDeviceProperties().isPhone()) { // upbox: keep app drawer layout
+                 bottomMargin += dp.getTaskbarProfile().getHeight();
+             }
+ 
+diff --git a/src/com/android/launcher3/deviceprofile/HotseatProfile.kt b/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
+index 64be78430d..7272c90b78 100644
+--- a/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
++++ b/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
+@@ -64,7 +64,7 @@ data class HotseatProfile(
+             workspacePageIndicatorHeight: Int,
+             hotseatMode: HotseatMode,
+         ): HotseatProfile {
+-            val areNavButtonsInline = isTaskbarPresent && !deviceProperties.isGestureMode
++            val areNavButtonsInline = isTaskbarPresent && !deviceProperties.isPhone && !deviceProperties.isGestureMode // upbox: keep phone dock layout
+             var inlineNavButtonsEndSpacingPx = 0
+             var navButtonsLayoutWidthPx = 0
+             var barEndOffset = 0

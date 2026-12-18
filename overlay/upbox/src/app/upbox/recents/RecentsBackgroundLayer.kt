@@ -16,6 +16,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import app.upbox.recents.model.RecentsBackgroundConfig
+import app.upbox.recents.model.RecentsBackgroundLifecycle
 import app.upbox.recents.model.RecentsBackgroundPolicy
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherState
@@ -44,6 +45,7 @@ internal class RecentsBackgroundLayer(
     private val prefs: RecentsBackgroundPrefs = RecentsBackgroundPrefs.get(scrimView.context)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lifecycle = RecentsBackgroundLifecycle()
     private val imageView = ImageView(scrimView.context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         adjustViewBounds = false
@@ -55,8 +57,7 @@ internal class RecentsBackgroundLayer(
     }
 
     private val maxBlurRadiusPx: Float = resolveMaxBlurRadiusPx()
-    private var attached = false
-    private var listening = false
+    private val attached: Boolean get() = lifecycle.attached
     private var launcher: Launcher? = null
     private var recentsActivity: RecentsActivity? = null
     private var depthDriven = false
@@ -93,34 +94,34 @@ internal class RecentsBackgroundLayer(
     }
 
     override fun onViewAttachedToWindow(v: View) {
-        if (attached) return
-        attached = true
+        if (!lifecycle.onAttach()) return
         RecentsBackgroundHooks.register(scrimView, this)
         bindHost()
-        if (!listening) {
-            listening = true
-            prefs.addListener(this)
-        }
+        prefs.addListener(this)
         scrimView.post { attachImageView() }
         render()
     }
 
     override fun onViewDetachedFromWindow(v: View) {
-        if (!attached) return
-        attached = false
-        if (listening) {
-            listening = false
-            prefs.removeListener(this)
-        }
+        if (!lifecycle.onDetach()) return
+        prefs.removeListener(this)
         unbindHost()
         RecentsBackgroundHooks.unregister(scrimView, this)
+        mainHandler.removeCallbacksAndMessages(null)
         progressAnimator?.cancel()
         progressAnimator = null
         loadJob?.cancel()
         loadJob = null
-        val parent = imageView.parent as? ViewGroup
-        parent?.removeView(imageView)
+        // Never remove imageView from its parent here: onViewDetachedFromWindow can run
+        // while the parent ViewGroup is iterating its children during Activity teardown or
+        // relaunch, and parent.removeView(imageView) then crashes with dispatchDetachedFromWindow
+        // on a null child reference. Clear only this layer's own drawable/bitmap state.
         imageView.setImageDrawable(null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            imageView.setRenderEffect(null)
+        }
+        imageView.alpha = 0f
+        imageView.visibility = View.INVISIBLE
         loadedBitmap?.takeIf { !it.isRecycled }?.recycle()
         loadedBitmap = null
         decodedKey = null
@@ -181,14 +182,21 @@ internal class RecentsBackgroundLayer(
     }
 
     private fun attachImageView() {
-        if (!attached || imageView.parent != null) return
+        if (!lifecycle.attached) return
         val parent = scrimView.parent as? ViewGroup ?: return
+        if (imageView.parent === parent) {
+            lifecycle.onImageViewAttached()
+            render()
+            return
+        }
+        if (imageView.parent != null) return
         val index = parent.indexOfChild(scrimView).takeIf { it >= 0 } ?: parent.childCount
         val params = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
         parent.addView(imageView, index, params)
+        lifecycle.onImageViewAttached()
         render()
     }
 
@@ -284,12 +292,13 @@ internal class RecentsBackgroundLayer(
         decodedKey = key
         imageAvailable = false
         loadJob?.cancel()
+        val loadGeneration = lifecycle.attachGeneration
         loadJob = scope.launch {
             val bitmap = runCatching {
                 BitmapFactory.decodeFile(file.absolutePath)
             }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
             runOnMain {
-                if (!attached || decodedKey != key) {
+                if (lifecycle.isStaleLoad(loadGeneration) || decodedKey != key) {
                     bitmap?.takeIf { !it.isRecycled }?.recycle()
                     return@runOnMain
                 }

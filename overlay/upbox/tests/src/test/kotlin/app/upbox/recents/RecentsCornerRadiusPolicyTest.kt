@@ -7,13 +7,24 @@ import kotlin.test.assertEquals
 class RecentsCornerRadiusPolicyTest {
 
     @Test
-    fun `custom recents corner radius maps to task cards`() {
+    fun `custom recents corner radius spans 0 to 150 and maps to task cards`() {
+        assertEquals(0, RecentsCornerRadiusPolicy.MIN_CUSTOM_RADIUS_PX)
+        assertEquals(150, RecentsCornerRadiusPolicy.MAX_CUSTOM_RADIUS_PX)
         assertEquals(
-            70f,
+            0f,
             RecentsCornerRadiusPolicy.taskCardRadius(
                 customEnabled = true,
-                customRadiusPx = 70,
+                customRadiusPx = 0,
                 overrideDimensionPx = -1f,
+                dialogRadiusPx = 28f,
+            ),
+        )
+        assertEquals(
+            75f,
+            RecentsCornerRadiusPolicy.taskCardRadius(
+                customEnabled = true,
+                customRadiusPx = 75,
+                overrideDimensionPx = 20f,
                 dialogRadiusPx = 28f,
             ),
         )
@@ -27,8 +38,8 @@ class RecentsCornerRadiusPolicyTest {
             ),
         )
         assertEquals(
-            70f,
-            RecentsCornerRadiusPolicy.taskCardRadius(true, 10, -1f, 28f),
+            0f,
+            RecentsCornerRadiusPolicy.taskCardRadius(true, -10, -1f, 28f),
         )
         assertEquals(
             150f,
@@ -59,12 +70,20 @@ class RecentsCornerRadiusPolicyTest {
     }
 
     @Test
-    fun `window transition radius follows the same custom mapping`() {
+    fun `window transition radius follows clamps and keeps zero square`() {
         assertEquals(
-            80f,
+            0f,
             RecentsCornerRadiusPolicy.windowRadius(
                 customEnabled = true,
-                customRadiusPx = 80,
+                customRadiusPx = 0,
+                systemRadiusPx = 30f,
+            ),
+        )
+        assertEquals(
+            75f,
+            RecentsCornerRadiusPolicy.windowRadius(
+                customEnabled = true,
+                customRadiusPx = 75,
                 systemRadiusPx = 30f,
             ),
         )
@@ -77,5 +96,6 @@ class RecentsCornerRadiusPolicyTest {
             ),
         )
         assertEquals(150f, RecentsCornerRadiusPolicy.windowRadius(true, 400, 30f))
+        assertEquals(0f, RecentsCornerRadiusPolicy.windowRadius(true, -1, 30f))
     }
 }

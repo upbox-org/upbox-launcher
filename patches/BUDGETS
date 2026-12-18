@@ -31,8 +31,10 @@
 1500 1599 directboot 60
 
 # 1600-1699: Recents provider fixes for Android 16 QPR (36.1) on Fairphone 6.
-# raised 120 -> 160 -> 240: live Recents provider status/diagnostics, always-visible
+# raised 120 -> 160 -> 240 -> 280: live Recents provider status/diagnostics, always-visible
 # Recents entry, disabled-state gating, per-button action gating and stuck-flag
 # recovery, 4-button fit, phone taskbar clearance, Recents card corner radius
-# mapping and the full Wobblechair About subtitle (above 240 STOP).
-1600 1699 recents 240
+# mapping and the full Wobblechair About subtitle; raised for pre-release fixes
+# (live 0..150 px corner radius without relaunch, phone taskbar home/drawer
+# isolation, and Screenshot/Share readiness Toast feedback) (above 280 STOP).
+1600 1699 recents 280

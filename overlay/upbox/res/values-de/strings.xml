@@ -456,4 +456,8 @@
     <string name="upbox_recents_image_importing">Bild wird importiert…</string>
     <string name="upbox_recents_image_help">Als WebP gespeichert, höchstens 2400 px, EXIF-Drehung angewendet.</string>
     <string name="upbox_recents_image_error">Die ausgewählte Datei konnte nicht als Bild gelesen werden.</string>
+    <!-- upbox: dezente Rückmeldung, wenn Screenshot/Teilen noch nicht bereit ist. -->
+    <string name="upbox_recents_preview_not_ready">Vorschau noch nicht bereit. Bitte gleich noch einmal versuchen.</string>
+    <string name="upbox_recents_screenshot_not_ready">Screenshot-Dienst noch nicht bereit. Bitte gleich noch einmal versuchen.</string>
+    <string name="upbox_recents_share_failed">Vorschau konnte nicht geteilt werden. Bitte gleich noch einmal versuchen.</string>
 </resources>

@@ -459,4 +459,8 @@
     <string name="upbox_recents_image_importing">Importing image…</string>
     <string name="upbox_recents_image_help">Saved as WebP, at most 2400 px, EXIF rotation applied.</string>
     <string name="upbox_recents_image_error">The selected file could not be read as an image.</string>
+    <!-- upbox: subtle Screenshot/Share readiness feedback. -->
+    <string name="upbox_recents_preview_not_ready">Preview not ready yet. Try again in a moment.</string>
+    <string name="upbox_recents_screenshot_not_ready">Screenshot service not ready yet. Try again in a moment.</string>
+    <string name="upbox_recents_share_failed">Could not share the preview. Try again in a moment.</string>
 </resources>
