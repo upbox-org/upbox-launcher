@@ -6,6 +6,8 @@
 # Kill switch: if /data/local/tmp/upbox-recents-off exists, do nothing.
 
 MODDIR=${0%/*}
+# shellcheck source=/dev/null
+. "$MODDIR/status.sh"
 LOG="$MODDIR/upbox-recents.log"
 APK="$MODDIR/QuickSwitchOverlay.apk"
 TARGET=/product/overlay
@@ -14,23 +16,27 @@ STAGE=/dev/upbox_recents_ov
 exec >"$LOG" 2>&1
 echo "start $(date)"
 
-if [ -f /data/local/tmp/upbox-recents-off ]; then
-    echo "SKIP: kill switch /data/local/tmp/upbox-recents-off present"
+if [ -e "$UPBOX_KILL_SWITCH" ] || [ -L "$UPBOX_KILL_SWITCH" ]; then
+    echo "SKIP: kill switch $UPBOX_KILL_SWITCH present"
+    upbox_set_description "$UPBOX_STATUS_SKIP"
     exit 0
 fi
 
 if [ ! -f "$APK" ]; then
     echo "FAIL: $APK missing"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
     exit 0
 fi
 
 if [ ! -d "$TARGET" ]; then
     echo "FAIL: $TARGET missing"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
     exit 0
 fi
 
 if [ -e "$TARGET/QuickSwitchOverlay" ]; then
     echo "SKIP: $TARGET/QuickSwitchOverlay already exists"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
     exit 0
 fi
 
@@ -40,18 +46,21 @@ CTX=$(ls -Zd "$TARGET" 2>/dev/null | cut -d ' ' -f 1)
 echo "context $TARGET: $CTX"
 if [ -z "$CTX" ]; then
     echo "FAIL: no SELinux context for $TARGET"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
     exit 0
 fi
 
 mkdir -p "$STAGE"
 if ! mount -t tmpfs -o mode=0755 tmpfs "$STAGE"; then
     echo "FAIL: tmpfs mount at $STAGE"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
     exit 0
 fi
 
 if ! cp -a "$TARGET"/. "$STAGE"/; then
     echo "FAIL: copy $TARGET to $STAGE"
     umount "$STAGE"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
     exit 0
 fi
 
@@ -72,6 +81,7 @@ mkdir "$STAGE/QuickSwitchOverlay"
 if ! cp "$APK" "$STAGE/QuickSwitchOverlay/QuickSwitchOverlay.apk"; then
     echo "FAIL: copy $APK"
     umount "$STAGE"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
     exit 0
 fi
 chown -R 0:0 "$STAGE/QuickSwitchOverlay"
@@ -82,12 +92,15 @@ chcon -R "$CTX" "$STAGE/QuickSwitchOverlay"
 if ! mount -o bind "$STAGE" "$TARGET"; then
     echo "FAIL: bind mount $STAGE to $TARGET"
     umount "$STAGE"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
     exit 0
 fi
 
 if [ -f "$TARGET/QuickSwitchOverlay/QuickSwitchOverlay.apk" ]; then
     echo "PASS: overlay mounted"
     ls -lZ "$TARGET/QuickSwitchOverlay"
+    # service.sh refreshes the full OK/WARN/ERR description after boot.
 else
     echo "FAIL: apk not visible after mount"
+    upbox_set_description "$UPBOX_STATUS_ERR_MOUNT"
 fi

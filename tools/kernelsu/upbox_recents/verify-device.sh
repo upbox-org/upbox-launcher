@@ -5,24 +5,33 @@
 set -uo pipefail
 
 PACKAGE=app.lawnchair.upbox
-MODULE_LOG=/data/adb/modules/upbox_recents/upbox-recents.log
+MODULE_DIR=/data/adb/modules/upbox_recents
+MODULE_LOG=$MODULE_DIR/upbox-recents.log
+MODULE_PROP=$MODULE_DIR/module.prop
 KILL_SWITCH=/data/local/tmp/upbox-recents-off
+OVERLAY_APK=/product/overlay/QuickSwitchOverlay/QuickSwitchOverlay.apk
 STATIC_OVERLAY=xyz.paphonb.quickswitch.overlay
 LEGACY_OVERLAY=app.lawnchair.upbox:UpboxRecents
 SYSTEM_APK=/system_ext/priv-app/Wobblechair/Wobblechair.apk
+TIS_COMPONENT=$PACKAGE/com.android.quickstep.TouchInteractionService
+EXPECTED_DESCRIPTION='[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted'
 
 usage() {
     cat <<'EOF'
 Usage: verify-device.sh [local-wobblechair.apk]
 
 Verifies the installed upbox_recents module on one authorized adb device:
-  (a) upbox-recents.log has "PASS: overlay mounted" and no kill switch is present
+  (a) overlay APK is mounted, upbox-recents.log has "PASS: overlay mounted"
+      and no kill switch is present
   (b) MANAGE_ACTIVITY_TASKS is granted=true
   (c) xyz.paphonb.quickswitch.overlay is active and legacy
       app.lawnchair.upbox:UpboxRecents is disabled
   (d) codePath is /system_ext/priv-app/Wobblechair with no /data/app/
       UPDATED_SYSTEM_APP shadow
   (e) optional local APK SHA-256 matches the installed module APK
+  (f) TouchInteractionService reports isDefaultHome and homeAndOverviewSame
+  (g) action.sh and status.sh are installed and module.prop description shows
+      the active status
 EOF
 }
 
@@ -77,6 +86,13 @@ if grep -Fq 'PASS: overlay mounted' <<<"$log_output" &&
     pass "(a) module log contains PASS: overlay mounted without kill-switch SKIP"
 else
     fail "(a) module log missing PASS: overlay mounted or contains a kill-switch SKIP"
+fi
+
+overlay_apk_state=$(device_su "if [ -f $OVERLAY_APK ]; then echo present; else echo missing; fi")
+if [[ $overlay_apk_state == present ]]; then
+    pass "(a) overlay APK mounted at $OVERLAY_APK"
+else
+    fail "(a) overlay APK missing at $OVERLAY_APK"
 fi
 
 kill_switch_state=$(device_su "if [ -e $KILL_SWITCH ] || [ -L $KILL_SWITCH ]; then echo present; else echo absent; fi")
@@ -146,6 +162,35 @@ if [[ -n $apk_path ]]; then
     else
         fail "(e) SHA-256 mismatch: local=${local_sha:-missing} device=${remote_sha:-missing}"
     fi
+fi
+
+# (f) TouchInteractionService is dumpable and reports its overview/home state.
+tis_dump=$(device_su "dumpsys activity service $TIS_COMPONENT")
+tis_default=$(printf '%s\n' "$tis_dump" |
+    sed -n 's/^[[:space:]]*isDefaultHome=//p' | head -n 1)
+tis_same=$(printf '%s\n' "$tis_dump" |
+    sed -n 's/^[[:space:]]*homeAndOverviewSame=//p' | head -n 1)
+if [[ -n $tis_default && -n $tis_same ]]; then
+    pass "(f) TouchInteractionService isDefaultHome=$tis_default homeAndOverviewSame=$tis_same"
+else
+    fail "(f) TouchInteractionService dump missing isDefaultHome/homeAndOverviewSame"
+fi
+
+# (g) Action button scripts are installed and module.prop description is current.
+scripts_state=$(device_su "if [ -x $MODULE_DIR/action.sh ] && [ -r $MODULE_DIR/status.sh ]; then echo ok; else echo missing; fi")
+if [[ $scripts_state == ok ]]; then
+    pass "(g) action.sh is executable and status.sh is present"
+else
+    fail "(g) action.sh or status.sh missing from $MODULE_DIR"
+fi
+
+module_prop=$(device_su "cat $MODULE_PROP")
+description=$(printf '%s\n' "$module_prop" |
+    sed -n 's/^description=//p' | head -n 1)
+if [[ $description == "$EXPECTED_DESCRIPTION" ]]; then
+    pass "(g) module.prop description reports active status"
+else
+    fail "(g) module.prop description is '${description:-missing}', expected '$EXPECTED_DESCRIPTION'"
 fi
 
 if (( failures > 0 )); then

@@ -796,9 +796,24 @@ module in [tools/kernelsu/upbox_recents](../tools/kernelsu/upbox_recents/README.
   risk). Back up Wobblechair first, then remove the update shadow manually.
 - `[x] xyz.paphonb.quickswitch.overlay` in `cmd overlay list android` is this module's own static
   overlay compiled from `overlay-src/AndroidManifest.xml`; it is not the removed QuickSwitch module.
+- KernelSU Next reads `description=` from `/data/adb/modules/upbox_recents/module.prop` dynamically
+  and runs `action.sh` when the module's Action button is tapped. The shared `status.sh` helper
+  atomically replaces only `description=` through a temporary file and rename while preserving all
+  other keys. `post-fs-data.sh` writes the kill-switch `[SKIP]` or mount-failure `[ERR]` status;
+  `service.sh` probes overlay mount, `MANAGE_ACTIVITY_TASKS: granted=true`, `pm path`,
+  `TouchInteractionService` (`isDefaultHome` and `homeAndOverviewSame`), and legacy overlay state
+  after boot, logs results to `upbox-recents.log`, and updates `module.prop` `description=` to
+  `[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted`,
+  `[WARN] Active, shadowed by /data/app update (backup + pm uninstall-system-updates)`,
+  `[SKIP] Kill switch /data/local/tmp/upbox-recents-off present`,
+  `[ERR] Overlay mount failed`, or `[ERR] MANAGE_ACTIVITY_TASKS not granted`.
+- `action.sh` provides the non-destructive on-demand status report for the KernelSU Next Action
+  button and refreshes the same `module.prop` `description=`.
 - `tools/kernelsu/upbox_recents/verify-device.sh [local-wobblechair.apk]` verifies the module log,
-  kill switch absence, `MANAGE_ACTIVITY_TASKS: granted=true`, active static and inactive legacy
-  overlays, `codePath=/system_ext/priv-app/Wobblechair`, absence of a `/data/app/`
-  `UPDATED_SYSTEM_APP` shadow, and optionally the APK SHA-256.
+  mounted overlay APK, kill switch absence, `MANAGE_ACTIVITY_TASKS: granted=true`, active static and
+  inactive legacy overlays, `codePath=/system_ext/priv-app/Wobblechair`, absence of a `/data/app/`
+  `UPDATED_SYSTEM_APP` shadow, `TouchInteractionService` `isDefaultHome`/`homeAndOverviewSame`,
+  `action.sh`/`status.sh` installation, the dynamic `module.prop` status, and optionally the APK
+  SHA-256.
 
 The earlier QuickSwitch sections above remain as background research and rollback history.

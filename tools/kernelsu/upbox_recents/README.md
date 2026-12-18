@@ -38,6 +38,13 @@ These failure modes were observed on Dennis's Fairphone 6 (Android 16 / iodeOS):
   `xyz.paphonb.quickswitch.overlay` for the RRO compiled into this module. When
   `cmd overlay list android` shows `[x] xyz.paphonb.quickswitch.overlay`, that is this module's
   static overlay, not the removed QuickSwitch module. Do not disable or remove it.
+- **Live status in `module.prop` and KernelSU Next Action button.** KernelSU Next reads
+  `description=` from `/data/adb/modules/upbox_recents/module.prop` dynamically and runs
+  `action.sh` when the module's Action button is tapped. `status.sh` atomically updates
+  `description=` through a temporary file and preserves all other keys. `post-fs-data.sh` writes
+  the kill-switch `[SKIP]` or overlay-mount `[ERR]` status, `service.sh` refreshes the complete
+  probe result after boot, and `action.sh` reports the same state on demand without changing
+  package, permission or overlay state.
 
 ## What the module does
 
@@ -58,8 +65,35 @@ These failure modes were observed on Dennis's Fairphone 6 (Android 16 / iodeOS):
   about a leftover `quickswitch` module or a `/data/app/` `UPDATED_SYSTEM_APP` shadow. It never
   uninstalls system updates automatically.
 - Runs `service.sh` after `sys.boot_completed=1` to disable a leftover legacy fabricated overlay
-  `app.lawnchair.upbox:UpboxRecents` when the static overlay is mounted, logging the result to
-  `upbox-recents.log`.
+  `app.lawnchair.upbox:UpboxRecents` when the static overlay is mounted, probe the overlay mount,
+  `MANAGE_ACTIVITY_TASKS: granted=true`, `pm path`, `codePath`, `UPDATED_SYSTEM_APP`, the static
+  and legacy overlay states, and `TouchInteractionService` (`isDefaultHome` and
+  `homeAndOverviewSame`), log the results to `upbox-recents.log`, and refresh `module.prop`
+  `description=`.
+- Ships `status.sh`, a shared POSIX sh helper that safely replaces `description=` in
+  `$MODDIR/module.prop` using a temporary file and atomic rename while preserving every other key,
+  probes the live device state, and formats the status lines.
+- Ships executable `action.sh` for KernelSU Next's module Action button. It is non-destructive,
+  prints the exact overlay, permission, `pm path`, `codePath`, `UPDATED_SYSTEM_APP`,
+  `TouchInteractionService` and legacy overlay state, and refreshes `module.prop` `description=`.
+
+### Live status and Action button
+
+KernelSU Next reads the module description from `module.prop` dynamically and invokes `action.sh`
+when the module card's Action button is tapped. `post-fs-data.sh` writes early failure states,
+`service.sh` writes the complete post-boot state, and `action.sh` refreshes the same state on
+demand. The concise `description=` values are:
+
+- `[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted`
+- `[WARN] Active, shadowed by /data/app update (backup + pm uninstall-system-updates)`
+- `[SKIP] Kill switch /data/local/tmp/upbox-recents-off present`
+- `[ERR] Overlay mount failed`
+- `[ERR] MANAGE_ACTIVITY_TASKS not granted`
+
+`post-fs-data.sh`, `service.sh` and `action.sh` all source `status.sh`, which replaces only the
+`description=` line through `$MODDIR/module.prop.tmp.$$` followed by `mv -f`, so other keys such as
+`id`, `name`, `version`, `versionCode` and `author` stay unchanged. Status precedence is: kill
+switch, overlay mount, `MANAGE_ACTIVITY_TASKS` grant, `/data/app` shadow, then active OK.
 
 ### Partition paths on Android 16 and iodeOS
 
@@ -105,8 +139,9 @@ checks. It performs these steps:
 2. Reads `aapt2 dump permissions` from the supplied APK, verifies package `app.lawnchair.upbox` and
    `MANAGE_ACTIVITY_TASKS`, and writes the privapp allowlist and hidden-API whitelist XMLs.
 3. Packages the staged module files with fixed timestamps and sorted entries, then checks zip
-   integrity, required entries including `customize.sh` and `service.sh`, the verified overlay and
-   script contents inside the zip, and the absence of any `system/product/overlay` entry.
+   integrity, required entries including `customize.sh`, `service.sh`, `action.sh` and `status.sh`,
+   the verified overlay and script contents inside the zip, and the absence of any
+   `system/product/overlay` entry.
 
 The overlay signing key is resolved in this order:
 
@@ -132,7 +167,7 @@ Follow these steps on the host and device in order.
    ```
 
    The listing must contain `module.prop`, `post-fs-data.sh`, `customize.sh`, `service.sh`,
-   `QuickSwitchOverlay.apk`, the
+   `action.sh`, `status.sh`, `QuickSwitchOverlay.apk`, the
    `system/system_ext/priv-app/Wobblechair/Wobblechair.apk`, both XML files and both `META-INF`
    files. It must contain no `system/product/overlay` entry.
 
@@ -211,7 +246,9 @@ On the host with one authorized adb device, run:
 when all checks pass. Passing the optional local APK path enables the SHA-256 comparison.
 
 - (a) `/data/adb/modules/upbox_recents/upbox-recents.log` contains `PASS: overlay mounted`, has no
-  kill-switch `SKIP` line, and `/data/local/tmp/upbox-recents-off` is absent.
+  kill-switch `SKIP` line,
+  `/product/overlay/QuickSwitchOverlay/QuickSwitchOverlay.apk` is mounted, and
+  `/data/local/tmp/upbox-recents-off` is absent.
 - (b) `dumpsys package app.lawnchair.upbox` shows `MANAGE_ACTIVITY_TASKS: granted=true`.
 - (c) `cmd overlay list android` shows `[x] xyz.paphonb.quickswitch.overlay` active and legacy
   `app.lawnchair.upbox:UpboxRecents` disabled or absent.
@@ -219,6 +256,10 @@ when all checks pass. Passing the optional local APK path enables the SHA-256 co
   `dumpsys package` has no `UPDATED_SYSTEM_APP` flag.
 - (e) Optional: the local APK passed as `$1` has the same SHA-256 as
   `/system_ext/priv-app/Wobblechair/Wobblechair.apk`.
+- (f) `dumpsys activity service app.lawnchair.upbox/com.android.quickstep.TouchInteractionService`
+  reports both `isDefaultHome` and `homeAndOverviewSame`.
+- (g) `action.sh` is executable, `status.sh` is present, and `module.prop` `description=` reports
+  `[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted`.
 
 Manual checks after the migration reboot. Each check has a PASS and FAIL marker.
 
@@ -256,6 +297,16 @@ adb shell 'su -c "dumpsys dropbox --print system_app_crash"' | grep -nE 'app\.la
 # PASS: no system_app_crash entry naming app.lawnchair.upbox or LawnchairApp after the
 #       latest SYSTEM_BOOT (0 matches on a clean boot; older historical entries may exist).
 # FAIL: a new system_app_crash entry after boot, or a crash before the first unlock.
+
+# 6. TouchInteractionService state, dynamic module.prop status and Action button.
+adb shell 'su -c "dumpsys activity service app.lawnchair.upbox/com.android.quickstep.TouchInteractionService"' | grep -E 'isDefaultHome|homeAndOverviewSame'
+adb shell 'su -c "cat /data/adb/modules/upbox_recents/module.prop"' | grep '^description='
+adb shell 'su -c "/data/adb/modules/upbox_recents/action.sh"'
+# PASS: isDefaultHome and homeAndOverviewSame are present, module.prop description starts with
+#       [OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted, and action.sh prints the
+#       matching overlay, permission, pm path, TouchInteractionService and legacy overlay state.
+# FAIL: TouchInteractionService dump has no values, description is stale or an error status,
+#       or action.sh is not executable.
 ```
 
 For the Direct Boot check from [docs/direct-boot.md](../../../docs/direct-boot.md), reboot and leave
@@ -283,7 +334,9 @@ new APK, so QuickSwitch does not need to be reinstalled or rerun. Reinstalling t
 `customize.sh`, which clears a stale kill switch and warns about a leftover `quickswitch` module or a
 `/data/app/` `UPDATED_SYSTEM_APP` shadow. If an update changes the package name or the Recents
 activity name, update `overlay-src/res/values/config.xml` and the expected package and component
-values in `build-module.sh` before rebuilding. Run `verify-device.sh` after each update.
+values in `build-module.sh` before rebuilding. On the device, KernelSU Next shows the refreshed
+`module.prop` description after boot; tapping the module's Action button runs `action.sh` to print
+the current detail report and refresh `description=`. Run `verify-device.sh` after each update.
 
 ## Rescue paths
 
@@ -319,11 +372,13 @@ adb shell su -c 'touch /data/local/tmp/upbox-recents-off'
 adb shell su -c reboot
 ```
 
-With the file present, the log shows `SKIP: kill switch /data/local/tmp/upbox-recents-off present`
-and the script exits 0 before creating the tmpfs or bind mount. Explicitly reinstalling the module
-clears a stale kill switch through `customize.sh` and prints a `ui_print` notice. Creating the file
-after installation still works for rescue; create it again after a reinstall (before the reboot) or
-disable the module if the overlay should stay off. Re-enable later:
+With the file present, the log shows `SKIP: kill switch /data/local/tmp/upbox-recents-off present`,
+`module.prop` `description=` becomes
+`[SKIP] Kill switch /data/local/tmp/upbox-recents-off present`, and the script exits 0 before
+creating the tmpfs or bind mount. Explicitly reinstalling the module clears a stale kill switch
+through `customize.sh` and prints a `ui_print` notice. Creating the file after installation still
+works for rescue; create it again after a reinstall (before the reboot) or disable the module if
+the overlay should stay off. Re-enable later:
 
 ```bash
 adb shell su -c 'rm /data/local/tmp/upbox-recents-off'
@@ -350,11 +405,13 @@ guide at <https://kernelsu.org/guide/rescue-from-bootloop.html> for the underlyi
 
 | Path | Purpose |
 | --- | --- |
-| [module.prop](module.prop) | Module id `upbox_recents`, name, version and description. |
-| [post-fs-data.sh](post-fs-data.sh) | Tmpfs bind mount for `/product/overlay`, SELinux context copy, kill switch and logging. |
+| [module.prop](module.prop) | Module id `upbox_recents`, name, version and description; `description=` is refreshed at runtime with the live status. |
+| [post-fs-data.sh](post-fs-data.sh) | Tmpfs bind mount for `/product/overlay`, SELinux context copy, kill switch, logging and early `[SKIP]`/`[ERR]` status update. |
 | [customize.sh](customize.sh) | Install-time checks: clears stale kill switch, warns about `quickswitch` and `/data/app/` `UPDATED_SYSTEM_APP` shadow. |
-| [service.sh](service.sh) | Late-start script that disables the legacy fabricated overlay after boot when the static overlay is mounted. |
-| [verify-device.sh](verify-device.sh) | Host adb verification script for log, kill switch, permission, overlays, `codePath` and optional APK SHA-256. |
+| [service.sh](service.sh) | Late-start script that disables the legacy fabricated overlay after boot, probes live state, logs results and refreshes `module.prop` `description=`. |
+| [action.sh](action.sh) | Executable KernelSU Next Action button handler: non-destructive status report for overlay, permission, `pm path`, `TouchInteractionService` and legacy overlay, plus `module.prop` refresh. |
+| [status.sh](status.sh) | Shared POSIX sh helper for atomic `module.prop` `description=` updates, live probes and status formatting. |
+| [verify-device.sh](verify-device.sh) | Host adb verification script for log, kill switch, mount, permission, overlays, `codePath`, `TouchInteractionService`, Action button files, dynamic `module.prop` status and optional APK SHA-256. |
 | [overlay-src/AndroidManifest.xml](overlay-src/AndroidManifest.xml) | Static RRO manifest targeting `android` with priority `9999` and package `xyz.paphonb.quickswitch.overlay`. |
 | [overlay-src/res/values/config.xml](overlay-src/res/values/config.xml) | `config_recentsComponentName` resource value. |
 | [build-module.sh](build-module.sh) | Reproducible module builder and PASS/FAIL checks. |
