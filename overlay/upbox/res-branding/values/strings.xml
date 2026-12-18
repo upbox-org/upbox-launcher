@@ -20,4 +20,7 @@
     <string name="unfolded_grid_description">Wobblechair pairs two pages together to fill the larger display</string>
     <string name="search_provider_sponsored_description">%1$s and Wobblechair have a revenue share agreement.\n\nSearching with %1$s helps support Wobblechair.</string>
     <string name="quickswitch_ignored_warning">These settings will be ignored because Wobblechair isn\'t set as the Recents screen provider</string>
+    <string name="window_corner_radius_label">Recents card corner radius</string>
+    <string name="override_window_corner_radius_label">Custom Recents card corner radius</string>
+    <string name="window_corner_radius_description">Controls the corner radius of task cards in Recents and of the app card while swiping up. Higher values round the corners more.</string>
 </resources>

@@ -134,6 +134,28 @@ class AboutBrandingTest {
     }
 
     @Test
+    fun `effective en-GB and German strings keep no stray Lawnchair self references`() {
+        fun stringValue(element: String): String =
+            Regex("""<string\b[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+                .find(element)?.groupValues?.get(1)
+                ?: error("malformed string element: $element")
+
+        listOf("values-en-rGB", "values-de", "values-de-rDE").forEach { locale ->
+            val upstream = stringElements(File("../../lawnchair/res/$locale/strings.xml"))
+                .associate { stringName(it) to stringValue(it) }
+            val override = stringElements(File("../res-branding/$locale/strings.xml"))
+                .associate { stringName(it) to stringValue(it) }
+            val effective = upstream + override
+            effective.forEach { (name, value) ->
+                assertFalse(
+                    BrandingPolicy.hasUnrebrandedSelfReference(value),
+                    "$locale/$name still shows a Lawnchair self reference: $value",
+                )
+            }
+        }
+    }
+
+    @Test
     fun `About screen has no upstream support or donation links`() {
         val about = File("../src/app/lawnchair/ui/preferences/about/UpboxAbout.kt")
         assertTrue(about.isFile, "missing About overlay source")

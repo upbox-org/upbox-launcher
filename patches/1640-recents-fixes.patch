@@ -1,0 +1,206 @@
+diff --git a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
+index dbf27a1003..04cd1cc6e7 100644
+--- a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
++++ b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
+@@ -73,14 +73,16 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
+ 
+         val buttonsInOrder = order.mapNotNull { buttonMap[it] }
+ 
+-        container.removeAllViews()
+-        container.addView(createSpace())
+-        buttonsInOrder.forEach { view ->
+-            view.isVisible = true
+-            container.addView(view)
+-            container.addView(createSpace())
+-        }
++        // upbox: begin - fit 4+ action buttons and apply per-button enablement
++        app.upbox.recents.RecentsActionButtons.layout(container, buttonsInOrder, resources.displayMetrics.density)
++        updateActionButtonsEnabled()
++    }
++
++    override fun updateActionButtonsEnabled() {
++        val hasTasks = (hiddenFlags and (OverviewActionsView.HIDDEN_NO_TASKS or OverviewActionsView.HIDDEN_NO_RECENTS)) == 0
++        app.upbox.recents.RecentsActionButtons.applyEnabled(this, disabledFlags, mCallbacks != null, hasTasks)
+     }
++    // upbox: end
+ 
+     private fun isLensAvailable(): Boolean {
+         val lensIntent = context.packageManager.getLaunchIntentForPackage("com.google.ar.lens")
+diff --git a/lawnchair/src/app/lawnchair/overview/TaskOverlayFactoryImpl.kt b/lawnchair/src/app/lawnchair/overview/TaskOverlayFactoryImpl.kt
+index 0fe8bf5f32..0216828878 100644
+--- a/lawnchair/src/app/lawnchair/overview/TaskOverlayFactoryImpl.kt
++++ b/lawnchair/src/app/lawnchair/overview/TaskOverlayFactoryImpl.kt
+@@ -25,12 +25,12 @@ class TaskOverlayFactoryImpl(@Suppress("UNUSED_PARAMETER") context: Context) : T
+             rotated: Boolean,
+         ) {
+             super.initOverlay(task, thumbnail, matrix, rotated)
+-            if (thumbnail != null) {
+-                getActionsView().apply {
+-                    setCallbacks(OverlayUICallbacksImpl(isRealSnapshot, task))
+-                    updateLockAction(TaskUtilLockState.isTaskLocked(mApplicationContext, task))
+-                }
++            // upbox: begin - bind callbacks and lock without waiting for thumbnail
++            getActionsView().apply {
++                setCallbacks(OverlayUICallbacksImpl(isRealSnapshot, task))
++                updateLockAction(TaskUtilLockState.isTaskLocked(mApplicationContext, task))
+             }
++            // upbox: end
+         }
+ 
+         private inner class OverlayUICallbacksImpl(
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
+index 51d79d70ab..5397229953 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
+@@ -107,7 +107,7 @@ fun PreferencesDashboard(
+     val aboutDescrption = if (prefs.hideVersionInfo.get()) {
+         prefs.pseudonymVersion.get()
+     } else {
+-        "${context.getString(R.string.derived_app_name)} ${BuildConfig.MAJOR_VERSION}"
++        "${context.getString(R.string.derived_app_name)} ${BuildConfig.VERSION_DISPLAY_NAME}" // upbox: full Wobblechair version subtitle
+     }
+ 
+     PreferenceLayout(
+diff --git a/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java b/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
+index b929ebbe5c..1b11381067 100644
+--- a/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
++++ b/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
+@@ -33,6 +33,7 @@ public class TaskCornerRadius {
+ 
+         float overriddenRadius =
+                 resources.getDimension(R.dimen.task_corner_radius_override);
+-        return (overriddenRadius > 0) ? overriddenRadius : Themes.getDialogCornerRadius(context);
++        return app.upbox.recents.RecentsCornerRadius.taskCardRadius( // upbox: custom Recents card radius
++                context, overriddenRadius, Themes.getDialogCornerRadius(context)); // upbox: card radius
+     }
+ }
+diff --git a/quickstep/src/com/android/quickstep/views/OverviewActionsView.java b/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
+index 7ce6a9bba5..25b855c815 100644
+--- a/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
++++ b/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
+@@ -225,6 +225,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
+      */
+     public void setCallbacks(T callbacks) {
+         mCallbacks = callbacks;
++        updateActionButtonsEnabled(); // upbox: apply per-button gating on new callbacks
+     }
+ 
+     @Override
+@@ -263,6 +264,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
+         }
+         boolean isHidden = mHiddenFlags != 0;
+         mAlphaProperties[INDEX_HIDDEN_FLAGS_ALPHA].updateValue(isHidden ? 0 : 1);
++        updateActionButtonsEnabled(); // upbox: refresh per-button gating when tasks change
+     }
+ 
+     /**
+@@ -279,10 +281,24 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
+         } else {
+             mDisabledFlags &= ~disabledFlags;
+         }
++        // upbox: begin - per-button Recents enablement hook and flag accessors
++        updateActionButtonsEnabled();
++    }
++
++    protected void updateActionButtonsEnabled() {
+         boolean isEnabled = (mDisabledFlags & ~DISABLED_ROTATED) == 0;
+         LayoutUtils.setViewEnabled(this, isEnabled);
+     }
+ 
++    protected int getDisabledFlags() {
++        return mDisabledFlags;
++    }
++
++    protected int getHiddenFlags() {
++        return mHiddenFlags;
++    }
++
++    // upbox: end
+     /**
+      * Updates a batch of flags to hide and show actions buttons when a grouped task (split screen)
+      * is focused.
+@@ -420,10 +436,13 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
+         }
+ 
+         // Align to bottom of task Rect.
+-        return mDp.getDeviceProperties().getHeightPx()
+-                - mTaskSize.bottom
+-                - mDp.getOverviewProfile().getActionsTopMarginPx()
+-                - mDp.getOverviewProfile().getActionsHeight();
++        // upbox: begin - keep actions above visible phone taskbar
++        return app.upbox.recents.RecentsActionBarLayout.bottomMarginPx(mDp,
++                mDp.getDeviceProperties().getHeightPx()
++                        - mTaskSize.bottom
++                        - mDp.getOverviewProfile().getActionsTopMarginPx()
++                        - mDp.getOverviewProfile().getActionsHeight());
++        // upbox: end
+     }
+ 
+     /**
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt b/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
+index aabd285046..4bbd756bf0 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
++++ b/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
+@@ -452,6 +452,7 @@ constructor(
+                 ) {
+                     actionsView.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false)
+                 }
++                actionsView.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false) // upbox: always clear after settle
+                 updateCurrentTaskActionsVisibility()
+                 onDismissAnimationEnds()
+                 mTaskViewsDismissPrimaryTranslations.clear()
+@@ -1310,6 +1311,7 @@ constructor(
+                     actionsView.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false)
+                 }
+             }
++            actionsView.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false) // upbox: always clear after settle
+             updateCurrentTaskActionsVisibility()
+             onDismissAnimationEnds()
+             mTaskViewsDismissPrimaryTranslations.clear()
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 0f2334eb30..073df3ce2b 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -2445,6 +2445,10 @@ public abstract class RecentsView<
+     public void getTaskSize(Rect outRect) {
+         mContainerInterface.calculateTaskSize(mContainer, mContainer.getDeviceProfile(), outRect,
+                 getPagedOrientationHandler());
++        // upbox: begin - keep task card and actions above visible phone taskbar
++        outRect.offset(0, -app.upbox.recents.RecentsActionBarLayout.taskShiftPx(
++                mContainer.getDeviceProfile(), outRect));
++        // upbox: end
+     }
+ 
+     /**
+@@ -5870,6 +5874,7 @@ public abstract class RecentsView<
+         updateCurrentTaskActionsVisibility();
+         loadVisibleTaskData(TaskView.FLAG_UPDATE_ALL);
+         updateEnabledOverlays();
++        mActionsView.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false); // upbox: clear scroll gate on settle
+         if (enableRefactorTaskThumbnail()) {
+             mUtils.updateCentralTask();
+         }
+diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
+index 1364821676..d2785ef283 100644
+--- a/quickstep/src/com/android/quickstep/views/TaskView.kt
++++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
+@@ -883,6 +883,7 @@ constructor(
+                     )
+                 container.setOverlayEnabled(state.taskOverlayEnabled, thumbnailPosition)
+                 if (state.isCentralTask) {
++                    container.refreshOverlay(thumbnailPosition) // upbox: rebind callbacks when thumbnail arrives
+                     this.container.actionsView.let {
+                         it.updateDisabledFlags(DISABLED_ROTATED, thumbnailPosition.isRotated)
+                         it.updateDisabledFlags(
+@@ -891,6 +892,11 @@ constructor(
+                                 (taskData as? TaskData.Data)?.thumbnailData?.thumbnail == null
+                             },
+                         )
++                        // upbox: begin - clear stale scrolling flag on settle
++                        if (state.taskOverlayEnabled) {
++                            it.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false)
++                        }
++                        // upbox: end
+                     }
+                 }
+ 

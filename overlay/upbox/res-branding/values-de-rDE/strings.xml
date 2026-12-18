@@ -17,4 +17,7 @@
     <string name="unfolded_grid_description">Wobblechair fügt zwei Seiten zusammen, um den größeren Bildschirm auszufüllen</string>
     <string name="search_provider_sponsored_description">%1$s und Wobblechair haben eine Umsatzbeteiligungsvereinbarung.\n\nDas Suchen mit %1$s unterstützt Wobblechair.</string>
     <string name="quickswitch_ignored_warning">Diese Einstellungen werden ignoriert, da Wobblechair nicht als Anbieter für „Zuletzt verwendet“ festgelegt ist</string>
+    <string name="window_corner_radius_label">Eckenradius der Recents-Karten</string>
+    <string name="override_window_corner_radius_label">Eigener Eckenradius der Recents-Karten</string>
+    <string name="window_corner_radius_description">Steuert den Eckenradius der Aufgabenkarten in „Zuletzt verwendet“ und der App-Karte beim Hochwischen. Höhere Werte runden die Ecken stärker.</string>
 </resources>

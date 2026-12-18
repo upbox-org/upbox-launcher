@@ -340,8 +340,16 @@ The Android-free provider state machine lives in `upbox/src/app/upbox/recents/mo
 | `QuickActionsPreferences.kt` | 32, 39, 49, 64, 75, 81 | `enabled` parameter passed to reorderable switches and drag handles |
 | `ReorderablePreference.kt` | 49, 136 | `enabled` parameter and hidden Reset while disabled |
 | `ReorderablePreferenceDefaults.kt` | 158–167 | disabled drag handle does not attach long-press dragging |
+| `PreferencesDashboard.kt` | 110 | About subtitle uses the full `VERSION_DISPLAY_NAME` |
+| `OverviewActionsView.java` | 228, 267, 284–301, 439–445 | per-button enablement hook, flag accessors and taskbar-aware bottom margin |
+| `LawnchairOverviewActionsView.kt` | 76–86 | compact equal-width 4-button layout and Lock/Clear all decoupled gating |
+| `TaskOverlayFactoryImpl.kt` | 7, 29–35 | callbacks and lock bind before a thumbnail exists |
+| `TaskCornerRadius.java` | 36–37 | task cards honor the custom corner radius preference |
+| `RecentsView.java` | 2448–2451, 5877 | shift card/action bar above phone taskbar; clear scroll gate on page settle |
+| `TaskView.kt` | 894–899 | clear stale scroll flag on settle and refresh overlay on thumbnail bind |
+| `RecentsDismissUtils.kt` | 452, 1308 | clear scrolling flag after dismissal settles |
 
-Together with patches `1600`–`1620`, patch `1630-recents-status.patch` adds 68 changed lines for a recents sum of 146/160 (budget raised from 120 to 160). Emulator screenshots from the inactive and active-state checks are in ignored `out/screens/recents-status-*.png` and `out/screens/recents-active-*.png`.
+Together with patches `1600`–`1620`, patch `1630-recents-status.patch` adds 68 changed lines and patch `1640-recents-fixes.patch` adds 71 changed lines for a recents sum of 217/240 (budget raised from 120 to 160 to 240 for per-button action gating and stuck-flag recovery, 4-button fitting, phone taskbar clearance, working card corner radius and the full About subtitle). The Android-free policy helpers live in `overlay/upbox/src/app/upbox/recents/model/` (`RecentsActionButtonPolicy`, `RecentsCornerRadiusPolicy`, `RecentsActionBarLayoutPolicy`) and the Android bindings in `overlay/upbox/src/app/upbox/recents/` (`RecentsActionButtons`, `RecentsCornerRadius`, `RecentsActionBarLayout`). JVM tests cover button flag gating, corner-radius mapping and taskbar geometry. Emulator screenshots from the inactive and active-state checks are in ignored `out/screens/recents-status-*.png` and `out/screens/recents-active-*.png`.
 
 ## App icon
 
@@ -393,7 +401,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `1200`–`1299` | data | 150 |
 | `1400`–`1499` | branding | 120 |
 | `1500`–`1599` | directboot | 60 |
-| `1600`–`1699` | recents | 160 |
+| `1600`–`1699` | recents | 240 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 

@@ -14,4 +14,7 @@
     <string name="quickswitch_ignored_warning">These settings will be ignored as Wobblechair isn\'t set as the Recents provider</string>
     <string name="warn_contact_permission_content">To search for contacts, grant contacts and phone permissions to Wobblechair</string>
     <string name="warn_files_permission_content">To search your files, grant storage permissions to Wobblechair</string>
+    <string name="window_corner_radius_label">Recents card corner radius</string>
+    <string name="override_window_corner_radius_label">Custom Recents card corner radius</string>
+    <string name="window_corner_radius_description">Controls the corner radius of task cards in Recents and of the app card while swiping up. Higher values round the corners more.</string>
 </resources>

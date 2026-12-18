@@ -176,12 +176,15 @@ else
     fail "(f) TouchInteractionService dump missing isDefaultHome/homeAndOverviewSame"
 fi
 
-# (g) Action button scripts are installed and module.prop description is current.
-scripts_state=$(device_su "if [ -x $MODULE_DIR/action.sh ] && [ -r $MODULE_DIR/status.sh ]; then echo ok; else echo missing; fi")
-if [[ $scripts_state == ok ]]; then
-    pass "(g) action.sh is executable and status.sh is present"
+# (g) Action button scripts are installed with expected modes and module.prop description is current.
+action_mode=$(device_su "stat -c %a $MODULE_DIR/action.sh 2>/dev/null || echo missing")
+status_mode=$(device_su "stat -c %a $MODULE_DIR/status.sh 2>/dev/null || echo missing")
+action_exec=$(device_su "test -x $MODULE_DIR/action.sh && echo yes || echo no")
+status_read=$(device_su "test -r $MODULE_DIR/status.sh && echo yes || echo no")
+if [[ $action_exec == yes && $status_read == yes ]]; then
+    pass "(g) action.sh is executable (mode $action_mode) and status.sh is readable (mode $status_mode)"
 else
-    fail "(g) action.sh or status.sh missing from $MODULE_DIR"
+    fail "(g) action.sh executable=$action_exec mode=${action_mode:-missing}; status.sh readable=$status_read mode=${status_mode:-missing}; expected action.sh 0755 and status.sh 0644 in $MODULE_DIR"
 fi
 
 module_prop=$(device_su "cat $MODULE_PROP")

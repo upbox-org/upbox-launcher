@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: German corner radius wording for generic de configurations. -->
+<resources>
+    <string name="window_corner_radius_label">Eckenradius der Recents-Karten</string>
+    <string name="override_window_corner_radius_label">Eigener Eckenradius der Recents-Karten</string>
+    <string name="window_corner_radius_description">Steuert den Eckenradius der Aufgabenkarten in „Zuletzt verwendet“ und der App-Karte beim Hochwischen. Höhere Werte runden die Ecken stärker.</string>
+</resources>

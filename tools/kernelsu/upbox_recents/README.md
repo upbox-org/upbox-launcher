@@ -195,10 +195,12 @@ Follow these steps on the host and device in order.
    old modules removed so nothing else mounts `/product/overlay` or provides a second Wobblechair
    priv-app copy.
 
-   During module installation `customize.sh` clears a stale `/data/local/tmp/upbox-recents-off` kill
-   switch and prints a `ui_print` notice. It also prints a warning if `/data/adb/modules/quickswitch`
-   still exists (enabled or disabled), and a warning with the safe removal command if
-   `pm path app.lawnchair.upbox` contains `/data/app/`.
+   During module installation `customize.sh` explicitly sets `0755` on `action.sh`,
+   `post-fs-data.sh` and `service.sh` and `0644` on `status.sh`, so KernelSU-Next's extraction
+   permissions cannot leave the Action button script non-executable. It also clears a stale
+   `/data/local/tmp/upbox-recents-off` kill switch and prints a `ui_print` notice. It prints a
+   warning if `/data/adb/modules/quickswitch` still exists (enabled or disabled), and a warning with
+   the safe removal command if `pm path app.lawnchair.upbox` contains `/data/app/`.
 
 5. After the reboot, run the verification block below. Then remove the staging file:
 
@@ -258,8 +260,10 @@ when all checks pass. Passing the optional local APK path enables the SHA-256 co
   `/system_ext/priv-app/Wobblechair/Wobblechair.apk`.
 - (f) `dumpsys activity service app.lawnchair.upbox/com.android.quickstep.TouchInteractionService`
   reports both `isDefaultHome` and `homeAndOverviewSame`.
-- (g) `action.sh` is executable, `status.sh` is present, and `module.prop` `description=` reports
-  `[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted`.
+- (g) `action.sh` is executable (mode `0755`), `status.sh` is readable (mode `0644`), and
+  `module.prop` `description=` reports
+  `[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted`. A failing check prints both the
+  test result and the installed mode for each script.
 
 Manual checks after the migration reboot. Each check has a PASS and FAIL marker.
 
@@ -407,7 +411,7 @@ guide at <https://kernelsu.org/guide/rescue-from-bootloop.html> for the underlyi
 | --- | --- |
 | [module.prop](module.prop) | Module id `upbox_recents`, name, version and description; `description=` is refreshed at runtime with the live status. |
 | [post-fs-data.sh](post-fs-data.sh) | Tmpfs bind mount for `/product/overlay`, SELinux context copy, kill switch, logging and early `[SKIP]`/`[ERR]` status update. |
-| [customize.sh](customize.sh) | Install-time checks: clears stale kill switch, warns about `quickswitch` and `/data/app/` `UPDATED_SYSTEM_APP` shadow. |
+| [customize.sh](customize.sh) | Install-time checks: sets script modes (`0755` action/post-fs-data/service, `0644` status), clears stale kill switch, warns about `quickswitch` and `/data/app/` `UPDATED_SYSTEM_APP` shadow. |
 | [service.sh](service.sh) | Late-start script that disables the legacy fabricated overlay after boot, probes live state, logs results and refreshes `module.prop` `description=`. |
 | [action.sh](action.sh) | Executable KernelSU Next Action button handler: non-destructive status report for overlay, permission, `pm path`, `TouchInteractionService` and legacy overlay, plus `module.prop` refresh. |
 | [status.sh](status.sh) | Shared POSIX sh helper for atomic `module.prop` `description=` updates, live probes and status formatting. |

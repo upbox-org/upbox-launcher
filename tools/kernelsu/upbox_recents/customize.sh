@@ -37,4 +37,9 @@ if printf '%s\n' "$PM_PATH" | grep -Fq '/data/app/'; then
     ui_print "  Reboot after removing the system update shadow."
 fi
 
+chmod 0755 "$MODPATH/action.sh" || ui_print "! WARNING: failed to chmod 0755 $MODPATH/action.sh"
+chmod 0755 "$MODPATH/post-fs-data.sh" || ui_print "! WARNING: failed to chmod 0755 $MODPATH/post-fs-data.sh"
+chmod 0755 "$MODPATH/service.sh" || ui_print "! WARNING: failed to chmod 0755 $MODPATH/service.sh"
+chmod 0644 "$MODPATH/status.sh" || ui_print "! WARNING: failed to chmod 0644 $MODPATH/status.sh"
+
 ui_print "- upbox_recents install checks complete"
