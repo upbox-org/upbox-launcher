@@ -1,16 +1,18 @@
 # Wobblechair
 
-A mostly vibe-coded Lawnchair fork. It works, mostly.
+Independent, de-Googled fork and overlay of Lawnchair 16-dev for Android 16. Not affiliated with or endorsed by the Lawnchair or Android projects.
 
 Most of the code is AI-generated; changes are reviewed and tested on a real device before release.
 
 German version: [README.de.md](README.de.md)
 
-## Why Wobblechair?
+## Overview
 
-Wobblechair is a personal, de-Googled Lawnchair 16-dev overlay and patch stack built for daily use on Android 16 (tested on iodeOS with microG). Upstream Lawnchair stays untouched, so new upstream commits remain easy to pin and test, while the launcher works without proprietary Google services and adds the features below.
+Wobblechair is an independent community fork and overlay of [Lawnchair](https://github.com/LawnchairLauncher/lawnchair) 16-dev (built on Android's Launcher3). This repository keeps upstream Lawnchair untouched: `upstream.lock` pins a commit, `overlay/` adds new files and `patches/` carries small, marked `upbox:` hooks. The launcher works without proprietary Google services and is developed and tested on Android 16 (iodeOS with microG).
 
-The goal is simple: a launcher that relies on nothing proprietary from Google, behaves the same on de-Googled devices, and keeps the patch surface small enough for routine upstream updates.
+The goal is a launcher that relies on nothing proprietary from Google, behaves the same with or without GMS, and keeps the patch surface small enough for routine upstream updates.
+
+Wobblechair bundles no weather widget. The standalone `bitweather` app is an optional separate companion if you want one; it is not required and is not built into this repository.
 
 **Design goals**
 
@@ -19,36 +21,17 @@ The goal is simple: a launcher that relies on nothing proprietary from Google, b
 - Keep the patch surface small enough for routine upstream updates.
 - Work on de-Googled ROMs and microG setups (project rule: every feature works without Google services).
 
-**Added on top of Lawnchair 16-dev**
+## Highlights
 
-- **Work-profile badge**
-  - Configurable style with 1,000+ Pixelarticons, dot, ring, stock or a custom image.
-  - Colors with alpha, tinting, background toggle and searchable icon picker.
-- **Gestures and actions**
-  - 13 home-screen gestures ported from Fugueti Launcher.
-  - App shortcuts, activities, intents and HTTP webhooks as gesture targets.
-  - Per-icon swipe-up actions, folder cover mode and action templates.
-- **App drawer**
-  - Optional bottom search bar with pinned Personal/Work tabs.
-  - App tags, custom tabs, tag management and a mixed personal/work list.
-  - Popup menus that stay usable on small screens.
-- **Folder and badge styling**
-  - Nova-style folder shapes, colors, borders and preview styles.
-  - Independent opened-folder shapes and per-folder label/preview options.
-  - Configurable notification badge content, shapes, colors and borders.
-- **Search**
-  - App tags plus optional Nextcloud file search, offline unit conversion, ECB currency conversion and calendar results.
-  - All extended result types default to off (stock Lawnchair behavior).
-- **Fallback icons and fonts**
-  - Optional generated fallback icons for apps missing from an icon pack (tinted, tinted + pixelated or monogram).
-  - Google-free Fontsource font downloads with local cache.
-- **Privacy and data**
-  - Privacy screen for hidden apps with keyword or gesture entry and device authentication.
-  - Automatic backups on change with retention and debounce.
-  - JSON settings export/import with diff preview and credential filtering.
-- **Releases**
-  - Signed APK releases with deterministic versionCodes.
-  - Compatible with Obtainium updates and alpha, beta and rc pre-releases.
+- **Full Wobblechair branding:** visible strings, notifications, permission hints, onboarding, labels, QuickSwitch warnings and the app icon identify the launcher as Wobblechair. **Settings > About** is an independent Wobblechair screen with fork provenance and only repository/issues links, upstream Lawnchair contributors under an upstream heading, and short credits for Fugueti Launcher, Pixelarticons and Fontsource; the open-source Acknowledgements licences screen is unchanged.
+- **Recents provider status and customization (root-only):** live in-app provider status card and diagnostics with Active/Not active and Refresh, always-visible Recents settings page, reliable per-button actions (Screenshot, Share, Lens only when installed, App locking, Clear all), compact phone button layout, subtle readiness feedback when preview, screenshot service or share is not ready, live custom Recents card corner radius from 0 to 150 px (0 gives square corners), custom background opacity, custom background blur (0% to 100% strength in Overview only), custom background image (WebP, EXIF rotation applied, at most 2400 px, local storage), experimental phone taskbar clearance, and Direct Boot resilience before first unlock.
+- **Folder and notification badge styling:** closed folder shapes, colors, borders and previews; independent opened-folder shapes (Square with sharp corners, Rounded square, Oval, Circle) with animated reveal clip, shape-aware padding and auto-contrast text or a manual text color; per-folder label and preview overrides; hidden dock labels; unified badge content (Dot only or Number); badge shapes, colors, borders and number color.
+- **Gestures and actions:** 13 home-screen gestures ported from Fugueti Launcher, app shortcuts, activities, intents and HTTP webhooks as action targets, per-icon swipe-up actions, folder cover mode, action templates, and work-profile pause/resume.
+- **App drawer:** optional bottom search bar with pinned Personal/Work tabs, app tags, custom tabs, a mixed personal/work list, correct single-tab hiding, header alignment and the recents row above the grid.
+- **Extended search:** app tags, optional Nextcloud file search, offline unit conversion, ECB currency conversion and calendar results. All extended result types default to off.
+- **Fallback icons and fonts:** optional generated fallback icons (Tinted, Tinted + pixelated, Monogram) for apps missing from the active icon pack, plus Google-free Fontsource font downloads with local cache.
+- **Privacy and data:** privacy screen for hidden apps with keyword or gesture entry and device authentication, automatic backups on change with retention and debounce, JSON settings export/import with diff preview and credential filtering.
+- **Releases:** signed APK releases with deterministic versionCodes, compatible with Obtainium updates and alpha, beta and rc pre-releases.
 
 **Intentionally removed or disabled**
 
@@ -92,7 +75,48 @@ Android only installs an update signed with the same key; a mismatching signatur
 
 ### Compatibility
 
-Wobblechair is developed and tested on Android 16 (iodeOS with microG) and requires Android 8.0 or newer (`minSdk` 26). The repository also includes a headless API 36 emulator workflow for visual checks; see [docs/development.md](docs/development.md#emulator).
+Wobblechair is developed and tested on Android 16 (iodeOS with microG) and requires Android 8.0 or newer (`minSdk` 26). Making it the Android Recents provider is a separate, root-only setup for Android 16 described below. The repository also includes a headless API 36 emulator workflow for visual checks; see [docs/development.md](docs/development.md#emulator).
+
+## Recents provider
+
+> **Root access via a KernelSU-Next or Magisk-compatible root module is strictly required. There is no non-root way to make Wobblechair the Recents provider on Android.** Android restricts `android.permission.MANAGE_ACTIVITY_TASKS` to the `signature|recents` protection level and grants it at boot only to the package named by `config_recentsComponentName`. A normal app, ADB or any non-root tool cannot persist that grant: Wobblechair needs a root module that mounts the boot-time static resource overlay and supplies the `system_ext/priv-app` Wobblechair copy.
+
+On Android 16, Wobblechair uses the standalone KernelSU-Next module [`tools/kernelsu/upbox_recents`](tools/kernelsu/upbox_recents/README.md). It packages the signed Wobblechair APK as a systemless privileged app, generates the privapp-permissions and hidden-API whitelist XMLs, mounts the static `QuickSwitchOverlay` at boot and replaces both QuickSwitch and the earlier `upbox_recents_overlay` workaround. The module scripts follow the KernelSU-Next and Magisk-compatible module layout; the tested setup is KernelSU-Next with a working Magic Mount-rs metamodule. Full failure modes, update workflow, live status details and rescue paths (disable, kill switch, KernelSU Safe Mode) are in the [module README](tools/kernelsu/upbox_recents/README.md).
+
+### Setup with `upbox-recents-ksu-module.zip`
+
+1. **Back up and prepare.** Create a current Wobblechair settings backup, keep a stock launcher installed and enabled as fallback, and prepare root (KernelSU-Next with a working Magic Mount-rs metamodule, or a compatible root module setup). Build the module zip from the current signed APK:
+
+   ```bash
+   ./scripts/apply.sh
+   ./scripts/build.sh
+   ./tools/kernelsu/upbox_recents/build-module.sh out/upbox-<shortsha>.apk
+   ```
+
+   The builder verifies the overlay, APK package and permissions, and zip integrity, and writes `out/upbox-recents-ksu-module.zip` (gitignored).
+
+2. **Disable module unmounting for Wobblechair.** In KernelSU-Next Manager open the custom app profile for `app.lawnchair.upbox` and turn **Umount modules** off. Apply the profile before the next launcher start or reboot; otherwise the launcher process may not see the `system_ext` priv-app copy, permission XMLs or overlay mount. Other apps keep their default profile.
+
+3. **Install the module.** Remove any old `quickswitch` and `upbox_recents_overlay` modules (in KernelSU-Next Manager or with `ksud module uninstall`), then install `out/upbox-recents-ksu-module.zip` and reboot. With `ksud`:
+
+   ```bash
+   adb push out/upbox-recents-ksu-module.zip /data/local/tmp/upbox-recents-ksu-module.zip
+   adb shell su -c 'ksud module install /data/local/tmp/upbox-recents-ksu-module.zip'
+   adb shell su -c reboot
+   ```
+
+   KernelSU-Next Manager can install the same zip directly. Do not run the QuickSwitch script again. During installation `customize.sh` clears a stale kill switch, sets executable modes on `action.sh`, `post-fs-data.sh` and `service.sh` (and readable `status.sh`), and warns about a leftover QuickSwitch module or an update shadow.
+
+4. **Avoid a `/data/app/` update shadow.** Check `adb shell pm path app.lawnchair.upbox`; once the module is active it should print `package:/system_ext/priv-app/Wobblechair/Wobblechair.apk`. If it shows `/data/app/...`, a user install is shadowing the system app as `UPDATED_SYSTEM_APP`: back up Wobblechair first, then run `adb shell su -c 'pm uninstall-system-updates app.lawnchair.upbox'` and reboot. Rebuild and reinstall the module when Wobblechair changes; do not install a normal user APK over the module copy.
+
+5. **Verify.** The KernelSU-Next module card reads the live `module.prop` status (expected `[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted`); tap **Action** to run `action.sh` and refresh the report. From the host, run:
+
+   ```bash
+   ./tools/kernelsu/upbox_recents/verify-device.sh
+   ./tools/kernelsu/upbox_recents/verify-device.sh out/upbox-<shortsha>.apk
+   ```
+
+   The host script checks the overlay mount and log, kill switch, `MANAGE_ACTIVITY_TASKS`, legacy overlay, `codePath`, update shadow, `TouchInteractionService`, script modes, dynamic status and (with the APK argument) the installed APK SHA-256. Inside Wobblechair, **Settings > Recents screen** is always shown and has a live **Recents provider status** card with Active/Not active, inactive reason diagnostics, component/permission/Quickstep state and Refresh; customization controls unlock once the state is Active. Status values `[WARN]`, `[SKIP]` or `[ERR]` and rescue steps are documented in the module README. Direct Boot background and device test are in [docs/direct-boot.md](docs/direct-boot.md); QuickSwitch research and rollback history are in [docs/quickswitch.md](docs/quickswitch.md).
 
 ## Building locally
 
@@ -115,16 +139,18 @@ UPBOX_RELEASE_TAG=v0.2.0-beta.1 ./scripts/build.sh
 | `./scripts/mkpatch.sh` | Writes a marked overlay change in `work/` as a new patch file. |
 | `./scripts/patch-stats.sh` | Checks patch ranges and changed-line budgets in `patches/BUDGETS`. |
 | `./scripts/emu.sh` | Manages the headless Android 16 emulator for screenshots and device checks. |
+| `./tools/kernelsu/upbox_recents/build-module.sh <apk>` | Builds `out/upbox-recents-ksu-module.zip` for the root-only Recents provider. |
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
-| [docs/features.md](docs/features.md) | Detailed feature manuals: gestures, swipe actions, app drawer, search, badges, folders, backups, privacy and fonts. |
-| [docs/development.md](docs/development.md) | Overlay and patch stack, requirements, local workflow, releases, upstream hook map, emulator, CI, secrets and app icon. |
+| [docs/features.md](docs/features.md) | Detailed feature manuals: branding, Recents provider status and customization, gestures, swipe actions, app drawer, search, badges, folders, backups, privacy and fonts. |
+| [docs/development.md](docs/development.md) | Overlay and patch stack, requirements, local workflow, Recents provider module, releases, upstream hook map, emulator, CI, secrets and app icon. |
 | [docs/google-dependency-audit.md](docs/google-dependency-audit.md) | Google dependency audit and de-Googling status. |
-| [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch recents provider research, rollback and Overview map on Android 16, background for the combined [upbox_recents module](tools/kernelsu/upbox_recents/README.md). |
+| [docs/quickswitch.md](docs/quickswitch.md) | QuickSwitch research, rollback history and Overview map on Android 16, background for the standalone [upbox_recents module](tools/kernelsu/upbox_recents/README.md). |
 | [docs/direct-boot.md](docs/direct-boot.md) | Direct Boot fix for the Recents provider crash loop before first unlock, including the on-device test. |
+| [tools/kernelsu/upbox_recents/README.md](tools/kernelsu/upbox_recents/README.md) | Root-only standalone Android 16 Recents provider module: build, install, live status, verification, updates and rescue paths. |
 | [art/icon/README.md](art/icon/README.md) | App icon pixel-art template, grid and regeneration workflow. |
 
 Suggested reading paths:
@@ -132,16 +158,6 @@ Suggested reading paths:
 - New install or feature question: start with [docs/features.md](docs/features.md).
 - Building, patching or releasing: read [docs/development.md](docs/development.md).
 - Recents provider on Android 16: see [tools/kernelsu/upbox_recents/README.md](tools/kernelsu/upbox_recents/README.md) and [docs/direct-boot.md](docs/direct-boot.md); background in [docs/quickswitch.md](docs/quickswitch.md).
-
-## Recents provider
-
-Wobblechair as Recents provider on Android 16 uses the single standalone KernelSU-Next module
-[`tools/kernelsu/upbox_recents`](tools/kernelsu/upbox_recents/README.md), which replaces QuickSwitch
-plus the earlier `upbox_recents_overlay` workaround. The module README covers the reproducible build,
-migration from QuickSwitch + `upbox_recents_overlay`, the KernelSU-Next custom profile
-(`Umount modules` off for `app.lawnchair.upbox`), verification, updates and rescue paths. Direct Boot
-background and the on-device test are in [docs/direct-boot.md](docs/direct-boot.md); QuickSwitch
-research and rollback history remain in [docs/quickswitch.md](docs/quickswitch.md).
 
 ## Credits and License
 

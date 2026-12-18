@@ -1,12 +1,14 @@
 # Direct Boot: crash loop as Recents provider before first unlock
 
+**Root-only prerequisite:** there is no non-root way to make Wobblechair the Recents provider on
+Android. This behavior applies to the root-installed standalone
+[`upbox_recents`](../tools/kernelsu/upbox_recents/README.md) module (KernelSU-Next or a
+Magisk-compatible root module setup, with a working Magic Mount-rs metamodule on KernelSU-Next)
+and the signed Wobblechair APK it mounts.
+
 ## Cause
 
-When Wobblechair is the system Recents provider (QuickSwitch / priv-app), the
-framework binds `com.android.quickstep.TouchInteractionService` after every boot
-while the user is still locked. The service is `directBootAware`, so the system
-starts the launcher process and `app.lawnchair.LawnchairApp.onCreate` before the
-first unlock.
+When Wobblechair is the system Recents provider (installed as a systemless priv-app by the root-only `upbox_recents` module), the framework binds `com.android.quickstep.TouchInteractionService` after every boot while the user is still locked. The service is `directBootAware`, so the system starts the launcher process and `app.lawnchair.LawnchairApp.onCreate` before the first unlock.
 
 Upstream Launcher3/Lawnchair already handles this: `MainProcessInitializer`
 defers `PreferenceManager` creation with `LockedUserState.runOnUserUnlocked`, and
@@ -86,8 +88,10 @@ change to upstream Quickstep files was needed.
 ## Manual on-device test (only Dennis can verify)
 
 Direct Boot cannot be proven by a green build or by tests on an unlocked
-device. Install the updated Wobblechair as the QuickSwitch recents provider,
-then:
+device. Install or update the signed Wobblechair APK through the root-only
+[`upbox_recents`](../tools/kernelsu/upbox_recents/README.md) module, confirm it
+is the active Recents provider on the device (root access is mandatory; there
+is no non-root method), then:
 
 ```bash
 adb reboot

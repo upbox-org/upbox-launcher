@@ -1,5 +1,7 @@
 # upbox_recents KernelSU-Next module
 
+> **Root access via a KernelSU-Next or Magisk-compatible root module is strictly required, and there is no non-root way to make Wobblechair the Recents provider on Android.** Android protects `android.permission.MANAGE_ACTIVITY_TASKS` with the `signature|recents` protection level and grants it only at boot to the package named by `config_recentsComponentName`. A root module must supply the boot-time static resource overlay and the `system_ext/priv-app` Wobblechair copy; installing the APK alone, ADB commands or any non-root workaround cannot grant this. This standalone module does both under KernelSU-Next (tested with a working Magic Mount-rs metamodule; its scripts follow the standard KernelSU-Next and Magisk-compatible module layout).
+
 Single standalone KernelSU-Next module for Wobblechair (`app.lawnchair.upbox`) as the Android 16
 Recents provider. It replaces the QuickSwitch module plus the separate
 `upbox_recents_overlay` workaround with one reproducible module zip.
@@ -110,7 +112,8 @@ scans `/system_ext/etc/permissions` and SystemConfig scans `/system_ext/etc/sysc
 
 ## Requirements
 
-- KernelSU-Next with a working Magic Mount-rs metamodule (the current device setup).
+- Root access via KernelSU-Next with a working Magic Mount-rs metamodule (the current and tested
+  device setup) or a Magisk-compatible root module installation. There is no non-root alternative.
 - A custom KernelSU-Next app profile for `app.lawnchair.upbox` with `Umount modules` turned off.
   Without that profile the systemless priv-app, permissions XMLs and overlay path may be hidden from
   the launcher process.

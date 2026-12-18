@@ -1,4 +1,6 @@
-# Google-Abhängigkeiten im upbox-Launcher
+# Google-Abhängigkeiten in Wobblechair (upbox-launcher)
+
+> **Hinweis zum Stand (2026-12-19):** Dieses Audit ist eine datierte Bestandsaufnahme vom 14./15. Dezember 2026. Seitdem kamen die vollständige Wobblechair-Branding-Überarbeitung, die eigenständige `upbox_recents`-Modullösung für den Recents-Anbieter (Root zwingend erforderlich, kein Weg ohne Root) und weitere Funktionen hinzu; den aktuellen Funktionsumfang und die Recents-Anbieter-Einrichtung beschreiben [README.md](../README.md), [features.md](features.md) und [tools/kernelsu/upbox_recents/README.md](../tools/kernelsu/upbox_recents/README.md). Der Google-Feed (G1) bleibt bewusst offen; die übrigen unten geführten Google-Abhängigkeiten sind wie dort dokumentiert behandelt.
 
 Stand: 2026-12-14, Branch `dev`, Commit `1766cb491a8aded6a417b61690d72b1c0929d000`
 („fonts: load Google fonts from Fontsource“), Upstream-Pin `0437e04`.

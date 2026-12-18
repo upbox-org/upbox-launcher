@@ -1,5 +1,7 @@
 # Wobblechair as system Recents provider via QuickSwitch (Android 16)
 
+> **Historical research and current status (2026-12-19):** QuickSwitch and the earlier `upbox_recents_overlay` workaround are superseded by the standalone [`upbox_recents`](../tools/kernelsu/upbox_recents/README.md) module. Making Wobblechair the Recents provider on Android strictly requires root access (KernelSU-Next with a working Magic Mount-rs metamodule, or a Magisk-compatible root module setup); there is no non-root way, because Android restricts `MANAGE_ACTIVITY_TASKS` to `signature|recents` and grants it at boot only through a static overlay plus a priv-app mount. The sections below remain as background research and rollback history; follow the module README for installation, live status, verification and rescue.
+
 Date: 2026-12-16. Read-only research; no code or patch changes, nothing installed or flashed.
 
 Scope: repo `/srv/projects/upbox-launcher` on `dev`; research base commit (before this documentation
