@@ -273,7 +273,7 @@ work/lawnchair/src/app/lawnchair/LawnchairApp.kt:79]**.
   `system/priv-app/QuickSwitch-$package-$RAND/` **[public: fork script lines 261-274]**, and writes
   `privapp-permissions-$package.xml` plus the hidden-API whitelist **[public: fork script lines 276-291]**.
   After reboot the overlay supplies the framework string, the package is in `priv-app`, and
-  `checkRecentsComponent()` returns true for SDK 36 (inside 35..37) — provided the module's `system/` and
+  `checkRecentsComponent()` returns true for SDK 36 (inside 35..37), provided the module's `system/` and
   `product/` trees are actually mounted (see KernelSU-Next note below). The original data app is not
   uninstalled by the script (the `DATAAPKPATH` block is unused); the stock launcher is also untouched by
   the script **[verified: public source lines 264-267 are conditional on an unset variable; reset_provider
@@ -422,13 +422,13 @@ points above]**
    Home app shows the stock launcher; do not uninstall/freeze it). **[operational safety step; stock
    launcher is not removed by QuickSwitch: public script lines cited above]**
 2. Confirm current recents/root state before changing anything:
-   - `su -c 'ksud module list'` — list KernelSU-Next modules; check for an active metamodule if your
+   - `su -c 'ksud module list'`: list KernelSU-Next modules; check for an active metamodule if your
      KernelSU-Next build uses the metamodule architecture (current docs require one for module `system/`
      mounting) **[public: kernelsu.org/guide/metamodule.html; github.com/KernelSU-Next/KernelSU-Next
      README]**. If no metamodule is installed, install the appropriate one (for example `meta-overlayfs`)
      before testing QuickSwitch, or confirm your KernelSU-Next build mounts modules itself. **[unknown:
      which KernelSU-Next version/mount mode Dennis has]**
-   - `su -c 'getprop ro.build.version.sdk'` — expected `36` on Android 16 **[public: Android API level
+   - `su -c 'getprop ro.build.version.sdk'`: expected `36` on Android 16 **[public: Android API level
      fact; check actual output on device]**.
 3. Install the Wobblechair release APK (or update via Obtainium) and install the QuickSwitch module ZIP
    (docs recommend the `j7b3y`/`4osme` fork for KernelSU/APatch) via KernelSU-Next Manager, then reboot
@@ -768,3 +768,37 @@ logs must never be committed or shared unreviewed.
    `avc: denied` line. Also record whether the first crash is in `app.lawnchair.upbox`,
    `com.android.systemui` or another process, and whether `cmd overlay list` showed the QuickSwitch
    overlay enabled after reboot.
+
+## 12. On-device findings and hardened module tooling (2026-12-18)
+
+Dennis's Fairphone 6 (Android 16 / iodeOS) confirmed the following failure modes. The standalone
+module in [tools/kernelsu/upbox_recents](../tools/kernelsu/upbox_recents/README.md) now guards them:
+
+- `android.permission.MANAGE_ACTIVITY_TASKS` has protection level `signature|recents`
+  (`prot=signature|recents`) on Android 16. It is granted at boot only to the package configured by
+  the static overlay. Without
+  `/product/overlay/QuickSwitchOverlay/QuickSwitchOverlay.apk` mounted at boot, only
+  `com.android.launcher3` receives the grant and Wobblechair crashes in `TouchInteractionService`
+  with `SecurityException: getRootTaskInfo() requires MANAGE_ACTIVITY_TASKS`.
+- A leftover legacy fabricated overlay `app.lawnchair.upbox:UpboxRecents` (`.frro`) could make
+  `cmd overlay lookup` appear correct after boot without satisfying the boot-time
+  `signature|recents` grant. The module's `service.sh` waits for `sys.boot_completed=1`, disables the
+  legacy overlay with `cmd overlay disable app.lawnchair.upbox:UpboxRecents` when the static overlay
+  is mounted, and logs the result to `upbox-recents.log`.
+- A stale `/data/local/tmp/upbox-recents-off` kill switch caused `post-fs-data.sh` to skip mounting
+  the overlay even after an explicit module reinstall. `customize.sh` clears that stale file during
+  installation and prints a `ui_print` notice; creating the kill switch after installation still
+  works for rescue.
+- A previous `/data/app/` user install with the same `versionCode` and `UPDATED_SYSTEM_APP` flag
+  shadowed `/system_ext/priv-app/Wobblechair/Wobblechair.apk` until
+  `pm uninstall-system-updates app.lawnchair.upbox` was run. `customize.sh` detects `/data/app/` in
+  `pm path app.lawnchair.upbox` and prints a warning without auto-uninstalling updates (data-loss
+  risk). Back up Wobblechair first, then remove the update shadow manually.
+- `[x] xyz.paphonb.quickswitch.overlay` in `cmd overlay list android` is this module's own static
+  overlay compiled from `overlay-src/AndroidManifest.xml`; it is not the removed QuickSwitch module.
+- `tools/kernelsu/upbox_recents/verify-device.sh [local-wobblechair.apk]` verifies the module log,
+  kill switch absence, `MANAGE_ACTIVITY_TASKS: granted=true`, active static and inactive legacy
+  overlays, `codePath=/system_ext/priv-app/Wobblechair`, absence of a `/data/app/`
+  `UPDATED_SYSTEM_APP` shadow, and optionally the APK SHA-256.
+
+The earlier QuickSwitch sections above remain as background research and rollback history.

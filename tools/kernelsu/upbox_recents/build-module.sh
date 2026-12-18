@@ -121,6 +121,10 @@ overlay_src="$SCRIPT_DIR/overlay-src"
     fail "overlay manifest missing: $overlay_src/AndroidManifest.xml"
 [[ -f $overlay_src/res/values/config.xml ]] ||
     fail "overlay config missing: $overlay_src/res/values/config.xml"
+for module_script in customize.sh service.sh post-fs-data.sh; do
+    [[ -f $SCRIPT_DIR/$module_script ]] ||
+        fail "module script missing: $SCRIPT_DIR/$module_script"
+done
 
 "$AAPT2" compile --dir "$overlay_src/res" -o "$build_dir/overlay-res.zip" ||
     fail "aapt2 compile failed for overlay-src/res"
@@ -253,6 +257,8 @@ mkdir -p "$stage/META-INF/com/google/android" \
 
 cp -- "$SCRIPT_DIR/module.prop" "$stage/module.prop"
 cp -- "$SCRIPT_DIR/post-fs-data.sh" "$stage/post-fs-data.sh"
+cp -- "$SCRIPT_DIR/customize.sh" "$stage/customize.sh"
+cp -- "$SCRIPT_DIR/service.sh" "$stage/service.sh"
 cp -- "$build_dir/QuickSwitchOverlay.apk" "$stage/QuickSwitchOverlay.apk"
 cp -- "$apk_input" "$stage/system/system_ext/priv-app/Wobblechair/Wobblechair.apk"
 
@@ -307,7 +313,9 @@ fi
 # this script is invoked directly with an extraction directory.
 if [ -n "${MODPATH:-}" ] && [ -n "$ZIPFILE" ]; then
     unzip -o "$ZIPFILE" -d "$MODPATH" >/dev/null 2>&1 || true
-    chmod 0755 "$MODPATH/post-fs-data.sh" "$MODPATH/META-INF/com/google/android/update-binary" 2>/dev/null || true
+    chmod 0755 "$MODPATH/post-fs-data.sh" "$MODPATH/service.sh" \
+        "$MODPATH/customize.sh" \
+        "$MODPATH/META-INF/com/google/android/update-binary" 2>/dev/null || true
 fi
 ui_print "- upbox_recents installed"
 exit 0
@@ -320,7 +328,8 @@ EOF
 # 3. Package deterministically and verify the archive.
 find "$stage" -type d -exec chmod 0755 {} +
 find "$stage" -type f -exec chmod 0644 {} +
-chmod 0755 "$stage/post-fs-data.sh" "$stage/META-INF/com/google/android/update-binary"
+chmod 0755 "$stage/post-fs-data.sh" "$stage/service.sh" "$stage/customize.sh" \
+    "$stage/META-INF/com/google/android/update-binary"
 TZ=UTC find "$stage" -exec touch -t 198001010000.00 {} +
 
 tmp_zip="$build_dir/upbox-recents-ksu-module.zip"
@@ -343,6 +352,8 @@ pass "no system/product/overlay entry in module zip"
 required_entries=(
     module.prop
     post-fs-data.sh
+    customize.sh
+    service.sh
     QuickSwitchOverlay.apk
     system/system_ext/priv-app/Wobblechair/Wobblechair.apk
     "system/system_ext/etc/permissions/privapp-permissions-$EXPECTED_PACKAGE.xml"
@@ -372,6 +383,15 @@ zip_resources=$("$AAPT2" dump resources "$build_dir/zip-overlay.apk") ||
 grep -Fq "$RECENTS_COMPONENT" <<<"$zip_resources" ||
     fail "config_recentsComponentName verification failed inside zip"
 pass "QuickSwitchOverlay.apk verified from module zip"
+
+for script_entry in customize.sh service.sh; do
+    zip_script_sha=$(unzip -p "$MODULE_ZIP" "$script_entry" | sha256sum |
+        awk '{print $1}')
+    src_script_sha=$(sha256sum "$SCRIPT_DIR/$script_entry" | awk '{print $1}')
+    [[ $zip_script_sha == "$src_script_sha" ]] ||
+        fail "$script_entry inside zip differs from verified source"
+done
+pass "customize.sh and service.sh verified from module zip"
 
 say "==> module contents:"
 unzip -l "$MODULE_ZIP"

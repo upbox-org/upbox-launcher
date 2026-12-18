@@ -4,6 +4,41 @@ Single standalone KernelSU-Next module for Wobblechair (`app.lawnchair.upbox`) a
 Recents provider. It replaces the QuickSwitch module plus the separate
 `upbox_recents_overlay` workaround with one reproducible module zip.
 
+## Device failure modes guarded by the module
+
+These failure modes were observed on Dennis's Fairphone 6 (Android 16 / iodeOS):
+
+- **`prot=signature|recents` requires the static overlay at boot.** On Android 16,
+  `android.permission.MANAGE_ACTIVITY_TASKS` has protection level `signature|recents`
+  (`prot=signature|recents`). The framework grants it at boot only to the package named by
+  `config_recentsComponentName`. Without the static `QuickSwitchOverlay.apk` mounted at boot, only
+  `com.android.launcher3` holds the grant and Wobblechair's `TouchInteractionService` crashes with
+  `SecurityException: getRootTaskInfo() requires MANAGE_ACTIVITY_TASKS`. A fabricated overlay created
+  after boot cannot supply the boot-time grant.
+- **Stale kill switch cleared on explicit reinstall.** A leftover
+  `/data/local/tmp/upbox-recents-off` made `post-fs-data.sh` log `SKIP` and skip mounting the overlay
+  even after reinstalling the module. `customize.sh` deletes that file during module installation and
+  prints a `ui_print` notice. Creating the kill switch again after installation still works for
+  rescue and disables the overlay on the next boot.
+- **Legacy fabricated overlay cleanup.** A leftover legacy fabricated overlay
+  `app.lawnchair.upbox:UpboxRecents` (a `.frro` overlay) made `cmd overlay lookup` appear correct
+  after boot without satisfying the boot-time `signature|recents` grant. `service.sh` waits for
+  `sys.boot_completed=1`; when the static overlay APK is mounted and the legacy overlay is enabled,
+  it runs `cmd overlay disable app.lawnchair.upbox:UpboxRecents` and appends a result line to
+  `upbox-recents.log`.
+- **`UPDATED_SYSTEM_APP` shadow warning.** A previous `/data/app/` user install with the same
+  `versionCode` can shadow `/system_ext/priv-app/Wobblechair/Wobblechair.apk` as an
+  `UPDATED_SYSTEM_APP`. `customize.sh` checks `pm path app.lawnchair.upbox` for `/data/app/` and
+  prints a warning. It deliberately does not run `pm uninstall-system-updates` automatically because
+  that can lose Wobblechair data. Back up Wobblechair first, then run
+  `su -c 'pm uninstall-system-updates app.lawnchair.upbox'` and reboot. `verify-device.sh` checks
+  `codePath` and the package paths.
+- **`[x] xyz.paphonb.quickswitch.overlay` is our static overlay.**
+  `overlay-src/AndroidManifest.xml` keeps the historical package name
+  `xyz.paphonb.quickswitch.overlay` for the RRO compiled into this module. When
+  `cmd overlay list android` shows `[x] xyz.paphonb.quickswitch.overlay`, that is this module's
+  static overlay, not the removed QuickSwitch module. Do not disable or remove it.
+
 ## What the module does
 
 - Compiles and signs `QuickSwitchOverlay.apk` from `overlay-src/`. The static RRO targets `android`
@@ -19,6 +54,12 @@ Recents provider. It replaces the QuickSwitch module plus the separate
   `QuickSwitchOverlay/QuickSwitchOverlay.apk` with the copied SELinux context
   (`u:object_r:system_file:s0`), and bind mounts the tmpfs over `/product/overlay`. Magic Mount-rs
   does not put that bind mount on its umount list, so the overlay stays visible in every app process.
+- Runs `customize.sh` during explicit module installation to clear a stale kill switch and warn
+  about a leftover `quickswitch` module or a `/data/app/` `UPDATED_SYSTEM_APP` shadow. It never
+  uninstalls system updates automatically.
+- Runs `service.sh` after `sys.boot_completed=1` to disable a leftover legacy fabricated overlay
+  `app.lawnchair.upbox:UpboxRecents` when the static overlay is mounted, logging the result to
+  `upbox-recents.log`.
 
 ### Partition paths on Android 16 and iodeOS
 
@@ -64,8 +105,8 @@ checks. It performs these steps:
 2. Reads `aapt2 dump permissions` from the supplied APK, verifies package `app.lawnchair.upbox` and
    `MANAGE_ACTIVITY_TASKS`, and writes the privapp allowlist and hidden-API whitelist XMLs.
 3. Packages the staged module files with fixed timestamps and sorted entries, then checks zip
-   integrity, required entries, the verified overlay inside the zip, and the absence of any
-   `system/product/overlay` entry.
+   integrity, required entries including `customize.sh` and `service.sh`, the verified overlay and
+   script contents inside the zip, and the absence of any `system/product/overlay` entry.
 
 The overlay signing key is resolved in this order:
 
@@ -90,7 +131,8 @@ Follow these steps on the host and device in order.
    unzip -l out/upbox-recents-ksu-module.zip
    ```
 
-   The listing must contain `module.prop`, `post-fs-data.sh`, `QuickSwitchOverlay.apk`, the
+   The listing must contain `module.prop`, `post-fs-data.sh`, `customize.sh`, `service.sh`,
+   `QuickSwitchOverlay.apk`, the
    `system/system_ext/priv-app/Wobblechair/Wobblechair.apk`, both XML files and both `META-INF`
    files. It must contain no `system/product/overlay` entry.
 
@@ -118,6 +160,11 @@ Follow these steps on the host and device in order.
    old modules removed so nothing else mounts `/product/overlay` or provides a second Wobblechair
    priv-app copy.
 
+   During module installation `customize.sh` clears a stale `/data/local/tmp/upbox-recents-off` kill
+   switch and prints a `ui_print` notice. It also prints a warning if `/data/adb/modules/quickswitch`
+   still exists (enabled or disabled), and a warning with the safe removal command if
+   `pm path app.lawnchair.upbox` contains `/data/app/`.
+
 5. After the reboot, run the verification block below. Then remove the staging file:
 
    ```bash
@@ -131,9 +178,49 @@ off. The launcher process must keep module mounts visible so it sees the system_
 the permission XMLs and the bind-mounted overlay path. The profile is applied when the app process
 starts; reboot after changing it. Other apps can keep the default profile.
 
+## Fix an `UPDATED_SYSTEM_APP` shadow
+
+If `adb shell pm path app.lawnchair.upbox` prints `package:/data/app/...`, a user install with the
+same `versionCode` shadows `/system_ext/priv-app/Wobblechair/Wobblechair.apk` as an
+`UPDATED_SYSTEM_APP`. `customize.sh` warns during installation but does not run
+`pm uninstall-system-updates` automatically because that can lose app data.
+
+1. Back up Wobblechair (Settings > Backup and restore) and confirm the backup file exists.
+2. Remove the update shadow manually and reboot:
+
+   ```bash
+   adb shell su -c 'pm uninstall-system-updates app.lawnchair.upbox'
+   adb shell su -c reboot
+   ```
+
+3. Verify that `codePath=/system_ext/priv-app/Wobblechair`, that
+   `pm path app.lawnchair.upbox` prints
+   `package:/system_ext/priv-app/Wobblechair/Wobblechair.apk`, and that no `UPDATED_SYSTEM_APP`
+   flag remains.
+
 ## Verification
 
-Run these checks after the migration reboot. Each check has a PASS and FAIL marker.
+On the host with one authorized adb device, run:
+
+```bash
+./tools/kernelsu/upbox_recents/verify-device.sh
+./tools/kernelsu/upbox_recents/verify-device.sh out/upbox-0437e04.apk
+```
+
+`verify-device.sh` uses single-line `su -c` commands compatible with KernelSU-Next and exits 0 only
+when all checks pass. Passing the optional local APK path enables the SHA-256 comparison.
+
+- (a) `/data/adb/modules/upbox_recents/upbox-recents.log` contains `PASS: overlay mounted`, has no
+  kill-switch `SKIP` line, and `/data/local/tmp/upbox-recents-off` is absent.
+- (b) `dumpsys package app.lawnchair.upbox` shows `MANAGE_ACTIVITY_TASKS: granted=true`.
+- (c) `cmd overlay list android` shows `[x] xyz.paphonb.quickswitch.overlay` active and legacy
+  `app.lawnchair.upbox:UpboxRecents` disabled or absent.
+- (d) `codePath` is `/system_ext/priv-app/Wobblechair`, `pm path` has no `/data/app/` entry, and
+  `dumpsys package` has no `UPDATED_SYSTEM_APP` flag.
+- (e) Optional: the local APK passed as `$1` has the same SHA-256 as
+  `/system_ext/priv-app/Wobblechair/Wobblechair.apk`.
+
+Manual checks after the migration reboot. Each check has a PASS and FAIL marker.
 
 ```bash
 # 1. Overlay bind mount and visibility: module log, mounted path and SELinux context.
@@ -141,21 +228,30 @@ adb shell 'su -c "cat /data/adb/modules/upbox_recents/upbox-recents.log"'
 adb shell 'su -c "ls -lZ /product/overlay/QuickSwitchOverlay/QuickSwitchOverlay.apk"'
 # PASS: log contains "PASS: overlay mounted"; ls shows QuickSwitchOverlay.apk with
 #       u:object_r:system_file:s0.
-# FAIL: log missing, contains "FAIL:", or contains "SKIP:" without the kill switch present.
+# FAIL: log missing, contains "FAIL:", or contains "SKIP:".
 
 # 2. Overlay visibility and active Recents component resource.
-adb shell cmd overlay list | grep -i QuickSwitch
+adb shell 'su -c "cmd overlay list android"' | grep -E 'quickswitch\.overlay|UpboxRecents'
 adb shell cmd overlay lookup android android:string/config_recentsComponentName
-# PASS: QuickSwitchOverlay is listed and enabled ([x]) and lookup prints
+# PASS: [x] xyz.paphonb.quickswitch.overlay is active, legacy
+#       app.lawnchair.upbox:UpboxRecents is [ ] or absent, and lookup prints
 #       app.lawnchair.upbox/com.android.quickstep.RecentsActivity.
-# FAIL: overlay missing or disabled, or lookup prints another component or an error.
+# FAIL: static overlay missing or disabled, legacy overlay [x], or lookup prints another
+#       component or an error.
 
 # 3. Privileged task permission.
 adb shell dumpsys package app.lawnchair.upbox | grep MANAGE_ACTIVITY_TASKS
 # PASS: the output line contains granted=true.
 # FAIL: granted=false or no line.
 
-# 4. No startup or Direct Boot crash for Wobblechair.
+# 4. Active APK codePath and no UPDATED_SYSTEM_APP shadow.
+adb shell dumpsys package app.lawnchair.upbox | grep -E 'codePath=|UPDATED_SYSTEM_APP'
+adb shell pm path app.lawnchair.upbox
+# PASS: codePath=/system_ext/priv-app/Wobblechair, no UPDATED_SYSTEM_APP flag, and pm path
+#       prints package:/system_ext/priv-app/Wobblechair/Wobblechair.apk.
+# FAIL: /data/app/ path or UPDATED_SYSTEM_APP flag.
+
+# 5. No startup or Direct Boot crash for Wobblechair.
 adb shell 'su -c "dumpsys dropbox --print system_app_crash"' | grep -nE 'app\.lawnchair\.upbox|LawnchairApp' || true
 # PASS: no system_app_crash entry naming app.lawnchair.upbox or LawnchairApp after the
 #       latest SYSTEM_BOOT (0 matches on a clean boot; older historical entries may exist).
@@ -183,10 +279,11 @@ adb shell su -c reboot
 
 Alternatively use KernelSU-Next Manager to install `out/upbox-recents-ksu-module.zip` as an update.
 The builder refreshes the overlay, priv-app APK, permissions XML and hidden-API whitelist from the
-new APK, so QuickSwitch does not need to be reinstalled or rerun. If an update changes the package
-name or the Recents activity name, update `overlay-src/res/values/config.xml` and the expected
-package and component values in `build-module.sh` before rebuilding. Run the verification block after
-each update.
+new APK, so QuickSwitch does not need to be reinstalled or rerun. Reinstalling the module also runs
+`customize.sh`, which clears a stale kill switch and warns about a leftover `quickswitch` module or a
+`/data/app/` `UPDATED_SYSTEM_APP` shadow. If an update changes the package name or the Recents
+activity name, update `overlay-src/res/values/config.xml` and the expected package and component
+values in `build-module.sh` before rebuilding. Run `verify-device.sh` after each update.
 
 ## Rescue paths
 
@@ -223,7 +320,10 @@ adb shell su -c reboot
 ```
 
 With the file present, the log shows `SKIP: kill switch /data/local/tmp/upbox-recents-off present`
-and the script exits 0 before creating the tmpfs or bind mount. Re-enable later:
+and the script exits 0 before creating the tmpfs or bind mount. Explicitly reinstalling the module
+clears a stale kill switch through `customize.sh` and prints a `ui_print` notice. Creating the file
+after installation still works for rescue; create it again after a reinstall (before the reboot) or
+disable the module if the overlay should stay off. Re-enable later:
 
 ```bash
 adb shell su -c 'rm /data/local/tmp/upbox-recents-off'
@@ -252,7 +352,10 @@ guide at <https://kernelsu.org/guide/rescue-from-bootloop.html> for the underlyi
 | --- | --- |
 | [module.prop](module.prop) | Module id `upbox_recents`, name, version and description. |
 | [post-fs-data.sh](post-fs-data.sh) | Tmpfs bind mount for `/product/overlay`, SELinux context copy, kill switch and logging. |
-| [overlay-src/AndroidManifest.xml](overlay-src/AndroidManifest.xml) | Static RRO manifest targeting `android` with priority `9999`. |
+| [customize.sh](customize.sh) | Install-time checks: clears stale kill switch, warns about `quickswitch` and `/data/app/` `UPDATED_SYSTEM_APP` shadow. |
+| [service.sh](service.sh) | Late-start script that disables the legacy fabricated overlay after boot when the static overlay is mounted. |
+| [verify-device.sh](verify-device.sh) | Host adb verification script for log, kill switch, permission, overlays, `codePath` and optional APK SHA-256. |
+| [overlay-src/AndroidManifest.xml](overlay-src/AndroidManifest.xml) | Static RRO manifest targeting `android` with priority `9999` and package `xyz.paphonb.quickswitch.overlay`. |
 | [overlay-src/res/values/config.xml](overlay-src/res/values/config.xml) | `config_recentsComponentName` resource value. |
 | [build-module.sh](build-module.sh) | Reproducible module builder and PASS/FAIL checks. |
 | [README.md](README.md) | This document. |
