@@ -445,4 +445,15 @@
     <string name="upbox_recents_diag_enabled">Aktiviert</string>
     <string name="upbox_recents_diag_disabled">Deaktiviert</string>
     <string name="upbox_recents_controls_locked">Die Anpassung von „Zuletzt verwendet“ ist gesperrt, bis Wobblechair der aktive Anbieter für „Zuletzt verwendet“ ist. Nach Änderungen an Modul oder Berechtigungen den Status aktualisieren.</string>
+    <!-- upbox: Benutzerdefinierte Unschärfe und Bild für Zuletzt verwendet. -->
+    <string name="upbox_recents_custom_blur">Benutzerdefinierte Hintergrundunschärfe</string>
+    <string name="upbox_recents_blur_strength">Unschärfe</string>
+    <string name="upbox_recents_custom_image">Benutzerdefiniertes Hintergrundbild</string>
+    <string name="upbox_recents_choose_image">Bild auswählen</string>
+    <string name="upbox_recents_remove_image">Bild entfernen</string>
+    <string name="upbox_recents_image_selected">Ausgewählt: %1$s</string>
+    <string name="upbox_recents_image_none">Kein Bild ausgewählt</string>
+    <string name="upbox_recents_image_importing">Bild wird importiert…</string>
+    <string name="upbox_recents_image_help">Als WebP gespeichert, höchstens 2400 px, EXIF-Drehung angewendet.</string>
+    <string name="upbox_recents_image_error">Die ausgewählte Datei konnte nicht als Bild gelesen werden.</string>
 </resources>

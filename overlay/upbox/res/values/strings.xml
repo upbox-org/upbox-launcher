@@ -448,4 +448,15 @@
     <string name="upbox_recents_diag_enabled">Enabled</string>
     <string name="upbox_recents_diag_disabled">Disabled</string>
     <string name="upbox_recents_controls_locked">Recents customization is locked until Wobblechair is the active Recents provider. Refresh the status after changing the module or permissions.</string>
+    <!-- upbox: custom Recents background blur and image. -->
+    <string name="upbox_recents_custom_blur">Custom background blur</string>
+    <string name="upbox_recents_blur_strength">Blur strength</string>
+    <string name="upbox_recents_custom_image">Custom background image</string>
+    <string name="upbox_recents_choose_image">Choose image</string>
+    <string name="upbox_recents_remove_image">Remove image</string>
+    <string name="upbox_recents_image_selected">Selected: %1$s</string>
+    <string name="upbox_recents_image_none">No image selected</string>
+    <string name="upbox_recents_image_importing">Importing image…</string>
+    <string name="upbox_recents_image_help">Saved as WebP, at most 2400 px, EXIF rotation applied.</string>
+    <string name="upbox_recents_image_error">The selected file could not be read as an image.</string>
 </resources>
