@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 ROOT_DIR=$(cd -- "$SCRIPT_DIR/../../.." && pwd)
 OUT_DIR=${UPBOX_OUT_DIR:-"$ROOT_DIR/out"}
-MODULE_ZIP="$OUT_DIR/upbox-recents-ksu-module.zip"
+MODULE_ZIP=${UPBOX_MODULE_ZIP:-"$OUT_DIR/upbox-recents-ksu-module.zip"}
 EXPECTED_PACKAGE=app.lawnchair.upbox
 RECENTS_COMPONENT="app.lawnchair.upbox/com.android.quickstep.RecentsActivity"
 
@@ -24,6 +24,8 @@ Builds the reproducible standalone KernelSU-Next Recents module zip:
   out/upbox-recents-ksu-module.zip
 
 The builder compiles and signs QuickSwitchOverlay.apk from overlay-src/,
+derives module.prop version=v<versionName> and versionCode=<versionCode>
+from the bundled Wobblechair APK without modifying the tracked module.prop,
 generates the privapp permissions and hidden-API whitelist XMLs from the
 requested permissions in <wobblechair.apk>, and bundles the APK as a
 systemless priv-app. It uses only open-source Android SDK tools (aapt2,
@@ -34,6 +36,7 @@ Environment overrides:
   AAPT2, APKSIGNER, ANDROID_JAR  Explicit tool or platform android.jar paths
   UPBOX_KEYSTORE_PROPERTIES       Signing properties file
   UPBOX_OUT_DIR                   Output directory (default: <repo>/out)
+  UPBOX_MODULE_ZIP                Module zip path (default: <out>/upbox-recents-ksu-module.zip)
 EOF
 }
 
@@ -110,7 +113,7 @@ say "==> using aapt2: $AAPT2"
 say "==> using apksigner: $APKSIGNER"
 say "==> using android.jar: $android_jar"
 
-mkdir -p "$OUT_DIR"
+mkdir -p -- "$OUT_DIR" "$(dirname -- "$MODULE_ZIP")"
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/upbox-recents-build.XXXXXX")
 cleanup() { rm -rf -- "$build_dir"; }
 trap cleanup EXIT
@@ -238,6 +241,33 @@ package_name=$(sed -n 's/^package: //p' <<<"$perms_dump" | head -n 1)
     fail "APK package is '$package_name', expected '$EXPECTED_PACKAGE'"
 pass "APK package verified: $package_name"
 
+# 2b. Derive module.prop versionName and versionCode from the bundled APK.
+badging_dump=$("$AAPT2" dump badging "$apk_input") ||
+    fail "aapt2 dump badging failed for $apk_input"
+package_badging=$(grep -m1 '^package: ' <<<"$badging_dump" || true)
+[[ -n $package_badging ]] ||
+    fail "aapt2 dump badging found no package line in $apk_input"
+apk_version_code=$(sed -n "s/.* versionCode='\([^']*\)'.*/\1/p" \
+    <<<"$package_badging" | head -n 1)
+apk_version_name=$(sed -n "s/.* versionName='\([^']*\)'.*/\1/p" \
+    <<<"$package_badging" | head -n 1)
+[[ -n $apk_version_name ]] ||
+    fail "APK versionName is missing or empty in $apk_input"
+[[ $apk_version_name =~ ^[^[:space:]]+$ ]] ||
+    fail "APK versionName contains whitespace or newlines: '$apk_version_name'"
+[[ -n $apk_version_code ]] ||
+    fail "APK versionCode is missing or empty in $apk_input"
+[[ $apk_version_code =~ ^[0-9]+$ ]] ||
+    fail "APK versionCode is not an integer: '$apk_version_code'"
+[[ $apk_version_code =~ ^0*[1-9][0-9]*$ ]] ||
+    fail "APK versionCode must be a positive integer: '$apk_version_code'"
+[[ ${#apk_version_code} -le 10 ]] ||
+    fail "APK versionCode exceeds the 32-bit range: '$apk_version_code'"
+apk_version_code=$((10#$apk_version_code))
+(( apk_version_code <= 2147483647 )) ||
+    fail "APK versionCode exceeds the signed 32-bit maximum: $apk_version_code"
+pass "APK version derived: versionName=$apk_version_name versionCode=$apk_version_code"
+
 perm_lines=$(awk -F"'" '/^uses-permission: name=/{print $2}' <<<"$perms_dump" |
     LC_ALL=C sort -u)
 perm_count=$(grep -c . <<<"$perm_lines" || true)
@@ -255,7 +285,30 @@ mkdir -p "$stage/META-INF/com/google/android" \
     "$stage/system/system_ext/etc/permissions" \
     "$stage/system/system_ext/etc/sysconfig"
 
-cp -- "$SCRIPT_DIR/module.prop" "$stage/module.prop"
+{
+    while IFS= read -r module_prop_line || [[ -n $module_prop_line ]]; do
+        case "$module_prop_line" in
+            version=*)
+                printf 'version=v%s\n' "$apk_version_name"
+                ;;
+            versionCode=*)
+                printf 'versionCode=%s\n' "$apk_version_code"
+                ;;
+            *)
+                printf '%s\n' "$module_prop_line"
+                ;;
+        esac
+    done <"$SCRIPT_DIR/module.prop"
+} >"$stage/module.prop"
+[[ $(grep -c '^version=' "$stage/module.prop" || true) -eq 1 ]] ||
+    fail "staged module.prop must contain exactly one version= line"
+[[ $(grep -c '^versionCode=' "$stage/module.prop" || true) -eq 1 ]] ||
+    fail "staged module.prop must contain exactly one versionCode= line"
+grep -Fxq "version=v$apk_version_name" "$stage/module.prop" ||
+    fail "staged module.prop missing APK-derived version=v$apk_version_name"
+grep -Fxq "versionCode=$apk_version_code" "$stage/module.prop" ||
+    fail "staged module.prop missing APK-derived versionCode=$apk_version_code"
+pass "staged module.prop generated with APK version: version=v$apk_version_name versionCode=$apk_version_code"
 cp -- "$SCRIPT_DIR/post-fs-data.sh" "$stage/post-fs-data.sh"
 cp -- "$SCRIPT_DIR/customize.sh" "$stage/customize.sh"
 cp -- "$SCRIPT_DIR/service.sh" "$stage/service.sh"
@@ -374,6 +427,19 @@ for entry in "${required_entries[@]}"; do
 done
 [[ $missing -eq 0 ]] || fail "module zip is missing required entries"
 pass "all required module entries present"
+
+zip_module_prop=$(unzip -p "$MODULE_ZIP" module.prop) ||
+    fail "unzip failed to read module.prop from $MODULE_ZIP"
+grep -Fxq "version=v$apk_version_name" <<<"$zip_module_prop" ||
+    fail "module.prop inside zip lacks version=v$apk_version_name"
+grep -Fxq "versionCode=$apk_version_code" <<<"$zip_module_prop" ||
+    fail "module.prop inside zip lacks versionCode=$apk_version_code"
+zip_prop_sha=$(unzip -p "$MODULE_ZIP" module.prop | sha256sum |
+    awk '{print $1}')
+stage_prop_sha=$(sha256sum "$stage/module.prop" | awk '{print $1}')
+[[ $zip_prop_sha == "$stage_prop_sha" ]] ||
+    fail "module.prop inside zip differs from staged APK-derived module.prop"
+pass "module.prop inside zip verified: version=v$apk_version_name versionCode=$apk_version_code"
 
 zip_overlay_sha=$(unzip -p "$MODULE_ZIP" QuickSwitchOverlay.apk | sha256sum |
     awk '{print $1}')

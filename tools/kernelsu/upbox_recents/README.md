@@ -55,6 +55,9 @@ These failure modes were observed on Dennis's Fairphone 6 (Android 16 / iodeOS):
   `app.lawnchair.upbox/com.android.quickstep.RecentsActivity` with priority `9999`.
 - Bundles the signed Wobblechair APK as a systemless privileged app at
   `system/system_ext/priv-app/Wobblechair/Wobblechair.apk`.
+- Derives the packaged `module.prop` `version=v<versionName>` and `versionCode=<versionCode>`
+  from the bundled Wobblechair APK during the build, leaving the tracked `module.prop` untouched
+  and preserving its `id`, `name`, `author` and `description`.
 - Generates `system/system_ext/etc/permissions/privapp-permissions-app.lawnchair.upbox.xml` from the
   requested permissions in the supplied Wobblechair APK, and generates
   `system/system_ext/etc/sysconfig/hiddenapi-package-whitelist-app.lawnchair.upbox.xml`.
@@ -133,7 +136,8 @@ Run from the repository root:
 ./tools/kernelsu/upbox_recents/build-module.sh out/upbox-0437e04.apk
 ```
 
-The builder writes `out/upbox-recents-ksu-module.zip` (gitignored under `out/`) and prints PASS/FAIL
+The builder writes `out/upbox-recents-ksu-module.zip` by default (gitignored under `out/`; set
+`UPBOX_MODULE_ZIP` to override the path for versioned output filenames) and prints PASS/FAIL
 checks. It performs these steps:
 
 1. Compiles `overlay-src/` with `aapt2`, links against the platform `android.jar`, signs it with
@@ -141,9 +145,15 @@ checks. It performs these steps:
    `isStatic=true` and `priority=9999`.
 2. Reads `aapt2 dump permissions` from the supplied APK, verifies package `app.lawnchair.upbox` and
    `MANAGE_ACTIVITY_TASKS`, and writes the privapp allowlist and hidden-API whitelist XMLs.
-3. Packages the staged module files with fixed timestamps and sorted entries, then checks zip
+3. Reads `aapt2 dump badging` from the supplied APK, validates a non-empty `versionName` without
+   whitespace and a positive 32-bit integer `versionCode`, and generates the staged `module.prop`
+   with `version=v<versionName>` and `versionCode=<versionCode>` (for example `version=v0.2.0-dev`
+   and `versionCode=1700200100`). The tracked `module.prop` is never modified, and its `id`, `name`,
+   `author` and `description` values are preserved.
+4. Packages the staged module files with fixed timestamps and sorted entries, then checks zip
    integrity, required entries including `customize.sh`, `service.sh`, `action.sh` and `status.sh`,
-   the verified overlay and script contents inside the zip, and the absence of any
+   the verified overlay and script contents inside the zip, the exact APK-derived `version=` and
+   `versionCode=` lines inside the packaged `module.prop`, and the absence of any
    `system/product/overlay` entry.
 
 The overlay signing key is resolved in this order:
@@ -248,7 +258,8 @@ On the host with one authorized adb device, run:
 ```
 
 `verify-device.sh` uses single-line `su -c` commands compatible with KernelSU-Next and exits 0 only
-when all checks pass. Passing the optional local APK path enables the SHA-256 comparison.
+when all checks pass. Passing the optional local APK path enables the SHA-256 comparison and the
+installed `module.prop` version/versionCode match check.
 
 - (a) `/data/adb/modules/upbox_recents/upbox-recents.log` contains `PASS: overlay mounted`, has no
   kill-switch `SKIP` line,
@@ -260,7 +271,9 @@ when all checks pass. Passing the optional local APK path enables the SHA-256 co
 - (d) `codePath` is `/system_ext/priv-app/Wobblechair`, `pm path` has no `/data/app/` entry, and
   `dumpsys package` has no `UPDATED_SYSTEM_APP` flag.
 - (e) Optional: the local APK passed as `$1` has the same SHA-256 as
-  `/system_ext/priv-app/Wobblechair/Wobblechair.apk`.
+  `/system_ext/priv-app/Wobblechair/Wobblechair.apk`, and its `versionName` and `versionCode` match
+  the installed `module.prop` `version=v<versionName>` and `versionCode=<versionCode>`. Without an
+  APK argument, the installed `module.prop` version values are reported without an APK comparison.
 - (f) `dumpsys activity service app.lawnchair.upbox/com.android.quickstep.TouchInteractionService`
   reports both `isDefaultHome` and `homeAndOverviewSame`.
 - (g) `action.sh` is executable (mode `0755`), `status.sh` is readable (mode `0644`), and
@@ -336,8 +349,9 @@ adb shell su -c reboot
 ```
 
 Alternatively use KernelSU-Next Manager to install `out/upbox-recents-ksu-module.zip` as an update.
-The builder refreshes the overlay, priv-app APK, permissions XML and hidden-API whitelist from the
-new APK, so QuickSwitch does not need to be reinstalled or rerun. Reinstalling the module also runs
+The builder refreshes the overlay, priv-app APK, permissions XML, hidden-API whitelist and
+APK-derived `module.prop` `version`/`versionCode` from the new APK, so QuickSwitch does not need to
+be reinstalled or rerun. Reinstalling the module also runs
 `customize.sh`, which clears a stale kill switch and warns about a leftover `quickswitch` module or a
 `/data/app/` `UPDATED_SYSTEM_APP` shadow. If an update changes the package name or the Recents
 activity name, update `overlay-src/res/values/config.xml` and the expected package and component
@@ -412,16 +426,16 @@ guide at <https://kernelsu.org/guide/rescue-from-bootloop.html> for the underlyi
 
 | Path | Purpose |
 | --- | --- |
-| [module.prop](module.prop) | Module id `upbox_recents`, name, version and description; `description=` is refreshed at runtime with the live status. |
+| [module.prop](module.prop) | Module id `upbox_recents`, name, author and description; `build-module.sh` derives the packaged `version=v<versionName>` and `versionCode=<versionCode>` from the bundled Wobblechair APK without modifying this tracked file, and `description=` is refreshed at runtime with the live status. |
 | [post-fs-data.sh](post-fs-data.sh) | Tmpfs bind mount for `/product/overlay`, SELinux context copy, kill switch, logging and early `[SKIP]`/`[ERR]` status update. |
 | [customize.sh](customize.sh) | Install-time checks: sets script modes (`0755` action/post-fs-data/service, `0644` status), clears stale kill switch, warns about `quickswitch` and `/data/app/` `UPDATED_SYSTEM_APP` shadow. |
 | [service.sh](service.sh) | Late-start script that disables the legacy fabricated overlay after boot, probes live state, logs results and refreshes `module.prop` `description=`. |
 | [action.sh](action.sh) | Executable KernelSU Next Action button handler: non-destructive status report for overlay, permission, `pm path`, `TouchInteractionService` and legacy overlay, plus `module.prop` refresh. |
 | [status.sh](status.sh) | Shared POSIX sh helper for atomic `module.prop` `description=` updates, live probes and status formatting. |
-| [verify-device.sh](verify-device.sh) | Host adb verification script for log, kill switch, mount, permission, overlays, `codePath`, `TouchInteractionService`, Action button files, dynamic `module.prop` status and optional APK SHA-256. |
+| [verify-device.sh](verify-device.sh) | Host adb verification script for log, kill switch, mount, permission, overlays, `codePath`, `TouchInteractionService`, Action button files, dynamic `module.prop` status and optional APK SHA-256 plus `module.prop` version/versionCode match. |
 | [overlay-src/AndroidManifest.xml](overlay-src/AndroidManifest.xml) | Static RRO manifest targeting `android` with priority `9999` and package `xyz.paphonb.quickswitch.overlay`. |
 | [overlay-src/res/values/config.xml](overlay-src/res/values/config.xml) | `config_recentsComponentName` resource value. |
-| [build-module.sh](build-module.sh) | Reproducible module builder and PASS/FAIL checks. |
+| [build-module.sh](build-module.sh) | Reproducible module builder, APK `versionName`/`versionCode` derivation into `module.prop` and PASS/FAIL checks. |
 | [README.md](README.md) | This document. |
 
 The generated `out/upbox-recents-ksu-module.zip` and `out/upbox-recents-overlay.keystore` are

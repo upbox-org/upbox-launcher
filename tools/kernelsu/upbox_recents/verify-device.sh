@@ -4,6 +4,8 @@
 # with KernelSU-Next.
 set -uo pipefail
 
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ROOT_DIR=$(cd -- "$SCRIPT_DIR/../../.." && pwd)
 PACKAGE=app.lawnchair.upbox
 MODULE_DIR=/data/adb/modules/upbox_recents
 MODULE_LOG=$MODULE_DIR/upbox-recents.log
@@ -28,7 +30,10 @@ Verifies the installed upbox_recents module on one authorized adb device:
       app.lawnchair.upbox:UpboxRecents is disabled
   (d) codePath is /system_ext/priv-app/Wobblechair with no /data/app/
       UPDATED_SYSTEM_APP shadow
-  (e) optional local APK SHA-256 matches the installed module APK
+  (e) optional local APK SHA-256 matches the installed module APK; when a local
+      APK is passed, module.prop version=v<versionName> and
+      versionCode=<versionCode> match the APK (without an APK, installed
+      module.prop version values are reported)
   (f) TouchInteractionService reports isDefaultHome and homeAndOverviewSame
   (g) action.sh and status.sh are installed and module.prop description shows
       the active status
@@ -72,6 +77,31 @@ fail() {
 device_su() {
     local command=$1
     adb shell "su -c '$command'" 2>/dev/null | tr -d '\r'
+}
+
+find_aapt2() {
+    if [[ -n ${AAPT2:-} && -x $AAPT2 ]]; then
+        printf '%s\n' "$AAPT2"
+        return 0
+    fi
+    if command -v aapt2 >/dev/null 2>&1; then
+        command -v aapt2
+        return 0
+    fi
+    local sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}
+    if [[ -z $sdk && -f $ROOT_DIR/work/local.properties ]]; then
+        sdk=$(sed -n 's/^sdk\.dir=//p' "$ROOT_DIR/work/local.properties" | head -n 1)
+    fi
+    if [[ -n $sdk && -d $sdk/build-tools ]]; then
+        local found
+        found=$(find "$sdk/build-tools" -maxdepth 2 -type f -name aapt2 \
+            2>/dev/null | sort -V | tail -n 1)
+        if [[ -n $found && -x $found ]]; then
+            printf '%s\n' "$found"
+            return 0
+        fi
+    fi
+    return 1
 }
 
 if ! adb get-state >/dev/null 2>&1; then
@@ -153,6 +183,11 @@ else
 fi
 
 # (e) Optional local APK SHA-256 comparison against the installed module copy.
+module_prop=$(device_su "cat $MODULE_PROP")
+installed_version=$(printf '%s\n' "$module_prop" |
+    sed -n 's/^version=//p' | head -n 1)
+installed_version_code=$(printf '%s\n' "$module_prop" |
+    sed -n 's/^versionCode=//p' | head -n 1)
 if [[ -n $apk_path ]]; then
     local_sha=$(sha256sum -- "$apk_path" | awk '{print $1}')
     remote_sha=$(device_su "sha256sum $SYSTEM_APK" | awk '{print $1}')
@@ -162,6 +197,32 @@ if [[ -n $apk_path ]]; then
     else
         fail "(e) SHA-256 mismatch: local=${local_sha:-missing} device=${remote_sha:-missing}"
     fi
+
+    if aapt2_path=$(find_aapt2); then
+        badging_dump=$("$aapt2_path" dump badging "$apk_path" 2>/dev/null) ||
+            badging_dump=
+        package_badging=$(printf '%s\n' "$badging_dump" |
+            grep -m1 '^package: ' || true)
+        apk_version_name=$(sed -n "s/.* versionName='\([^']*\)'.*/\1/p" \
+            <<<"$package_badging" | head -n 1)
+        apk_version_code=$(sed -n "s/.* versionCode='\([^']*\)'.*/\1/p" \
+            <<<"$package_badging" | head -n 1)
+        if [[ -z $apk_version_name || ! $apk_version_name =~ ^[^[:space:]]+$ ||
+            ! $apk_version_code =~ ^[0-9]+$ ]]; then
+            fail "(e) could not extract valid versionName/versionCode from $apk_path"
+        elif [[ $installed_version == "v$apk_version_name" &&
+            $installed_version_code == "$apk_version_code" ]]; then
+            pass "(e) module.prop version=$installed_version versionCode=$installed_version_code matches APK versionName=$apk_version_name versionCode=$apk_version_code"
+        else
+            fail "(e) module.prop version=${installed_version:-missing} versionCode=${installed_version_code:-missing} does not match APK versionName=$apk_version_name versionCode=$apk_version_code"
+        fi
+    else
+        fail "(e) aapt2 not found; set AAPT2 or ANDROID_SDK_ROOT to verify module.prop version against APK"
+    fi
+elif [[ -n $installed_version && $installed_version_code =~ ^[0-9]+$ ]]; then
+    pass "(e) module.prop version=$installed_version versionCode=$installed_version_code (no local APK supplied; APK version match skipped)"
+else
+    fail "(e) installed module.prop version/versionCode missing or invalid (no local APK supplied)"
 fi
 
 # (f) TouchInteractionService is dumpable and reports its overview/home state.
@@ -187,7 +248,6 @@ else
     fail "(g) action.sh executable=$action_exec mode=${action_mode:-missing}; status.sh readable=$status_read mode=${status_mode:-missing}; expected action.sh 0755 and status.sh 0644 in $MODULE_DIR"
 fi
 
-module_prop=$(device_su "cat $MODULE_PROP")
 description=$(printf '%s\n' "$module_prop" |
     sed -n 's/^description=//p' | head -n 1)
 if [[ $description == "$EXPECTED_DESCRIPTION" ]]; then
