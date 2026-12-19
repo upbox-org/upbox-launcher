@@ -1,0 +1,234 @@
+package app.upbox.recents
+
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import app.upbox.recents.model.RecentsCardTransform
+import app.upbox.recents.model.RecentsCardTransformPolicy
+import app.upbox.recents.model.RecentsViewConfig
+import app.upbox.recents.model.RecentsViewMode
+import com.android.quickstep.views.RecentsView
+import com.android.quickstep.views.TaskView
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
+import kotlin.math.abs
+
+/**
+ * Applies lightweight horizontal card transforms (Carousel, Card fan and
+ * Compact stack) to the stock RecentsView task cards.
+ *
+ * Driven by minimal RecentsView layout/scroll/progress hooks. Transforms are
+ * reset strictly to identity for STANDARD, on launch and when leaving Overview.
+ */
+object RecentsHorizontalStyles {
+    private val controllers = WeakHashMap<RecentsView<*, *>, Controller>()
+
+    @JvmStatic
+    fun attach(view: RecentsView<*, *>) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { attach(view) }
+            return
+        }
+        synchronized(controllers) {
+            if (controllers.containsKey(view)) return
+            controllers[view] = Controller(view)
+        }
+    }
+
+    @JvmStatic
+    fun onLayout(view: RecentsView<*, *>) {
+        controllerFor(view)?.applyStyles()
+    }
+
+    @JvmStatic
+    fun onScroll(view: RecentsView<*, *>) {
+        controllerFor(view)?.applyStyles()
+    }
+
+    @JvmStatic
+    fun onProgress(view: RecentsView<*, *>, progress: Float) {
+        val controller = controllerFor(view) ?: return
+        controller.onProgress(progress)
+    }
+
+    @JvmStatic
+    fun onVisibility(view: RecentsView<*, *>, visible: Boolean) {
+        if (!visible) {
+            reset(view)
+            controllerFor(view)?.applyStyles()
+        } else {
+            controllerFor(view)?.applyStyles()
+        }
+    }
+
+    @JvmStatic
+    fun resetForLaunch(view: RecentsView<*, *>?) {
+        if (view == null) return
+        reset(view)
+    }
+
+    @JvmStatic
+    fun applyNow(view: RecentsView<*, *>) {
+        controllerFor(view)?.applyStyles()
+    }
+
+    @JvmStatic
+    fun reset(view: RecentsView<*, *>) {
+        for (taskView in runCatching { view.taskViews.toList() }.getOrDefault(emptyList())) {
+            resetTask(taskView)
+        }
+    }
+
+    private fun resetTask(taskView: TaskView) {
+        if (taskView.upboxStyleScale != 1f) taskView.upboxStyleScale = 1f
+        if (taskView.upboxStyleAlpha != 1f) taskView.upboxStyleAlpha = 1f
+        if (taskView.upboxStyleTranslationX != 0f) taskView.upboxStyleTranslationX = 0f
+        if (taskView.upboxStyleTranslationY != 0f) taskView.upboxStyleTranslationY = 0f
+        if (taskView.rotation != 0f) taskView.rotation = 0f
+        if (taskView.rotationY != 0f) taskView.rotationY = 0f
+    }
+
+    private fun controllerFor(view: RecentsView<*, *>): Controller? =
+        synchronized(controllers) { controllers[view] }
+
+    private class Controller(view: RecentsView<*, *>) {
+        private val viewRef = WeakReference(view)
+        private val prefs = RecentsViewPrefs.get(view.context.applicationContext)
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private var config: RecentsViewConfig = prefs.snapshot()
+        private var bound = false
+        private var lastProgress = 1f
+        private var applyPosted = false
+
+        private val prefsListener = RecentsViewListener { next ->
+            config = next
+            scheduleApply()
+        }
+
+        private val attachListener = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                bind()
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                unbind()
+            }
+        }
+
+        private val applyRunnable = Runnable {
+            applyPosted = false
+            applyStyles()
+        }
+
+        init {
+            view.addOnAttachStateChangeListener(attachListener)
+            if (view.isAttachedToWindow) bind()
+        }
+
+        private fun bind() {
+            if (bound) return
+            bound = true
+            config = prefs.snapshot()
+            prefs.addListener(prefsListener)
+            applyStyles()
+        }
+
+        private fun unbind() {
+            if (!bound) return
+            bound = false
+            prefs.removeListener(prefsListener)
+            mainHandler.removeCallbacks(applyRunnable)
+            applyPosted = false
+            viewRef.get()?.let { reset(it) }
+        }
+
+        fun onProgress(progress: Float) {
+            val clamped = progress.coerceIn(0f, 1f)
+            val wasHidden = lastProgress <= 0f
+            lastProgress = clamped
+            if (clamped <= 0f) {
+                val view = viewRef.get() ?: return
+                reset(view)
+            } else if (wasHidden) {
+                applyStyles()
+            }
+        }
+
+        private fun scheduleApply() {
+            if (applyPosted) return
+            applyPosted = true
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                applyStyles()
+                applyPosted = false
+            } else {
+                mainHandler.post(applyRunnable)
+            }
+        }
+
+        fun applyStyles() {
+            val view = viewRef.get() ?: return
+            val mode = config.viewMode
+            if (mode == RecentsViewMode.STANDARD || !mode.isHorizontalStyle) {
+                reset(view)
+                return
+            }
+            val taskViews = runCatching { view.taskViews.toList() }.getOrDefault(emptyList())
+            if (taskViews.isEmpty()) return
+            val childCount = view.childCount
+            if (childCount <= 0) return
+            val scrolls = IntArray(childCount) { index ->
+                runCatching { view.getScrollForPage(index) }.getOrDefault(0)
+            }
+            var strideSum = 0f
+            var strideSamples = 0
+            for (index in 0 until childCount - 1) {
+                val delta = abs(scrolls[index + 1] - scrolls[index])
+                if (delta > 0) {
+                    strideSum += delta
+                    strideSamples++
+                }
+            }
+            val stride = when {
+                strideSamples > 0 -> strideSum / strideSamples
+                view.width > 0 -> view.width.toFloat()
+                else -> 1f
+            }.coerceAtLeast(1f)
+            val fallbackScroll = runCatching { view.scrollX }.getOrDefault(0)
+            val center = runCatching {
+                view.pagedOrientationHandler.getPrimaryScroll(view)
+            }.getOrDefault(fallbackScroll)
+            for (taskView in taskViews) {
+                val index = view.indexOfChild(taskView)
+                if (index < 0) continue
+                val pageScroll = scrolls.getOrNull(index) ?: continue
+                val normalized = ((pageScroll - center).toFloat() / stride).coerceIn(-1f, 1f)
+                applyTransform(taskView, RecentsCardTransformPolicy.transform(mode, normalized))
+            }
+        }
+
+        private fun applyTransform(taskView: TaskView, transform: RecentsCardTransform) {
+            if (taskView.upboxStyleScale != transform.scale) {
+                taskView.upboxStyleScale = transform.scale
+            }
+            if (taskView.upboxStyleAlpha != transform.alpha) {
+                taskView.upboxStyleAlpha = transform.alpha
+            }
+            val translationX = RecentsCardTransformPolicy.pixelTranslationX(
+                transform,
+                taskView.width.toFloat(),
+            )
+            if (taskView.upboxStyleTranslationX != translationX) {
+                taskView.upboxStyleTranslationX = translationX
+            }
+            val translationY = RecentsCardTransformPolicy.pixelTranslationY(
+                transform,
+                taskView.height.toFloat(),
+            )
+            if (taskView.upboxStyleTranslationY != translationY) {
+                taskView.upboxStyleTranslationY = translationY
+            }
+            if (taskView.rotation != transform.rotation) taskView.rotation = transform.rotation
+            if (taskView.rotationY != transform.rotationY) taskView.rotationY = transform.rotationY
+        }
+    }
+}

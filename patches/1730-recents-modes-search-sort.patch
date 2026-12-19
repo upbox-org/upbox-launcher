@@ -1,0 +1,166 @@
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+index 14390ae95c..4b639a1052 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+@@ -30,6 +30,7 @@ import app.upbox.recents.ui.UpboxRecentsBackgroundControls // upbox: custom Rece
+ import app.upbox.recents.ui.UpboxRecentsErgonomicsControls // upbox: one-handed and swipe-down Recents controls
+ import app.upbox.recents.ui.UpboxRecentsPowerControls // upbox: optional Recents info bar
+ import app.upbox.recents.ui.UpboxRecentsInactiveNotice // upbox: Recents provider gate
++import app.upbox.recents.ui.UpboxRecentsLayoutControls // upbox: layout styles, miniature grid and search/sort controls
+ import app.upbox.recents.ui.UpboxRecentsProviderStatusCard // upbox: Recents provider status
+ import app.upbox.recents.ui.rememberRecentsProviderStatusHandle // upbox: Recents provider status
+ import com.android.launcher3.R
+@@ -120,6 +121,7 @@ fun QuickstepPreferences(
+             // upbox: end
+         }
+ 
++        UpboxRecentsLayoutControls(recentsActive = recentsActive) // upbox: Layout & views group
+         QuickActionsPreferences(
+             items = recentActionsPreferences,
+             adapter = prefs.recentActionOrder.getAdapter(),
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 8e9d7fff8d..59801f38a1 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -1246,6 +1246,7 @@ public abstract class RecentsView<
+         else app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, 0f); // upbox: hide info bar outside Recents
+         app.upbox.recents.RecentsOneHanded.onVisibility(this, visibility == VISIBLE); // upbox: one-handed card offset
+         app.upbox.recents.RecentsIconStrip.onVisibility(this, visibility == VISIBLE); // upbox: icon strip visibility
++        app.upbox.recents.RecentsAltModeOverlay.onVisibility(this, visibility == VISIBLE); // upbox: alt overlay visibility
+     }
+ 
+     public void init(OverviewActionsView actionsView, SplitSelectStateController splitController,
+@@ -1259,6 +1260,7 @@ public abstract class RecentsView<
+         mDesktopRecentsTransitionController = desktopRecentsTransitionController;
+         mActionsView.setClearAllClickListener(this::dismissAllTasks);
+         app.upbox.recents.RecentsIconStrip.attach(this, actionsView); // upbox: icon strip controller
++        app.upbox.recents.RecentsAltModeOverlay.attach(this, actionsView); // upbox: alt overlay controller
+     }
+ 
+     public SplitSelectStateController getSplitSelectController() {
+@@ -4705,6 +4707,7 @@ public abstract class RecentsView<
+         app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, mContentAlpha); // upbox: fade info bar with Overview progress
+         app.upbox.recents.RecentsIconStrip.onOverviewProgress(this, mContentAlpha); // upbox: fade icon strip and lift actions with Overview progress
+         app.upbox.recents.RecentsOneHanded.onOverviewProgress(this, mContentAlpha); // upbox: one-handed card offset
++        app.upbox.recents.RecentsAltModeOverlay.onOverviewProgress(this, mContentAlpha); // upbox: alt overlay fade
+ 
+         if (alpha > 0) {
+             setVisibility(VISIBLE);
+@@ -4891,6 +4894,7 @@ public abstract class RecentsView<
+                 : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+         app.upbox.recents.RecentsOneHanded.onLayout(this); // upbox: one-handed card offset
+         app.upbox.recents.RecentsIconStrip.onLayout(this); // upbox: icon strip layout
++        app.upbox.recents.RecentsAltModeOverlay.onLayout(this); // upbox: alt overlay layout and styles
+     }
+ 
+     private void updatePivots() {
+@@ -6902,6 +6906,7 @@ public abstract class RecentsView<
+     }
+ 
+     protected void dispatchScrollChanged() {
++        app.upbox.recents.RecentsAltModeOverlay.onScroll(this); // upbox: horizontal Recents card styles on scroll
+         runActionOnRemoteHandles(remoteTargetHandle ->
+                 remoteTargetHandle.getTaskViewSimulator().setScroll(getScrollOffset()));
+         for (int i = mScrollListeners.size() - 1; i >= 0; i--) {
+diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
+index ecd983de1e..d8841187e8 100644
+--- a/quickstep/src/com/android/quickstep/views/TaskView.kt
++++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
+@@ -497,12 +497,35 @@ constructor(
+             }
+         }
+ 
++    // upbox: begin - horizontal Recents card style transforms
++    var upboxStyleScale = 1f
++        set(value) {
++            if (field != value) {
++                field = value
++                applyScale()
++            }
++        }
++    var upboxStyleTranslationX = 0f
++        set(value) {
++            if (field != value) {
++                field = value
++                applyTranslationX()
++            }
++        }
++    var upboxStyleTranslationY = 0f
++        set(value) {
++            if (field != value) {
++                field = value
++                applyTranslationY()
++            }
++        }
+     // upbox: end
+     private val taskViewAlpha = MultiValueAlpha(this, Alpha.entries.size)
+     protected var stableAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.Stable)
+     var attachAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.Attach)
+     var splitAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.Split)
+     private var modalAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.Modal)
++    var upboxStyleAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.UpboxStyle) // upbox: horizontal card style alpha
+ 
+     protected var shouldShowScreenshot = false
+         get() = !isRunningTask || field
+@@ -1376,6 +1399,7 @@ constructor(
+ 
+     /** Launch of the current task (both live and inactive tasks) with an animation. */
+     fun launchWithAnimation(): RunnableList? {
++        app.upbox.recents.RecentsAltModeOverlay.beforeLaunch(recentsView) // upbox: reset card styles and overlay before launch
+         return if (isRunningTask && recentsView?.remoteTargetHandles != null) {
+             launchAsLiveTile(recentsView?.remoteTargetHandles!!)
+         } else {
+@@ -1877,8 +1901,8 @@ constructor(
+ 
+     private fun applyScale() {
+         val scale = persistentScale * dismissScale * Utilities.mapRange(modalness, 1f, modalScale)
+-        scaleX = scale
+-        scaleY = scale
++        scaleX = scale * upboxStyleScale // upbox: horizontal card style scale
++        scaleY = scale * upboxStyleScale // upbox: horizontal card style scale
+         updateFullscreenParams()
+     }
+ 
+@@ -1889,7 +1913,8 @@ constructor(
+                 taskResistanceTranslationX +
+                 splitSelectTranslationX +
+                 gridEndTranslationX +
+-                persistentTranslationX
++                persistentTranslationX + // upbox: horizontal card style chain
++                upboxStyleTranslationX // upbox: horizontal card style offset
+     }
+ 
+     private fun applyTranslationY() {
+@@ -1900,7 +1925,8 @@ constructor(
+                 splitSelectTranslationY +
+                 persistentTranslationY + // upbox: extra vertical card offsets
+                 upboxOneHandedOffsetY + // upbox: one-handed card offset
+-                upboxSwipeDownPullY // upbox: swipe-down card pull
++                upboxSwipeDownPullY + // upbox: swipe-down card pull
++                upboxStyleTranslationY // upbox: horizontal card style offset
+     }
+ 
+     private fun onGridProgressChanged() {
+@@ -1990,6 +2016,14 @@ constructor(
+         if (recentsView?.isSplitSelectionActive != true) {
+             splitSelectTranslationY = 0f
+         }
++        // upbox: begin - reset horizontal Recents card style transforms
++        upboxStyleScale = 1f
++        upboxStyleTranslationX = 0f
++        upboxStyleTranslationY = 0f
++        upboxStyleAlpha = 1f
++        rotation = 0f
++        rotationY = 0f
++        // upbox: end
+         dismissScale = 1f
+         translationZ = 0f
+         setIconVisibleForGesture(true)
+@@ -2021,6 +2055,7 @@ constructor(
+             Attach,
+             Split,
+             Modal,
++            UpboxStyle, // upbox: horizontal card style alpha
+         }
+ 
+         private enum class SettledProgress {

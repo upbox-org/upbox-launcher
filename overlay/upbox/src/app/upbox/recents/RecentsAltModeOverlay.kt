@@ -1,0 +1,912 @@
+package app.upbox.recents
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import app.lawnchair.util.TaskUtilLockState
+import app.upbox.recents.model.RecentsIconStripPolicy
+import app.upbox.recents.model.RecentsQueryItem
+import app.upbox.recents.model.RecentsQueryPolicy
+import app.upbox.recents.model.RecentsSortOrder
+import app.upbox.recents.model.RecentsViewConfig
+import app.upbox.recents.model.RecentsViewMode
+import com.android.launcher3.InsettableFrameLayout
+import com.android.launcher3.R
+import com.android.quickstep.util.TaskCornerRadius
+import com.android.quickstep.views.AddDesktopButton
+import com.android.quickstep.views.ClearAllButton
+import com.android.quickstep.views.OverviewActionsView
+import com.android.quickstep.views.RecentsView
+import com.android.quickstep.views.TaskContainer
+import com.android.quickstep.views.TaskView
+import com.android.systemui.shared.recents.model.Task
+import java.lang.ref.WeakReference
+import java.util.IdentityHashMap
+import java.util.WeakHashMap
+
+/**
+ * Switchable Recents overlay layer: Vertical stack and Miniature grid modes,
+ * plus clean filtered/sorted task display for live Search & Sort across all
+ * modes.
+ *
+ * Attached from RecentsView.init and driven by minimal visibility, progress,
+ * layout and task change hooks. It owns a RecyclerView sibling above the
+ * stock task cards and below the action bar, info pill, search bar and icon
+ * strip, leaving the stock RecentsView and its AOSP gestures untouched.
+ */
+object RecentsAltModeOverlay {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val controllers = WeakHashMap<RecentsView<*, *>, Controller>()
+
+    @JvmStatic
+    fun attach(view: RecentsView<*, *>, actionsView: OverviewActionsView<*>) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { attach(view, actionsView) }
+            return
+        }
+        RecentsHorizontalStyles.attach(view)
+        synchronized(controllers) {
+            if (controllers.containsKey(view)) return
+            controllers[view] = Controller(view, actionsView)
+        }
+    }
+
+    @JvmStatic
+    fun onVisibility(view: RecentsView<*, *>, visible: Boolean) {
+        controllerFor(view)?.onVisibility(visible)
+        RecentsHorizontalStyles.onVisibility(view, visible)
+    }
+
+    @JvmStatic
+    fun onOverviewProgress(view: RecentsView<*, *>, progress: Float) {
+        controllerFor(view)?.onProgress(progress)
+        RecentsHorizontalStyles.onProgress(view, progress)
+    }
+
+    @JvmStatic
+    fun onLayout(view: RecentsView<*, *>) {
+        controllerFor(view)?.onLayout()
+        RecentsHorizontalStyles.onLayout(view)
+    }
+
+    @JvmStatic
+    fun onScroll(view: RecentsView<*, *>) {
+        RecentsHorizontalStyles.onScroll(view)
+    }
+
+    @JvmStatic
+    fun onTasksChanged(view: RecentsView<*, *>) {
+        controllerFor(view)?.onTasksChanged()
+    }
+
+    @JvmStatic
+    fun refreshAll() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { refreshAll() }
+            return
+        }
+        val current = synchronized(controllers) { controllers.values.toList() }
+        current.forEach { it.onLockStateChanged() }
+    }
+
+    @JvmStatic
+    fun beforeLaunch(view: RecentsView<*, *>?) {
+        if (view == null) return
+        RecentsHorizontalStyles.resetForLaunch(view)
+        controllerFor(view)?.beforeLaunch()
+    }
+
+    private fun controllerFor(view: RecentsView<*, *>): Controller? =
+        synchronized(controllers) { controllers[view] }
+
+    private class Controller(
+        view: RecentsView<*, *>,
+        actionsView: OverviewActionsView<*>,
+    ) {
+        private val viewRef = WeakReference(view)
+        private val actionsRef = WeakReference(actionsView)
+        private val appContext = view.context.applicationContext
+        private val hostContext = view.context
+        private val density = view.resources.displayMetrics.density
+        private val prefs = RecentsViewPrefs.get(appContext)
+        private val powerPrefs = RecentsPowerPrefs.get(appContext)
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private val labels = HashMap<String, String>()
+
+        private val overlayHost = FrameLayout(hostContext).apply {
+            visibility = View.GONE
+            alpha = 0f
+            clipChildren = false
+            clipToPadding = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        private val overlayRecycler = RecentsAltModeRecyclerView(hostContext)
+        private val emptyView = TextView(hostContext).apply {
+            setText(R.string.upbox_recents_overlay_empty)
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val searchBar = LinearLayout(hostContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6f), dp(5f), dp(6f), dp(5f))
+            background = roundedDrawable(Color.argb(230, 28, 28, 32), dp(22f).toFloat(), 0x24FFFFFF)
+            elevation = dp(4f).toFloat()
+            visibility = View.GONE
+            alpha = 0f
+            isClickable = true
+        }
+        private val searchInput = EditText(hostContext).apply {
+            hint = hostContext.getString(R.string.upbox_recents_search_hint)
+            setHintTextColor(Color.argb(180, 255, 255, 255))
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            includeFontPadding = false
+            isSingleLine = true
+            maxLines = 1
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12f), 0, dp(10f), 0)
+            background = roundedDrawable(Color.argb(46, 255, 255, 255), dp(17f).toFloat(), 0)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+        private val sortChip = createChip()
+        private val gridChip = createChip()
+
+        private var bound = false
+        private var windowVisible = view.windowVisibility == View.VISIBLE
+        private var progress = view.contentAlpha.coerceIn(0f, 1f)
+        private var config: RecentsViewConfig = prefs.snapshot()
+        private var activeSort: RecentsSortOrder = config.defaultSortOrder
+        private var query = ""
+        private var lastNonGridMode: RecentsViewMode =
+            if (config.viewMode == RecentsViewMode.MINI_GRID) {
+                RecentsViewMode.STANDARD
+            } else {
+                config.viewMode
+            }
+        private var launching = false
+        private var entries: List<RecentsAltEntry> = emptyList()
+        private var showOverlay = false
+        private var showSearchBar = false
+        private var refreshPosted = false
+        private var pendingEntries = true
+        private var pendingGeometry = true
+        private var updatingQuery = false
+        private var hiddenStock = IdentityHashMap<View, Int>()
+
+        private val prefsListener = RecentsViewListener { next ->
+            val queryShouldClear = !next.showSearchAndSort && query.isNotEmpty()
+            config = next
+            activeSort = next.defaultSortOrder
+            if (next.viewMode != RecentsViewMode.MINI_GRID) {
+                lastNonGridMode = next.viewMode
+            }
+            if (queryShouldClear) {
+                clearQueryField()
+            }
+            updateChipLabels()
+            scheduleRefresh(rebuildEntries = true, geometry = true)
+        }
+
+        private val powerListener = RecentsPowerListener {
+            scheduleRefresh(rebuildEntries = false, geometry = true)
+        }
+
+        private val queryWatcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (updatingQuery) return
+                val next = s?.toString().orEmpty()
+                if (next == query) return
+                query = next
+                scheduleRefresh(rebuildEntries = true, geometry = false)
+            }
+        }
+
+        private val callbacks = object : RecentsAltCallbacks {
+            override fun onTaskClick(entry: RecentsAltEntry) {
+                launchEntry(entry)
+            }
+
+            override fun onTaskLongClick(entry: RecentsAltEntry, anchor: View) {
+                RecentsCardQuickActions.show(entry.taskView, anchor, entry.container)
+            }
+
+            override fun onTaskSwiped(entry: RecentsAltEntry, position: Int) {
+                handleSwipeDismiss(entry, position)
+            }
+        }
+
+        private val refreshRunnable = Runnable {
+            refreshPosted = false
+            val rebuild = pendingEntries
+            val geometry = pendingGeometry
+            pendingEntries = false
+            pendingGeometry = false
+            refreshNow(rebuild, geometry)
+        }
+
+        private val launchTimeoutRunnable = Runnable {
+            if (!launching) return@Runnable
+            launching = false
+            scheduleRefresh(rebuildEntries = true, geometry = true)
+        }
+
+        private val attachListener = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                bind()
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                unbind()
+            }
+        }
+
+        init {
+            setupSearchBar()
+            overlayRecycler.callbacks = callbacks
+            overlayHost.addView(
+                overlayRecycler,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            overlayHost.addView(
+                emptyView,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER,
+                ),
+            )
+            view.addOnAttachStateChangeListener(attachListener)
+            if (view.isAttachedToWindow) {
+                bind()
+            }
+        }
+
+        private fun createChip(): TextView = TextView(hostContext).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            isSingleLine = true
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(10f), 0, dp(10f), 0)
+            isClickable = true
+            isFocusable = true
+            background = chipBackground(false)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+
+        private fun setupSearchBar() {
+            searchInput.addTextChangedListener(queryWatcher)
+            searchInput.setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                    actionId == EditorInfo.IME_ACTION_DONE
+                ) {
+                    hideKeyboard()
+                    true
+                } else {
+                    false
+                }
+            }
+            searchBar.addView(
+                searchInput,
+                LinearLayout.LayoutParams(0, dp(34f), 1f),
+            )
+            sortChip.setOnClickListener {
+                val next = when (activeSort) {
+                    RecentsSortOrder.RECENT -> RecentsSortOrder.ALPHA_ASC
+                    RecentsSortOrder.ALPHA_ASC -> RecentsSortOrder.LOCKED_FIRST
+                    RecentsSortOrder.LOCKED_FIRST -> RecentsSortOrder.RECENT
+                }
+                activeSort = next
+                updateChipLabels()
+                prefs.setDefaultSortOrder(next)
+                scheduleRefresh(rebuildEntries = true, geometry = false)
+            }
+            gridChip.setOnClickListener {
+                if (config.viewMode == RecentsViewMode.MINI_GRID) {
+                    prefs.setViewMode(lastNonGridMode)
+                } else {
+                    lastNonGridMode = config.viewMode
+                    prefs.setViewMode(RecentsViewMode.MINI_GRID)
+                }
+            }
+            searchBar.addView(
+                sortChip,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    dp(34f),
+                ).apply { marginStart = dp(6f) },
+            )
+            searchBar.addView(
+                gridChip,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    dp(34f),
+                ).apply { marginStart = dp(6f) },
+            )
+        }
+
+        private fun bind() {
+            if (bound) return
+            bound = true
+            val actions = actionsRef.get()
+            if (actions != null) {
+                attachToParent(actions)
+                updateChipLabels()
+                refreshNow(rebuild = true, geometry = true)
+            }
+            prefs.addListener(prefsListener)
+            powerPrefs.addListener(powerListener)
+            scheduleRefresh(rebuildEntries = true, geometry = true)
+        }
+
+        private fun unbind() {
+            if (!bound) return
+            bound = false
+            prefs.removeListener(prefsListener)
+            powerPrefs.removeListener(powerListener)
+            mainHandler.removeCallbacks(refreshRunnable)
+            mainHandler.removeCallbacks(launchTimeoutRunnable)
+            refreshPosted = false
+            launching = false
+            restoreStockCards()
+            overlayRecycler.cancelRequests()
+            entries = emptyList()
+            showOverlay = false
+            showSearchBar = false
+            hideKeyboard()
+            searchInput.clearFocus()
+            overlayHost.visibility = View.GONE
+            overlayHost.alpha = 0f
+            searchBar.visibility = View.GONE
+            searchBar.alpha = 0f
+            (overlayHost.parent as? ViewGroup)?.removeView(overlayHost)
+            (searchBar.parent as? ViewGroup)?.removeView(searchBar)
+            viewRef.get()?.let { RecentsHorizontalStyles.reset(it) }
+        }
+
+        private fun attachToParent(actions: OverviewActionsView<*>) {
+            val parent = actions.parent as? ViewGroup ?: return
+            if (overlayHost.parent !== parent) {
+                (overlayHost.parent as? ViewGroup)?.removeView(overlayHost)
+                val lp = InsettableFrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ).apply { ignoreInsets = true }
+                val index = parent.indexOfChild(actions)
+                parent.addView(overlayHost, if (index >= 0) index else -1, lp)
+            }
+            if (searchBar.parent !== parent) {
+                (searchBar.parent as? ViewGroup)?.removeView(searchBar)
+                val lp = InsettableFrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(44f),
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    ignoreInsets = true
+                }
+                parent.addView(searchBar, lp)
+            }
+        }
+
+        fun onVisibility(visible: Boolean) {
+            windowVisible = visible
+            if (!visible) {
+                launching = false
+                mainHandler.removeCallbacks(launchTimeoutRunnable)
+                resetSession()
+            } else {
+                scheduleRefresh(rebuildEntries = true, geometry = true)
+            }
+        }
+
+        fun onProgress(value: Float) {
+            val clamped = value.coerceIn(0f, 1f)
+            val wasHidden = progress <= 0.001f
+            val wasVisible = !wasHidden
+            progress = clamped
+            if (clamped <= 0.001f) {
+                if (wasVisible || launching || query.isNotEmpty()) {
+                    launching = false
+                    mainHandler.removeCallbacks(launchTimeoutRunnable)
+                    resetSession()
+                }
+                updateFade()
+            } else if (wasHidden) {
+                scheduleRefresh(rebuildEntries = true, geometry = true)
+            } else {
+                updateFade()
+            }
+        }
+
+        fun onLayout() {
+            scheduleRefresh(rebuildEntries = false, geometry = true)
+        }
+
+        fun onTasksChanged() {
+            scheduleRefresh(rebuildEntries = true, geometry = true)
+        }
+
+        fun onLockStateChanged() {
+            scheduleRefresh(rebuildEntries = true, geometry = false)
+        }
+
+        fun beforeLaunch() {
+            launching = true
+            mainHandler.removeCallbacks(launchTimeoutRunnable)
+            mainHandler.postDelayed(launchTimeoutRunnable, LAUNCH_RESET_DELAY_MS)
+            restoreStockCards()
+            hideKeyboard()
+            searchInput.clearFocus()
+            showOverlay = false
+            showSearchBar = false
+            overlayHost.visibility = View.GONE
+            overlayHost.alpha = 0f
+            searchBar.visibility = View.GONE
+            searchBar.alpha = 0f
+            viewRef.get()?.let { RecentsHorizontalStyles.resetForLaunch(it) }
+        }
+
+        private fun scheduleRefresh(rebuildEntries: Boolean, geometry: Boolean) {
+            if (!bound) return
+            if (rebuildEntries) pendingEntries = true
+            if (geometry) pendingGeometry = true
+            if (refreshPosted) return
+            refreshPosted = true
+            mainHandler.post(refreshRunnable)
+        }
+
+        private fun refreshNow(rebuild: Boolean, geometry: Boolean) {
+            val view = viewRef.get() ?: return
+            val actions = actionsRef.get() ?: return
+            if (!bound) return
+            if (overlayHost.parent == null) attachToParent(actions)
+
+            val latest = prefs.snapshot()
+            if (latest != config) config = latest
+            val active = windowVisible && progress > 0.001f && !launching
+            val searchVisible = active && config.showSearchAndSort
+            val overlayActive = active && (
+                config.viewMode.isOverlayMode ||
+                    query.isNotBlank() ||
+                    activeSort != RecentsSortOrder.RECENT
+                )
+            val wasSearchVisible = showSearchBar
+            val wasOverlayVisible = showOverlay
+            showSearchBar = searchVisible
+            showOverlay = overlayActive
+
+            if (overlayActive) {
+                hideStockCards(view)
+                if (rebuild || wasOverlayVisible != overlayActive) {
+                    entries = buildEntries(view)
+                    overlayRecycler.submit(entries)
+                    updateEmptyState()
+                }
+            } else {
+                restoreStockCards()
+                if (entries.isNotEmpty() || wasOverlayVisible) {
+                    entries = emptyList()
+                    overlayRecycler.clearEntries()
+                }
+                updateEmptyState()
+            }
+
+            val effectiveMode = if (config.viewMode == RecentsViewMode.MINI_GRID) {
+                RecentsViewMode.MINI_GRID
+            } else {
+                RecentsViewMode.VERTICAL_STACK
+            }
+            val radius = runCatching { TaskCornerRadius.get(appContext) }.getOrDefault(18f * density)
+            overlayRecycler.layoutConfig = RecentsAltLayoutConfig(
+                mode = effectiveMode,
+                gridColumns = config.miniGridColumns,
+                gridRows = config.miniGridRows,
+                gridScalePct = config.miniGridCardScalePct,
+                cornerRadiusPx = radius,
+                density = density,
+            )
+            updateGeometry(view, actions, overlayActive)
+            updateChipLabels()
+            syncQueryText()
+            if (overlayActive) {
+                RecentsHorizontalStyles.reset(view)
+            } else {
+                RecentsHorizontalStyles.applyNow(view)
+            }
+            updateFade()
+            if (wasSearchVisible && !showSearchBar) {
+                hideKeyboard()
+                searchInput.clearFocus()
+            }
+            if (geometry) {
+                overlayHost.requestLayout()
+                searchBar.requestLayout()
+            }
+        }
+
+        private fun updateFade() {
+            overlayHost.alpha = if (showOverlay) progress else 0f
+            overlayHost.visibility = if (showOverlay && progress > 0f) View.VISIBLE else View.GONE
+            overlayHost.importantForAccessibility = if (showOverlay) {
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            } else {
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+            overlayRecycler.isEnabled = showOverlay
+            overlayRecycler.importantForAccessibility = if (showOverlay) {
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            } else {
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+            searchBar.alpha = if (showSearchBar) progress else 0f
+            searchBar.visibility = if (showSearchBar && progress > 0f) View.VISIBLE else View.GONE
+            searchBar.importantForAccessibility = if (showSearchBar) {
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            } else {
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+        }
+
+        private fun updateEmptyState() {
+            // The stock RecentsView draws its own empty message when no tasks exist.
+            val hasTasks = runCatching {
+                viewRef.get()?.taskViews?.any() == true
+            }.getOrDefault(false)
+            val empty = showOverlay && entries.isEmpty() && hasTasks
+            emptyView.visibility = if (empty) View.VISIBLE else View.GONE
+            overlayRecycler.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        }
+
+        private fun resetSession() {
+            launching = false
+            mainHandler.removeCallbacks(launchTimeoutRunnable)
+            if (query.isNotEmpty()) clearQueryField()
+            activeSort = config.defaultSortOrder
+            updateChipLabels()
+            restoreStockCards()
+            showOverlay = false
+            showSearchBar = false
+            entries = emptyList()
+            overlayRecycler.cancelRequests()
+            overlayHost.visibility = View.GONE
+            overlayHost.alpha = 0f
+            searchBar.visibility = View.GONE
+            searchBar.alpha = 0f
+            emptyView.visibility = View.GONE
+            hideKeyboard()
+            searchInput.clearFocus()
+            viewRef.get()?.let { RecentsHorizontalStyles.reset(it) }
+        }
+
+        private fun clearQueryField() {
+            query = ""
+            updatingQuery = true
+            searchInput.setText("")
+            updatingQuery = false
+        }
+
+        private fun syncQueryText() {
+            val current = searchInput.text?.toString().orEmpty()
+            if (current == query) return
+            updatingQuery = true
+            searchInput.setText(query)
+            searchInput.setSelection(searchInput.text?.length ?: 0)
+            updatingQuery = false
+        }
+
+        private fun updateChipLabels() {
+            sortChip.text = hostContext.getString(sortLabelRes(activeSort))
+            sortChip.contentDescription = hostContext.getString(
+                R.string.upbox_recents_sort_chip_description,
+                sortChip.text,
+            )
+            gridChip.text = hostContext.getString(R.string.upbox_recents_grid_chip)
+            val gridActive = config.viewMode == RecentsViewMode.MINI_GRID
+            gridChip.isSelected = gridActive
+            gridChip.background = chipBackground(gridActive)
+            gridChip.contentDescription = hostContext.getString(
+                if (gridActive) {
+                    R.string.upbox_recents_grid_chip_description_on
+                } else {
+                    R.string.upbox_recents_grid_chip_description_off
+                },
+            )
+        }
+
+        private fun sortLabelRes(order: RecentsSortOrder): Int = when (order) {
+            RecentsSortOrder.RECENT -> R.string.upbox_recents_sort_recent
+            RecentsSortOrder.ALPHA_ASC -> R.string.upbox_recents_sort_alpha
+            RecentsSortOrder.LOCKED_FIRST -> R.string.upbox_recents_sort_locked
+        }
+
+        private fun updateGeometry(
+            view: RecentsView<*, *>,
+            actions: OverviewActionsView<*>,
+            overlayActive: Boolean,
+        ) {
+            val parent = overlayHost.parent as? View ?: return
+            val width = parent.width.takeIf { it > 0 } ?: hostContext.resources.displayMetrics.widthPixels
+            val height = parent.height.takeIf { it > 0 } ?: hostContext.resources.displayMetrics.heightPixels
+            val insets = runCatching { RecentsIconStrip.insetRect(parent) }.getOrDefault(Rect())
+            val power = powerPrefs.snapshot()
+            val infoEnabled = power.showInfoBar
+            val infoBounds = Rect()
+            val infoVisible = infoEnabled && runCatching {
+                RecentsInfoBar.visibleBounds(actions, parent, infoBounds)
+            }.getOrDefault(false)
+            val infoBottom = when {
+                infoVisible -> infoBounds.bottom
+                infoEnabled -> insets.top + dp(10f) + dp(28f)
+                else -> 0
+            }
+            val baseTop = insets.top + dp(8f)
+            val searchTop = if (infoEnabled) {
+                maxOf(baseTop, infoBottom + dp(6f))
+            } else {
+                baseTop
+            }
+            val searchHeight = dp(44f)
+            val searchLp = searchBar.layoutParams as? InsettableFrameLayout.LayoutParams
+            if (searchLp != null) {
+                val left = insets.left + dp(12f)
+                val right = insets.right + dp(12f)
+                val top = searchTop.toInt()
+                if (searchLp.leftMargin != left ||
+                    searchLp.rightMargin != right ||
+                    searchLp.topMargin != top ||
+                    searchLp.height != searchHeight
+                ) {
+                    searchLp.leftMargin = left
+                    searchLp.rightMargin = right
+                    searchLp.topMargin = top
+                    searchLp.height = searchHeight
+                    searchBar.layoutParams = searchLp
+                }
+            }
+            val contentTop = when {
+                config.showSearchAndSort -> searchTop + searchHeight + dp(8f)
+                infoEnabled -> maxOf(insets.top + dp(8f), infoBottom + dp(8f))
+                else -> insets.top + dp(8f)
+            }
+            val actionButtons = actions.findViewById<View>(R.id.action_buttons) ?: actions
+            val actionLoc = IntArray(2)
+            val parentLoc = IntArray(2)
+            actionButtons.getLocationInWindow(actionLoc)
+            parent.getLocationInWindow(parentLoc)
+            var actionTop = actionLoc[1] - parentLoc[1]
+            if (actionTop <= contentTop.toInt() + dp(40f) || actionTop >= height) {
+                actionTop = height - insets.bottom - dp(120f)
+            }
+            if (power.showIconStrip) {
+                val stripTop = RecentsIconStripPolicy.stripTopPx(height, density, insets.bottom)
+                actionTop = minOf(actionTop, stripTop)
+            }
+            val contentBottom = (actionTop - dp(8f))
+                .coerceAtLeast(contentTop.toInt() + dp(72f))
+                .coerceAtMost(height)
+            val padLeft = insets.left + dp(12f)
+            val padTop = contentTop.toInt()
+            val padRight = insets.right + dp(12f)
+            val padBottom = (height - contentBottom).coerceAtLeast(0)
+            if (overlayHost.paddingLeft != padLeft ||
+                overlayHost.paddingTop != padTop ||
+                overlayHost.paddingRight != padRight ||
+                overlayHost.paddingBottom != padBottom
+            ) {
+                overlayHost.setPadding(padLeft, padTop, padRight, padBottom)
+            }
+            if (overlayActive) {
+                overlayRecycler.requestLayout()
+            }
+        }
+
+        private fun buildEntries(view: RecentsView<*, *>): List<RecentsAltEntry> {
+            val sources = ArrayList<RecentsAltEntry>()
+            val taskViews = runCatching { view.taskViews.toList() }.getOrDefault(emptyList())
+            var rank = 0
+            for (taskView in taskViews) {
+                val containers = runCatching { taskView.taskContainers }.getOrNull() ?: continue
+                for (container in containers) {
+                    val task = container.task
+                    val packageName = packageNameOf(task) ?: continue
+                    val label = appLabel(packageName, task)
+                    val locked = runCatching {
+                        TaskUtilLockState.isTaskLocked(appContext, task)
+                    }.getOrDefault(task.isLocked)
+                    sources += RecentsAltEntry(
+                        taskId = task.key.id,
+                        taskView = taskView,
+                        container = container,
+                        label = label,
+                        packageName = packageName,
+                        isLocked = locked,
+                        recencyRank = rank,
+                        accentColor = task.colorPrimary,
+                    )
+                    rank++
+                }
+            }
+            if (sources.isEmpty()) return emptyList()
+            val byId = HashMap<Int, RecentsAltEntry>(sources.size)
+            for (source in sources) byId[source.taskId] = source
+            val queryItems = sources.map { entry ->
+                RecentsQueryItem(
+                    taskId = entry.taskId,
+                    label = entry.label,
+                    packageName = entry.packageName,
+                    isLocked = entry.isLocked,
+                    recencyRank = entry.recencyRank,
+                )
+            }
+            return RecentsQueryPolicy.query(queryItems, query, activeSort)
+                .mapNotNull { byId[it.taskId] }
+        }
+
+        private fun launchEntry(entry: RecentsAltEntry) {
+            val view = viewRef.get() ?: return
+            if (view.isSplitSelectionActive) return
+            beforeLaunch()
+            val launched = runCatching { entry.taskView.launchWithAnimation() }.getOrNull()
+            if (launched == null) {
+                val request = runCatching {
+                    entry.taskView.launchWithoutAnimation { success ->
+                        if (!success) {
+                            launching = false
+                            mainHandler.removeCallbacks(launchTimeoutRunnable)
+                            scheduleRefresh(rebuildEntries = true, geometry = true)
+                        }
+                    }
+                }
+                if (request.isFailure) {
+                    launching = false
+                    mainHandler.removeCallbacks(launchTimeoutRunnable)
+                    scheduleRefresh(rebuildEntries = true, geometry = true)
+                }
+            }
+        }
+
+        private fun handleSwipeDismiss(entry: RecentsAltEntry, position: Int) {
+            val view = viewRef.get() ?: return
+            val task = entry.container.task
+            val locked = runCatching {
+                TaskUtilLockState.isTaskLocked(appContext, task)
+            }.getOrDefault(entry.isLocked)
+            if (locked) {
+                toast(hostContext.getString(R.string.upbox_recents_overlay_locked, entry.label))
+                overlayRecycler.refreshPosition(position)
+                return
+            }
+            overlayRecycler.removeEntryAt(position)
+            entries = overlayRecycler.entries()
+            updateEmptyState()
+            val dismissed = runCatching {
+                view.dismissTaskView(entry.taskView, true, true)
+            }.isSuccess
+            if (!dismissed) {
+                scheduleRefresh(rebuildEntries = true, geometry = true)
+            } else {
+                mainHandler.postDelayed(
+                    { scheduleRefresh(rebuildEntries = true, geometry = true) },
+                    DISMISS_REFRESH_DELAY_MS,
+                )
+            }
+        }
+
+        private fun hideStockCards(view: RecentsView<*, *>) {
+            for (index in 0 until view.childCount) {
+                val child = view.getChildAt(index)
+                if (child !is TaskView && child !is ClearAllButton && child !is AddDesktopButton) {
+                    continue
+                }
+                if (!hiddenStock.containsKey(child)) {
+                    hiddenStock[child] = child.visibility
+                }
+                if (child.visibility != View.INVISIBLE) {
+                    child.visibility = View.INVISIBLE
+                }
+            }
+        }
+
+        private fun restoreStockCards() {
+            if (hiddenStock.isEmpty()) return
+            val view = viewRef.get()
+            for ((child, original) in hiddenStock) {
+                if (child.parent === view && child.visibility == View.INVISIBLE) {
+                    child.visibility = original
+                } else if (child.parent === view && original == View.VISIBLE &&
+                    child.visibility == View.GONE
+                ) {
+                    child.visibility = View.VISIBLE
+                }
+            }
+            hiddenStock.clear()
+        }
+
+        private fun packageNameOf(task: Task): String? =
+            task.key.baseActivity?.packageName
+                ?: task.key.component?.packageName
+                ?: task.key.packageName
+                ?: task.key.baseIntent.component?.packageName
+
+        private fun appLabel(packageName: String, task: Task): String {
+            task.title?.takeIf { it.isNotBlank() }?.let { return it }
+            labels[packageName]?.let { return it }
+            val label = runCatching {
+                val manager = appContext.packageManager
+                manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
+            }.getOrDefault(packageName)
+            labels[packageName] = label
+            return label
+        }
+
+        private fun hideKeyboard() {
+            runCatching {
+                val imm = hostContext.getSystemService(Context.INPUT_METHOD_SERVICE)
+                    as? InputMethodManager
+                imm?.hideSoftInputFromWindow(searchInput.windowToken, 0)
+            }
+        }
+
+        private fun toast(text: String) {
+            Toast.makeText(appContext, text, Toast.LENGTH_SHORT).show()
+        }
+
+        private fun chipBackground(active: Boolean): GradientDrawable =
+            roundedDrawable(
+                if (active) Color.rgb(84, 140, 255) else Color.argb(60, 255, 255, 255),
+                dp(17f).toFloat(),
+                if (active) 0 else 0x24FFFFFF,
+            )
+
+        private fun roundedDrawable(color: Int, radius: Float, strokeColor: Int): GradientDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(color)
+                cornerRadius = radius
+                if (strokeColor != 0) {
+                    setStroke(dp(1f).coerceAtLeast(1), strokeColor)
+                }
+            }
+
+        private fun dp(value: Float): Int = (value * density + 0.5f).toInt().coerceAtLeast(1)
+
+        companion object {
+            private const val LAUNCH_RESET_DELAY_MS = 900L
+            private const val DISMISS_REFRESH_DELAY_MS = 700L
+        }
+    }
+}

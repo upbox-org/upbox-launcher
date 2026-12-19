@@ -3,6 +3,7 @@ package app.upbox.recents
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
@@ -197,6 +198,25 @@ object RecentsInfoBar {
         }
         val snapshot = synchronized(holders) { holders.entries.map { it.key to it.value } }
         snapshot.forEach { (host, _) -> scheduleRefresh(host) }
+    }
+
+    /** Bounds of the visible memory/info pill relative to [reference], if shown. */
+    @JvmStatic
+    fun visibleBounds(host: View?, reference: View, out: Rect): Boolean {
+        val holder = findHolder(host ?: return false) ?: return false
+        val pill = holder.pill
+        if (pill.visibility != View.VISIBLE || pill.alpha <= 0.001f) return false
+        val refLoc = IntArray(2)
+        val pillLoc = IntArray(2)
+        reference.getLocationInWindow(refLoc)
+        pill.getLocationInWindow(pillLoc)
+        out.set(
+            pillLoc[0] - refLoc[0],
+            pillLoc[1] - refLoc[1],
+            pillLoc[0] - refLoc[0] + pill.width,
+            pillLoc[1] - refLoc[1] + pill.height,
+        )
+        return pill.width > 0 && pill.height > 0
     }
 
     private fun findHolder(host: View): Holder? = synchronized(holders) { holders[host] }

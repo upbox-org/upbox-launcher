@@ -508,4 +508,30 @@
     <string name="upbox_recents_show_icon_strip">App-Symbol-Schnellleiste</string>
     <string name="upbox_recents_show_icon_strip_description">Schmale scrollbare Leiste offener App-Symbole unten in „Zuletzt verwendet“; ein Tippen springt direkt zur App.</string>
     <string name="upbox_recents_icon_strip_locked">%1$s, gesperrt</string>
+    <!-- upbox: Auswählbare Recents-Layoutstile, Miniaturraster sowie Suche und Sortierung. -->
+    <string name="upbox_recents_layout_views">Layout &amp; Ansichten</string>
+    <string name="upbox_recents_layout_style">Layout-Stil</string>
+    <string name="upbox_recents_mode_standard">Standard</string>
+    <string name="upbox_recents_mode_carousel">Karussell</string>
+    <string name="upbox_recents_mode_card_fan">Kartenfächer</string>
+    <string name="upbox_recents_mode_compact_stack">Kompakter Stapel</string>
+    <string name="upbox_recents_mode_vertical_stack">Vertikaler Stapel</string>
+    <string name="upbox_recents_mode_mini_grid">Miniaturraster</string>
+    <string name="upbox_recents_mini_grid_columns">Miniaturraster: Spalten</string>
+    <string name="upbox_recents_mini_grid_rows">Miniaturraster: sichtbare Zeilen</string>
+    <string name="upbox_recents_mini_grid_card_size">Miniaturraster: Kartengröße</string>
+    <string name="upbox_recents_show_search_and_sort">Such- und Sortierleiste anzeigen</string>
+    <string name="upbox_recents_show_search_and_sort_description">Kompaktes Suchfeld, Sortier-Chip und Raster-Umschalter oben in „Zuletzt verwendet“.</string>
+    <string name="upbox_recents_default_sort_order">Standardsortierung</string>
+    <string name="upbox_recents_sort_recent">Zuletzt</string>
+    <string name="upbox_recents_sort_alpha">A-Z</string>
+    <string name="upbox_recents_sort_locked">Gesperrt</string>
+    <string name="upbox_recents_sort_chip_description">Sortierung: %1$s. Zum Ändern tippen.</string>
+    <string name="upbox_recents_grid_chip">Raster</string>
+    <string name="upbox_recents_grid_chip_description_on">Miniaturraster aktiv. Zum Zurückwechseln tippen.</string>
+    <string name="upbox_recents_grid_chip_description_off">Zum Miniaturraster wechseln.</string>
+    <string name="upbox_recents_search_hint">Apps durchsuchen</string>
+    <string name="upbox_recents_overlay_empty">Keine zuletzt verwendeten Apps</string>
+    <string name="upbox_recents_overlay_locked">%1$s ist gesperrt. Zuerst entsperren.</string>
+    <string name="upbox_recents_overlay_card_locked">%1$s, gesperrt</string>
 </resources>

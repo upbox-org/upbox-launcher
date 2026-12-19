@@ -510,4 +510,30 @@
     <string name="upbox_recents_show_icon_strip">App icon quick strip</string>
     <string name="upbox_recents_show_icon_strip_description">Slim scrollable row of open app icons at the bottom of Recents; single tap jumps straight to that app.</string>
     <string name="upbox_recents_icon_strip_locked">%1$s, locked</string>
+    <!-- upbox: Selectable Recents layout styles, miniature grid and live search/sort. -->
+    <string name="upbox_recents_layout_views">Layout &amp; views</string>
+    <string name="upbox_recents_layout_style">Layout style</string>
+    <string name="upbox_recents_mode_standard">Standard</string>
+    <string name="upbox_recents_mode_carousel">Carousel</string>
+    <string name="upbox_recents_mode_card_fan">Card fan</string>
+    <string name="upbox_recents_mode_compact_stack">Compact stack</string>
+    <string name="upbox_recents_mode_vertical_stack">Vertical stack</string>
+    <string name="upbox_recents_mode_mini_grid">Miniature grid</string>
+    <string name="upbox_recents_mini_grid_columns">Miniature grid columns</string>
+    <string name="upbox_recents_mini_grid_rows">Miniature grid visible rows</string>
+    <string name="upbox_recents_mini_grid_card_size">Miniature grid card size</string>
+    <string name="upbox_recents_show_search_and_sort">Show search &amp; sort bar</string>
+    <string name="upbox_recents_show_search_and_sort_description">Compact search field, sort chip and Grid toggle at the top of Recents.</string>
+    <string name="upbox_recents_default_sort_order">Default sort order</string>
+    <string name="upbox_recents_sort_recent">Recent</string>
+    <string name="upbox_recents_sort_alpha">A-Z</string>
+    <string name="upbox_recents_sort_locked">Locked</string>
+    <string name="upbox_recents_sort_chip_description">Sort order: %1$s. Tap to change.</string>
+    <string name="upbox_recents_grid_chip">Grid</string>
+    <string name="upbox_recents_grid_chip_description_on">Miniature grid on. Tap to switch back.</string>
+    <string name="upbox_recents_grid_chip_description_off">Switch to miniature grid.</string>
+    <string name="upbox_recents_search_hint">Search apps</string>
+    <string name="upbox_recents_overlay_empty">No recent apps</string>
+    <string name="upbox_recents_overlay_locked">%1$s is locked. Unlock it first.</string>
+    <string name="upbox_recents_overlay_card_locked">%1$s, locked</string>
 </resources>

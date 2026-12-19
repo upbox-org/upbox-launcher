@@ -69,6 +69,7 @@ object RecentsIconStrip {
     fun onTasksChanged(view: RecentsView<*, *>) {
         controllerFor(view)?.scheduleRefresh(center = false)
         RecentsOneHanded.onLayout(view)
+        RecentsAltModeOverlay.onTasksChanged(view)
     }
 
     @JvmStatic
@@ -79,6 +80,7 @@ object RecentsIconStrip {
         }
         val current = synchronized(controllers) { controllers.values.toList() }
         current.forEach { it.scheduleRefresh(center = false) }
+        RecentsAltModeOverlay.refreshAll()
     }
 
     @JvmStatic
