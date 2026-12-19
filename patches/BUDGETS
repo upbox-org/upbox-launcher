@@ -36,5 +36,8 @@
 # recovery, 4-button fit, phone taskbar clearance, Recents card corner radius
 # mapping and the full Wobblechair About subtitle; raised for pre-release fixes
 # (live 0..150 px corner radius without relaunch, phone taskbar home/drawer
-# isolation, and Screenshot/Share readiness Toast feedback) (above 280 STOP).
-1600 1699 recents 280
+# isolation, and Screenshot/Share readiness Toast feedback); raised 280 -> 340
+# for the 0.3.0-dev Recents upgrade (symmetric action row, optional RAM and
+# app-count pill, card-header App info/Force stop popup, long-press actions on
+# the four Recents buttons and long-press setting subtitles) (above 340 STOP).
+1600 1699 recents 340

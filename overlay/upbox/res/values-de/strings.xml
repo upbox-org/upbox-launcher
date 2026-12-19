@@ -460,4 +460,33 @@
     <string name="upbox_recents_preview_not_ready">Vorschau noch nicht bereit. Bitte gleich noch einmal versuchen.</string>
     <string name="upbox_recents_screenshot_not_ready">Screenshot-Dienst noch nicht bereit. Bitte gleich noch einmal versuchen.</string>
     <string name="upbox_recents_share_failed">Vorschau konnte nicht geteilt werden. Bitte gleich noch einmal versuchen.</string>
+    <!-- upbox: optionale Recents-Infoleiste, Langdruck-Untertitel, Hinweise und Schnellaktionen. -->
+    <string name="upbox_recents_show_info_bar">Speicher und App-Anzahl anzeigen</string>
+    <string name="upbox_recents_show_info_bar_description">Kompakte Plakette oben in „Zuletzt verwendet“ mit freiem RAM und Anzahl offener Apps.</string>
+    <string name="upbox_recents_info_bar">%1$s / %2$s GB frei · %3$s</string>
+    <string name="upbox_recents_info_apps_one">1 App</string>
+    <string name="upbox_recents_info_apps">%1$d Apps</string>
+    <string name="upbox_recents_info_locked"> · %1$d gesperrt</string>
+    <string name="upbox_recents_long_press_screenshot">Lange drücken: Vorschau bearbeiten</string>
+    <string name="upbox_recents_long_press_share">Lange drücken: Vorschau kopieren</string>
+    <string name="upbox_recents_long_press_locked">Lange drücken: Alle gesperrten Apps entsperren</string>
+    <string name="upbox_recents_long_press_clear_all">Lange drücken: Andere Apps schließen</string>
+    <string name="upbox_recents_tip_screenshot">Screenshot lange drücken, um die Vorschau zu bearbeiten.</string>
+    <string name="upbox_recents_tip_share">Teilen lange drücken, um die Vorschau zu kopieren.</string>
+    <string name="upbox_recents_tip_locked">Sperren/Entsperren lange drücken, um alle gesperrten Apps zu entsperren.</string>
+    <string name="upbox_recents_tip_clear_all">Alle schließen lange drücken, um andere Apps zu schließen und diese zu behalten.</string>
+    <string name="upbox_recents_clear_others_done">%1$d Apps geschlossen</string>
+    <string name="upbox_recents_clear_others_none">Keine weiteren entsperrten Apps</string>
+    <string name="upbox_recents_unlocked_apps">%1$d Apps entsperrt</string>
+    <string name="upbox_recents_unlocked_app_one">1 App entsperrt</string>
+    <string name="upbox_recents_no_locked_apps">Keine Apps gesperrt</string>
+    <string name="upbox_recents_no_editor">Keine App zum Bearbeiten von Bildern gefunden</string>
+    <string name="upbox_recents_edit_failed">Vorschau konnte nicht vorbereitet werden.</string>
+    <string name="upbox_recents_share_copied">Vorschau in die Zwischenablage kopiert</string>
+    <string name="upbox_recents_clip_label">Vorschau aus „Zuletzt verwendet“</string>
+    <string name="upbox_recents_action_app_info">App-Info</string>
+    <string name="upbox_recents_action_force_stop">Beenden erzwingen</string>
+    <string name="upbox_recents_force_stopped">%1$s wurde beendet</string>
+    <string name="upbox_recents_force_stop_failed">Beenden erzwingen nicht möglich. Stattdessen App-Info geöffnet.</string>
+    <string name="upbox_recents_app_info_unavailable">App-Info ist nicht verfügbar</string>
 </resources>

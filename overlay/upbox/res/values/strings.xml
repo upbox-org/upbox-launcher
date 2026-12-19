@@ -463,4 +463,33 @@
     <string name="upbox_recents_preview_not_ready">Preview not ready yet. Try again in a moment.</string>
     <string name="upbox_recents_screenshot_not_ready">Screenshot service not ready yet. Try again in a moment.</string>
     <string name="upbox_recents_share_failed">Could not share the preview. Try again in a moment.</string>
+    <!-- upbox: optional Recents info bar, long-press subtitles, tips and quick actions. -->
+    <string name="upbox_recents_show_info_bar">Show memory &amp; app count</string>
+    <string name="upbox_recents_show_info_bar_description">Compact pill at the top of Recents with free RAM and open app counts.</string>
+    <string name="upbox_recents_info_bar">%1$s / %2$s GB free · %3$s</string>
+    <string name="upbox_recents_info_apps_one">1 app</string>
+    <string name="upbox_recents_info_apps">%1$d apps</string>
+    <string name="upbox_recents_info_locked"> · %1$d locked</string>
+    <string name="upbox_recents_long_press_screenshot">Long-press: Edit preview</string>
+    <string name="upbox_recents_long_press_share">Long-press: Copy preview</string>
+    <string name="upbox_recents_long_press_locked">Long-press: Unlock all locked apps</string>
+    <string name="upbox_recents_long_press_clear_all">Long-press: Close other apps</string>
+    <string name="upbox_recents_tip_screenshot">Long-press Screenshot to edit the preview.</string>
+    <string name="upbox_recents_tip_share">Long-press Share to copy the preview.</string>
+    <string name="upbox_recents_tip_locked">Long-press Lock/Unlock to unlock all locked apps.</string>
+    <string name="upbox_recents_tip_clear_all">Long-press Clear all to close other apps and keep this one.</string>
+    <string name="upbox_recents_clear_others_done">Closed %1$d apps</string>
+    <string name="upbox_recents_clear_others_none">No other unlocked apps</string>
+    <string name="upbox_recents_unlocked_apps">Unlocked %1$d apps</string>
+    <string name="upbox_recents_unlocked_app_one">Unlocked 1 app</string>
+    <string name="upbox_recents_no_locked_apps">No apps locked</string>
+    <string name="upbox_recents_no_editor">No app can edit images</string>
+    <string name="upbox_recents_edit_failed">Could not prepare the preview.</string>
+    <string name="upbox_recents_share_copied">Preview copied to clipboard</string>
+    <string name="upbox_recents_clip_label">Recents preview</string>
+    <string name="upbox_recents_action_app_info">App info</string>
+    <string name="upbox_recents_action_force_stop">Force stop</string>
+    <string name="upbox_recents_force_stopped">%1$s force stopped</string>
+    <string name="upbox_recents_force_stop_failed">Could not force stop. Opened App info instead.</string>
+    <string name="upbox_recents_app_info_unavailable">App info is unavailable</string>
 </resources>

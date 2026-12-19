@@ -1,0 +1,174 @@
+diff --git a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
+index 04cd1cc6e7..06003faa23 100644
+--- a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
++++ b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
+@@ -40,6 +40,7 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
+         shareAction.setOnClickListener { mCallbacks?.onShare() }
+         lensAction.setOnClickListener { mCallbacks?.onLens() }
+         lockedAction.setOnClickListener { mCallbacks?.onLocked() }
++        app.upbox.recents.RecentsLongPressActions.bind(this, shareAction, lockedAction, screenshotAction, { mCallbacks?.onShare() }, { mCallbacks?.onLocked() }, { mCallbacks?.onScreenshot() }) // upbox: one-time tips and long-press actions
+ 
+         prefs.recentsActionClearAll.subscribeChanges(this, ::updateVisibilities)
+         prefs.recentsActionLens.subscribeChanges(this, ::updateVisibilities)
+@@ -49,6 +50,7 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
+         prefs.recentActionOrder.subscribeChanges(this, ::updateVisibilities)
+ 
+         updateVisibilities()
++        app.upbox.recents.RecentsInfoBar.attach(this) // upbox: optional RAM and app-count pill
+     }
+ 
+     private fun updateVisibilities() {
+@@ -102,6 +104,6 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
+     }
+ 
+     override fun setClearAllClickListener(clearAllClickListener: OnClickListener?) {
+-        clearAllAction.setOnClickListener(clearAllClickListener)
++        app.upbox.recents.RecentsLongPressActions.bindClearAll(this, clearAllAction, clearAllClickListener) // upbox: tip and long-press
+     }
+ }
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+index 3ce44d813d..e8bbfdce3b 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+@@ -27,6 +27,7 @@ import app.lawnchair.ui.util.preview.PreferenceGroupPreviewContainer
+ import app.lawnchair.ui.util.preview.PreviewLawnchair
+ import app.lawnchair.util.isOnePlusStock
+ import app.upbox.recents.ui.UpboxRecentsBackgroundControls // upbox: custom Recents background
++import app.upbox.recents.ui.UpboxRecentsPowerControls // upbox: optional Recents info bar
+ import app.upbox.recents.ui.UpboxRecentsInactiveNotice // upbox: Recents provider gate
+ import app.upbox.recents.ui.UpboxRecentsProviderStatusCard // upbox: Recents provider status
+ import app.upbox.recents.ui.rememberRecentsProviderStatusHandle // upbox: Recents provider status
+@@ -49,11 +50,13 @@ fun QuickstepPreferences(
+             id = 0,
+             adapter = prefs.recentsActionScreenshot.getAdapter(),
+             label = stringResource(id = R.string.action_screenshot),
++            description = stringResource(id = R.string.upbox_recents_long_press_screenshot), // upbox: long-press subtitle
+         ).takeIf { !isOnePlusStock },
+         RecentsQuickAction(
+             id = 1,
+             adapter = prefs.recentsActionShare.getAdapter(),
+             label = stringResource(id = R.string.action_share),
++            description = stringResource(id = R.string.upbox_recents_long_press_share), // upbox: long-press subtitle
+         ),
+         RecentsQuickAction(
+             id = 2,
+@@ -64,12 +67,13 @@ fun QuickstepPreferences(
+             id = 3,
+             adapter = prefs.recentsActionLocked.getAdapter(),
+             label = stringResource(id = R.string.recents_lock_unlock),
+-            description = stringResource(id = R.string.recents_lock_unlock_description),
++            description = stringResource(id = R.string.upbox_recents_long_press_locked), // upbox: long-press subtitle
+         ),
+         RecentsQuickAction(
+             id = 4,
+             adapter = prefs.recentsActionClearAll.getAdapter(),
+             label = stringResource(id = R.string.recents_clear_all),
++            description = stringResource(id = R.string.upbox_recents_long_press_clear_all), // upbox: long-press subtitle
+         ),
+     )
+ 
+@@ -110,6 +114,7 @@ fun QuickstepPreferences(
+             }
+             // upbox: begin - custom Recents background blur and image controls
+             UpboxRecentsBackgroundControls(recentsActive = recentsActive)
++            UpboxRecentsPowerControls(recentsActive = recentsActive)
+             // upbox: end
+         }
+ 
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 073df3ce2b..4003abf586 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -1242,6 +1242,8 @@ public abstract class RecentsView<
+     protected void onWindowVisibilityChanged(int visibility) {
+         super.onWindowVisibilityChanged(visibility);
+         updateTaskStackListenerState();
++        if (visibility == VISIBLE) app.upbox.recents.RecentsInfoBar.refresh(mActionsView); // upbox: refresh info bar on open
++        else app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, 0f); // upbox: hide info bar outside Recents
+     }
+ 
+     public void init(OverviewActionsView actionsView, SplitSelectStateController splitController,
+@@ -1353,6 +1355,7 @@ public abstract class RecentsView<
+             if (child != mSplitHiddenTaskView && child != mMovingTaskView) {
+                 clearAndRecycleTaskView((TaskView) child);
+             }
++            app.upbox.recents.RecentsInfoBar.scheduleRefresh(mActionsView); // upbox: refresh info bar after dismiss
+         }
+         traceEnd(Trace.TRACE_TAG_APP);
+     }
+@@ -4430,7 +4433,13 @@ public abstract class RecentsView<
+                 DISMISS_ANIMATION_ENDS_MESSAGE);
+     }
+ 
++    // upbox: begin - long-press Clear all keeps locked and focused tasks open
+     public PendingAnimation createAllTasksDismissAnimation(long duration) {
++        return createAllTasksDismissAnimation(duration, null);
++    }
++
++    public PendingAnimation createAllTasksDismissAnimation(
++            long duration, @Nullable TaskView excludedTaskView) {
+         if (FeatureFlags.IS_STUDIO_BUILD && mPendingAnimation != null) {
+             throw new IllegalStateException("Another pending animation is still running");
+         }
+@@ -4439,6 +4448,7 @@ public abstract class RecentsView<
+         List<TaskView> lockedTaskViews = new ArrayList<>();
+         List<TaskView> unlockedTaskViews = new ArrayList<>();
+         for (TaskView taskView : getTaskViews()) {
++            if (taskView == excludedTaskView) continue;
+             if (TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) {
+                 lockedTaskViews.add(taskView);
+             } else {
+@@ -4449,8 +4459,11 @@ public abstract class RecentsView<
+ 
+         mPendingAnimation = anim;
+         mPendingAnimation.addEndListener(isSuccess -> {
+-            if (isSuccess && (!unlockedTaskViews.isEmpty() || !lockedTaskViews.isEmpty())) {
+-                mDismissUtils.finishClearAll(unlockedTaskViews, !lockedTaskViews.isEmpty());
++            boolean keepFocused = excludedTaskView != null && !unlockedTaskViews.isEmpty();
++            if (isSuccess && (!unlockedTaskViews.isEmpty()
++                    || (excludedTaskView == null && !lockedTaskViews.isEmpty()))) {
++                mDismissUtils.finishClearAll(unlockedTaskViews,
++                        !lockedTaskViews.isEmpty() || keepFocused);
+             } else if (!isSuccess) {
+                 resetTaskVisuals();
+             }
+@@ -4459,6 +4472,18 @@ public abstract class RecentsView<
+         return anim;
+     }
+ 
++    public void dismissAllTasksExceptFocused() {
++        TaskView focused = getFocusedTaskView();
++        for (TaskView taskView : getTaskViews()) {
++            if (taskView != focused
++                    && !TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) {
++                runDismissAnimation(createAllTasksDismissAnimation(DISMISS_TASK_DURATION, focused));
++                return;
++            }
++        }
++    }
++
++    // upbox: end
+     private boolean snapToPageRelative(int delta, boolean cycle,
+             TaskGridNavHelper.TaskNavDirection direction) {
+         // Set next page if scroll animation is still running, otherwise cannot snap to the
+@@ -4671,6 +4696,7 @@ public abstract class RecentsView<
+         mEmptyMessagePaint.setAlpha(alphaInt);
+         mEmptyIcon.setAlpha(alphaInt);
+         mActionsView.getContentAlpha().updateValue(mContentAlpha);
++        app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, mContentAlpha); // upbox: fade info bar with Overview progress
+ 
+         if (alpha > 0) {
+             setVisibility(VISIBLE);
+diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
+index d2785ef283..692c4bde11 100644
+--- a/quickstep/src/com/android/quickstep/views/TaskView.kt
++++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
+@@ -1308,7 +1308,7 @@ constructor(
+                 }
+                 asView().setOnLongClickListener {
+                     requestDisallowInterceptTouchEvent(true)
+-                    showTaskMenu(this)
++                    app.upbox.recents.RecentsCardQuickActions.show(this@TaskView, iconView.asView(), taskContainers.firstOrNull { it.iconView === iconView }) // upbox: card-header quick actions
+                 }
+             } else {
+                 setDrawable(null)
