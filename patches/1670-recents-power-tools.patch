@@ -75,8 +75,69 @@ index 3ce44d813d..e8bbfdce3b 100644
              // upbox: end
          }
  
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt b/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
+index 4bbd756bf0..04b738e250 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
++++ b/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
+@@ -356,15 +356,15 @@ constructor(
+     /** Completes Clear All after dismiss animations, preserving locked tasks on all displays.
+      *
+      * LC-Note: Task lock feature */
+-    fun finishClearAll(unlockedTaskViews: List<TaskView>, hasLocalLockedTasks: Boolean) {
++    fun finishClearAll(unlockedTaskViews: List<TaskView>, hasLocalLockedTasks: Boolean, keepTaskView: TaskView? = null) { // upbox: keep focused task
+         if (unlockedTaskViews.isEmpty()) {
+             if (hasLocalLockedTasks) {
+-                clearUnlockedRecentTasksGlobally(emptyList())
++                clearUnlockedRecentTasksGlobally(emptyList(), keepTaskView) // upbox: keep focused task
+             }
+             return
+         }
+-        if (hasLocalLockedTasks) {
+-            finishPartialClearAll(unlockedTaskViews)
++        if (hasLocalLockedTasks || keepTaskView != null) { // upbox: keep focused task
++            finishPartialClearAll(unlockedTaskViews, keepTaskView) // upbox: keep focused task
+             return
+         }
+         with(recentsView) {
+@@ -405,13 +405,13 @@ constructor(
+      *
+      * LC-Note: Task lock feature
+      */
+-    private fun finishPartialClearAll(unlockedTaskViews: List<TaskView>) {
++    private fun finishPartialClearAll(unlockedTaskViews: List<TaskView>, keepTaskView: TaskView? = null) { // upbox: keep focused task
+         with(recentsView) {
+             val unlockedGroupTasks = unlockedTaskViews.mapNotNull { it.groupTask }
+             val isDismissingRunningTask = unlockedTaskViews.any { it.isRunningTask }
+             val performRemovalAndRelayout = {
+                 resetTaskVisuals()
+-                clearUnlockedRecentTasksGlobally(unlockedGroupTasks)
++                clearUnlockedRecentTasksGlobally(unlockedGroupTasks, keepTaskView) // upbox: keep focused task
+                 unlockedTaskViews.forEach { taskView ->
+                     removeViewInLayout(taskView)
+                     mTopRowIdSet.remove(taskView.taskViewId)
+@@ -468,17 +468,19 @@ constructor(
+     }
+ 
+     /** LC-Note: Task lock feature */
+-    private fun clearUnlockedRecentTasksGlobally(localUnlockedGroupTasks: List<GroupTask>) {
++    private fun clearUnlockedRecentTasksGlobally(localUnlockedGroupTasks: List<GroupTask>, keepTaskView: TaskView? = null) { // upbox: keep focused task
+         val localRemovedTaskIds =
+             localUnlockedGroupTasks.flatMapTo(HashSet()) { group -> group.tasks.map { it.key.id } }
+         val localRemovedDeskIds =
+             localUnlockedGroupTasks.filterIsInstance<DesktopTask>().mapTo(HashSet()) { it.deskId }
++        val keepTaskIds = keepTaskView?.taskIds?.toSet() ?: emptySet() // upbox: keep focused task
+ 
+         localUnlockedGroupTasks.forEach { removeUnlockedGroupTask(it) }
+ 
+         RecentsModel.INSTANCE.get(recentsView.context).getTasks(RecentsFilterState.EMPTY_FILTER) {
+             allGroupTasks ->
+             allGroupTasks.forEach { groupTask ->
++                if (groupTask.tasks.any { it.key.id in keepTaskIds }) return@forEach // upbox: keep focused task
+                 val alreadyHandled =
+                     if (groupTask is DesktopTask) {
+                         groupTask.deskId in localRemovedDeskIds ||
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 073df3ce2b..4003abf586 100644
+index 073df3ce2b..c7e6a0f386 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -1242,6 +1242,8 @@ public abstract class RecentsView<
@@ -118,7 +179,7 @@ index 073df3ce2b..4003abf586 100644
              if (TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) {
                  lockedTaskViews.add(taskView);
              } else {
-@@ -4449,8 +4459,11 @@ public abstract class RecentsView<
+@@ -4449,8 +4459,12 @@ public abstract class RecentsView<
  
          mPendingAnimation = anim;
          mPendingAnimation.addEndListener(isSuccess -> {
@@ -128,11 +189,12 @@ index 073df3ce2b..4003abf586 100644
 +            if (isSuccess && (!unlockedTaskViews.isEmpty()
 +                    || (excludedTaskView == null && !lockedTaskViews.isEmpty()))) {
 +                mDismissUtils.finishClearAll(unlockedTaskViews,
-+                        !lockedTaskViews.isEmpty() || keepFocused);
++                        !lockedTaskViews.isEmpty() || keepFocused,
++                        excludedTaskView);
              } else if (!isSuccess) {
                  resetTaskVisuals();
              }
-@@ -4459,6 +4472,18 @@ public abstract class RecentsView<
+@@ -4459,6 +4473,18 @@ public abstract class RecentsView<
          return anim;
      }
  
@@ -151,7 +213,7 @@ index 073df3ce2b..4003abf586 100644
      private boolean snapToPageRelative(int delta, boolean cycle,
              TaskGridNavHelper.TaskNavDirection direction) {
          // Set next page if scroll animation is still running, otherwise cannot snap to the
-@@ -4671,6 +4696,7 @@ public abstract class RecentsView<
+@@ -4671,6 +4697,7 @@ public abstract class RecentsView<
          mEmptyMessagePaint.setAlpha(alphaInt);
          mEmptyIcon.setAlpha(alphaInt);
          mActionsView.getContentAlpha().updateValue(mContentAlpha);
