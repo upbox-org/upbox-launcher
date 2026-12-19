@@ -10,7 +10,8 @@ import kotlin.math.abs
 enum class RecentsSwipeDownAction(val storageKey: String) {
     OFF("off"),
     LOCK_TOGGLE("lock_toggle"),
-    SPLIT_SCREEN("split_screen");
+    SPLIT_SCREEN("split_screen"),
+    BLUR_PREVIEW("blur_preview");
 
     companion object {
         @JvmStatic

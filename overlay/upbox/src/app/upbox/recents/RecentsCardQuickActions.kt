@@ -10,27 +10,53 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.PopupMenu
 import android.widget.Toast
+import app.upbox.recents.model.RecentsPreviewBlurPolicy
 import com.android.launcher3.R
 import com.android.quickstep.views.TaskContainer
 import com.android.quickstep.views.TaskView
 import com.android.systemui.shared.recents.model.Task
 
-/** Card-header long-press popup with App info and Force stop quick actions. */
+/** Card-header long-press popup with preview blur, App info and Force stop quick actions. */
 object RecentsCardQuickActions {
     private const val PERMISSION_FORCE_STOP = "android.permission.FORCE_STOP_PACKAGES"
-    private const val MENU_APP_INFO = 1
-    private const val MENU_FORCE_STOP = 2
+    private const val MENU_BLUR_PREVIEW = 1
+    private const val MENU_APP_INFO = 2
+    private const val MENU_FORCE_STOP = 3
 
     @JvmStatic
     fun show(taskView: TaskView, anchor: View, container: TaskContainer?): Boolean {
         anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val context = anchor.context
         val packageName = container?.let { packageNameOf(it.task) }
+        val blurPrefs = RecentsPreviewBlurPrefs.get(context)
+        val blurConfig = blurPrefs.snapshot()
         val popup = PopupMenu(context, anchor)
-        popup.menu.add(0, MENU_APP_INFO, 0, R.string.upbox_recents_action_app_info)
-        popup.menu.add(0, MENU_FORCE_STOP, 1, R.string.upbox_recents_action_force_stop)
+        var order = 0
+        if (blurConfig.blurPreviewsEnabled) {
+            val blurred = RecentsPreviewBlurPolicy.shouldBlur(
+                true,
+                packageName,
+                blurConfig.blurredPackages,
+            )
+            popup.menu.add(
+                0,
+                MENU_BLUR_PREVIEW,
+                order++,
+                if (blurred) {
+                    R.string.upbox_recents_action_unblur_preview
+                } else {
+                    R.string.upbox_recents_action_blur_preview
+                },
+            )
+        }
+        popup.menu.add(0, MENU_APP_INFO, order++, R.string.upbox_recents_action_app_info)
+        popup.menu.add(0, MENU_FORCE_STOP, order, R.string.upbox_recents_action_force_stop)
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                MENU_BLUR_PREVIEW -> {
+                    togglePreviewBlur(context, taskView, packageName)
+                    true
+                }
                 MENU_APP_INFO -> {
                     openAppInfo(context, packageName)
                     true
@@ -44,6 +70,28 @@ object RecentsCardQuickActions {
         }
         runCatching { popup.show() }
         return true
+    }
+
+    private fun togglePreviewBlur(context: Context, taskView: TaskView, packageName: String?) {
+        if (packageName.isNullOrBlank()) {
+            toast(context, R.string.upbox_recents_preview_blur_unavailable)
+            return
+        }
+        val prefs = RecentsPreviewBlurPrefs.get(context)
+        if (!prefs.snapshot().blurPreviewsEnabled) {
+            prefs.setBlurPreviewsEnabled(true)
+        }
+        val nowBlurred = prefs.togglePackage(packageName)
+        RecentsPreviewBlur.applyAll(taskView.recentsView)
+        RecentsAltModeOverlay.refreshAll()
+        toast(
+            context,
+            if (nowBlurred) {
+                R.string.upbox_recents_preview_blurred
+            } else {
+                R.string.upbox_recents_preview_unblurred
+            },
+        )
     }
 
     private fun forceStop(context: Context, taskView: TaskView, packageName: String?) {

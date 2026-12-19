@@ -130,6 +130,7 @@ object RecentsAltModeOverlay {
         private val density = view.resources.displayMetrics.density
         private val prefs = RecentsViewPrefs.get(appContext)
         private val powerPrefs = RecentsPowerPrefs.get(appContext)
+        private val previewBlurPrefs = RecentsPreviewBlurPrefs.get(appContext)
         private val mainHandler = Handler(Looper.getMainLooper())
         private val labels = HashMap<String, String>()
 
@@ -216,6 +217,10 @@ object RecentsAltModeOverlay {
 
         private val powerListener = RecentsPowerListener {
             scheduleRefresh(rebuildEntries = false, geometry = true)
+        }
+
+        private val previewBlurListener = RecentsPreviewBlurListener {
+            scheduleRefresh(rebuildEntries = true, geometry = false)
         }
 
         private val queryWatcher = object : TextWatcher {
@@ -370,6 +375,7 @@ object RecentsAltModeOverlay {
             }
             prefs.addListener(prefsListener)
             powerPrefs.addListener(powerListener)
+            previewBlurPrefs.addListener(previewBlurListener)
             scheduleRefresh(rebuildEntries = true, geometry = true)
         }
 
@@ -378,6 +384,7 @@ object RecentsAltModeOverlay {
             bound = false
             prefs.removeListener(prefsListener)
             powerPrefs.removeListener(powerListener)
+            previewBlurPrefs.removeListener(previewBlurListener)
             mainHandler.removeCallbacks(refreshRunnable)
             mainHandler.removeCallbacks(launchTimeoutRunnable)
             refreshPosted = false

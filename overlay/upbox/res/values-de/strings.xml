@@ -534,4 +534,17 @@
     <string name="upbox_recents_overlay_empty">Keine zuletzt verwendeten Apps</string>
     <string name="upbox_recents_overlay_locked">%1$s ist gesperrt. Zuerst entsperren.</string>
     <string name="upbox_recents_overlay_card_locked">%1$s, gesperrt</string>
+    <!-- upbox: Benutzerspezifische Vorschau-Unschärfe. -->
+    <string name="upbox_recents_blur_previews">Vorschau weichzeichnen</string>
+    <string name="upbox_recents_blur_previews_description">Ausgewählte App-Vorschauen in „Zuletzt verwendet“ weichzeichnen. Kartenkopf lange drücken oder auf einer Karte nach unten wischen, um eine App zu markieren oder die Markierung aufzuheben.</string>
+    <string name="upbox_recents_blur_previews_empty">Noch keine Apps markiert</string>
+    <string name="upbox_recents_blur_remove_app">%1$s aus weichgezeichneten Apps entfernen</string>
+    <string name="upbox_recents_preview_blur_indicator">Vorschau weichgezeichnet</string>
+    <string name="upbox_recents_action_blur_preview">Vorschau weichzeichnen</string>
+    <string name="upbox_recents_action_unblur_preview">Vorschau einblenden</string>
+    <string name="upbox_recents_preview_blurred">Vorschau weichgezeichnet</string>
+    <string name="upbox_recents_preview_unblurred">Vorschau eingeblendet</string>
+    <string name="upbox_recents_preview_blur_auto_enabled">Vorschau weichzeichnen aktiviert: %1$s</string>
+    <string name="upbox_recents_preview_blur_unavailable">Vorschau-Unschärfe ist für diese App nicht verfügbar</string>
+    <string name="upbox_recents_swipe_down_blur_preview">Vorschau weichzeichnen</string>
 </resources>

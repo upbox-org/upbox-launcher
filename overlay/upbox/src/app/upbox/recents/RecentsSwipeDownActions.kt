@@ -5,11 +5,13 @@ import android.content.Intent
 import android.widget.Toast
 import app.lawnchair.overview.LawnchairOverviewActionsView
 import app.lawnchair.util.TaskUtilLockState
+import app.upbox.recents.model.RecentsPreviewBlurPolicy
 import app.upbox.recents.model.RecentsSwipeDownAction
 import com.android.launcher3.R
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
 import com.android.quickstep.views.TaskView
+import com.android.systemui.shared.recents.model.Task
 
 /** Executes the configured swipe-down card action with safe fallbacks. */
 object RecentsSwipeDownActions {
@@ -23,7 +25,49 @@ object RecentsSwipeDownActions {
             RecentsSwipeDownAction.OFF -> Unit
             RecentsSwipeDownAction.LOCK_TOGGLE -> toggleLock(recentsView, taskView)
             RecentsSwipeDownAction.SPLIT_SCREEN -> enterSplitScreen(recentsView, taskView)
+            RecentsSwipeDownAction.BLUR_PREVIEW -> togglePreviewBlur(recentsView, taskView)
         }
+    }
+
+    private fun togglePreviewBlur(recentsView: RecentsView<*, *>, taskView: TaskView) {
+        val context = taskView.context.applicationContext
+        val task = taskView.firstTaskContainer?.task
+            ?: taskView.taskContainers.firstOrNull()?.task
+        val packageName = task?.let { packageNameOf(it) }
+        if (packageName.isNullOrBlank()) {
+            toast(context, R.string.upbox_recents_preview_blur_unavailable)
+            return
+        }
+        val prefs = RecentsPreviewBlurPrefs.get(context)
+        val autoEnabled = !prefs.snapshot().blurPreviewsEnabled
+        if (autoEnabled) {
+            prefs.setBlurPreviewsEnabled(true)
+            prefs.addPackage(packageName)
+        } else {
+            prefs.togglePackage(packageName)
+        }
+        RecentsPreviewBlur.applyAll(recentsView)
+        RecentsAltModeOverlay.refreshAll()
+        val message = if (autoEnabled) {
+            context.getString(
+                R.string.upbox_recents_preview_blur_auto_enabled,
+                appLabel(context, packageName),
+            )
+        } else {
+            val nowBlurred = RecentsPreviewBlurPolicy.shouldBlur(
+                true,
+                packageName,
+                prefs.snapshot().blurredPackages,
+            )
+            context.getString(
+                if (nowBlurred) {
+                    R.string.upbox_recents_preview_blurred
+                } else {
+                    R.string.upbox_recents_preview_unblurred
+                },
+            )
+        }
+        toast(context, message)
     }
 
     private fun toggleLock(recentsView: RecentsView<*, *>, taskView: TaskView) {
@@ -92,6 +136,12 @@ object RecentsSwipeDownActions {
             toast(context, R.string.upbox_recents_swipe_split_unsupported)
         }
     }
+
+    private fun packageNameOf(task: Task): String? =
+        task.key.baseActivity?.packageName
+            ?: task.key.component?.packageName
+            ?: task.key.packageName
+            ?: task.key.baseIntent.component?.packageName
 
     private fun appLabel(context: Context, packageName: String): String =
         runCatching {

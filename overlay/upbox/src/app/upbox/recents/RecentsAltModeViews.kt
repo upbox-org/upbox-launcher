@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.upbox.recents.model.RecentsGridLayoutPolicy
+import app.upbox.recents.model.RecentsPreviewBlurPolicy
 import app.upbox.recents.model.RecentsViewMode
 import com.android.launcher3.R
 import com.android.launcher3.util.CancellableTask
@@ -71,6 +72,7 @@ internal class RecentsAltCardView(context: Context) : FrameLayout(context) {
     private val lockBadge: ImageView
     private val header: LinearLayout
     private val cardBackground: GradientDrawable
+    val blurIndicator: ImageView = RecentsPreviewBlur.createIndicator(context)
     private var boundTaskId: Int = NO_TASK
     private var thumbnailRequest: CancellableTask<*>? = null
     private var iconRequest: CancellableTask<*>? = null
@@ -162,6 +164,10 @@ internal class RecentsAltCardView(context: Context) : FrameLayout(context) {
             header,
             LayoutParams(LayoutParams.MATCH_PARENT, dp(32f), Gravity.TOP),
         )
+        addView(
+            blurIndicator,
+            RecentsPreviewBlur.indicatorLayoutParams(context),
+        )
     }
 
     fun bind(
@@ -189,6 +195,15 @@ internal class RecentsAltCardView(context: Context) : FrameLayout(context) {
             callbacks.onTaskLongClick(entry, view)
             true
         }
+
+        val blurConfig = RecentsPreviewBlurPrefs.get(context).snapshot()
+        val blurred = RecentsPreviewBlurPolicy.shouldBlur(
+            blurConfig.blurPreviewsEnabled,
+            entry.packageName,
+            blurConfig.blurredPackages,
+        )
+        RecentsPreviewBlur.applyThumbnail(thumbnailView, blurred)
+        blurIndicator.visibility = if (blurred) View.VISIBLE else View.GONE
 
         val task = entry.container.task
         val existingThumbnail = entry.container.thumbnail
@@ -236,6 +251,8 @@ internal class RecentsAltCardView(context: Context) : FrameLayout(context) {
         iconRequest?.cancel()
         iconRequest = null
         boundTaskId = NO_TASK
+        RecentsPreviewBlur.applyThumbnail(thumbnailView, false)
+        blurIndicator.visibility = View.GONE
     }
 
     private fun showThumbnail(bitmap: Bitmap) {

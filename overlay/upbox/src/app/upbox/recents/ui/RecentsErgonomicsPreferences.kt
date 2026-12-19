@@ -79,6 +79,9 @@ fun UpboxRecentsErgonomicsControls(
             ListPreferenceEntry(RecentsSwipeDownAction.SPLIT_SCREEN) {
                 stringResource(R.string.upbox_recents_swipe_down_split_screen)
             },
+            ListPreferenceEntry(RecentsSwipeDownAction.BLUR_PREVIEW) {
+                stringResource(R.string.upbox_recents_swipe_down_blur_preview)
+            },
         ),
         value = config.swipeDownAction,
         onValueChange = { prefs.setSwipeDownAction(it) },
