@@ -1,7 +1,9 @@
 package app.upbox.recents
 
 import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy
+import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.RunningTaskUiState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -101,6 +103,139 @@ class RecentsLiveTileRecoveryPolicyTest {
             RecentsLiveTileRecoveryPolicy.shouldKeepPendingInvisibilityFlag(
                 launcherStarted = false,
                 endTargetHome = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `deferred reset is dropped while a gesture or running task is active`() {
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
+                gestureActive = true,
+                runningTaskPresent = false,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
+                gestureActive = false,
+                runningTaskPresent = true,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
+                gestureActive = true,
+                runningTaskPresent = true,
+            ),
+        )
+        assertTrue(
+            RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
+                gestureActive = false,
+                runningTaskPresent = false,
+            ),
+        )
+        assertTrue(
+            RecentsLiveTileRecoveryPolicy.shouldCancelDeferredReset(
+                gestureActive = true,
+                runningTaskPresent = true,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldCancelDeferredReset(
+                gestureActive = false,
+                runningTaskPresent = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `deferred reset keeps live tile state during gesture and clears on real reset`() {
+        val liveTile = RunningTaskUiState(
+            runningTaskIds = setOf(42),
+            showScreenshot = false,
+        )
+        assertEquals(
+            liveTile,
+            RecentsLiveTileRecoveryPolicy.applyDeferredReset(
+                state = liveTile,
+                gestureActive = true,
+                runningTaskPresent = true,
+            ),
+        )
+        assertEquals(
+            liveTile,
+            RecentsLiveTileRecoveryPolicy.applyDeferredReset(
+                state = liveTile,
+                gestureActive = false,
+                runningTaskPresent = true,
+            ),
+        )
+        assertEquals(
+            RunningTaskUiState(runningTaskIds = emptySet(), showScreenshot = true),
+            RecentsLiveTileRecoveryPolicy.applyDeferredReset(
+                state = liveTile,
+                gestureActive = false,
+                runningTaskPresent = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `normal swipe with targets stays live and only cleared animations recover`() {
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldExitLiveTileForRecovery(
+                controllerPresent = true,
+                targetsPresent = true,
+                animationTargetCount = 1,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldExitLiveTileForRecovery(
+                controllerPresent = true,
+                targetsPresent = false,
+                animationTargetCount = 0,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldExitLiveTileForRecovery(
+                controllerPresent = false,
+                targetsPresent = true,
+                animationTargetCount = 0,
+            ),
+        )
+        assertTrue(
+            RecentsLiveTileRecoveryPolicy.shouldExitLiveTileForRecovery(
+                controllerPresent = false,
+                targetsPresent = false,
+                animationTargetCount = 0,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldExitLiveTileForRecovery(
+                controllerPresent = false,
+                targetsPresent = false,
+                animationTargetCount = 2,
+            ),
+        )
+    }
+
+    @Test
+    fun `recovery reloads a missing running task snapshot`() {
+        assertTrue(
+            RecentsLiveTileRecoveryPolicy.needsRunningTaskSnapshotReload(
+                hasRunningTask = true,
+                hasSnapshot = false,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.needsRunningTaskSnapshotReload(
+                hasRunningTask = true,
+                hasSnapshot = true,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.needsRunningTaskSnapshotReload(
+                hasRunningTask = false,
+                hasSnapshot = false,
             ),
         )
     }

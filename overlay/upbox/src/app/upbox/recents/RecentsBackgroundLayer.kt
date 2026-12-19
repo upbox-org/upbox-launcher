@@ -204,6 +204,17 @@ internal class RecentsBackgroundLayer(
             onSwipeUpEnded()
             return
         }
+        // During an app-to-Recents swipe the live app leash can sit behind the Launcher
+        // surface and show through the LiveTile clear hole. Mark content behind before
+        // frame-1 blur/scrim updates so DepthController never marks Launcher opaque or
+        // hides the live app surface behind it.
+        if (fromApp) {
+            runCatching {
+                (launcher as? com.android.launcher3.uioverrides.QuickstepLauncher)
+                    ?.depthController
+                    ?.setHasContentBehindLauncher(true)
+            }
+        }
         val wasActive = liveSwipeActive
         val previousFromApp = liveSwipeFromApp
         val previousProgress = liveSwipeProgress

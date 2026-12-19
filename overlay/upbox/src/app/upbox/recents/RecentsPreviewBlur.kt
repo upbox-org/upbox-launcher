@@ -111,14 +111,14 @@ object RecentsPreviewBlur {
         val blurred = synchronized(stateLock) {
             blurredContainers[thumbnailView]
         } ?: return
-        if (!blurred) return
         val thumbnail = runCatching {
             thumbnailView.findViewById<View>(R.id.task_thumbnail)
         }.getOrNull()
         val liveTile = runCatching {
             thumbnailView.findViewById<View>(R.id.task_thumbnail_live_tile)
         }.getOrNull()
-        syncOverlay(thumbnailView, thumbnail, liveTile, true)
+        setLiveTileSuppressed(liveTile, blurred)
+        syncOverlay(thumbnailView, thumbnail, liveTile, blurred)
     }
 
     @JvmStatic
@@ -223,11 +223,7 @@ object RecentsPreviewBlur {
         setLiveTileSuppressed(liveTile, blurred)
         if (snapshot == null) return
         synchronized(stateLock) {
-            if (blurred) {
-                blurredContainers[snapshot] = true
-            } else {
-                blurredContainers.remove(snapshot)
-            }
+            blurredContainers[snapshot] = blurred
         }
         syncOverlay(snapshot, target, liveTile, blurred)
     }

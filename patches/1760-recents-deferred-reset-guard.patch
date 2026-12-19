@@ -1,0 +1,115 @@
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 198e66aa65..938e67295f 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -723,6 +723,9 @@ public abstract class RecentsView<
+ 
+     private boolean mTaskIconVisible = true;
+     private boolean mRunningTaskShowScreenshot = false;
++    // upbox: begin - cancelable deferred reset for live-tile recovery
++    private final Runnable mUpboxResetRunnable = this::onReset;
++    // upbox: end
+     private float mRunningTaskAttachAlpha;
+ 
+     private boolean mOverviewStateEnabled;
+@@ -2819,10 +2822,17 @@ public abstract class RecentsView<
+         // visible anyway), so defer by a frame to get off the critical path, e.g. app to home.
+         // Defer onto the main thread rather than the view message queue since this will not always
+         // be called in the Recents In Window case.
+-        MAIN_EXECUTOR.getHandler().post(this::onReset);
++        MAIN_EXECUTOR.getHandler().removeCallbacks(mUpboxResetRunnable); // upbox: replace pending deferred reset
++        MAIN_EXECUTOR.getHandler().post(mUpboxResetRunnable); // upbox: cancelable deferred reset
+     }
+ 
+     private void onReset() {
++        // upbox: begin - guard deferred reset race
++        if (!app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
++                isGestureActive(), getRunningTaskView() != null)) {
++            return;
++        }
++        // upbox: end
+         unloadVisibleTaskData(TaskView.FLAG_UPDATE_ALL);
+         setCurrentPage(0);
+         LayoutUtils.setViewEnabled(mActionsView, true);
+@@ -2834,6 +2844,31 @@ public abstract class RecentsView<
+         }
+     }
+ 
++    // upbox: begin - ensure a valid snapshot before showing the static running task card
++    private void upboxReloadRunningTaskSnapshot() {
++        TaskView runningTaskView = getRunningTaskView();
++        if (runningTaskView == null) {
++            return;
++        }
++        boolean hasSnapshot = false;
++        for (TaskContainer container : runningTaskView.getTaskContainers()) {
++            if (container.getThumbnail() != null) {
++                hasSnapshot = true;
++                break;
++            }
++        }
++        if (!app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.needsRunningTaskSnapshotReload(
++                true, hasSnapshot)) {
++            return;
++        }
++        reloadIfNeeded();
++        loadVisibleTaskData(TaskView.FLAG_UPDATE_ALL);
++        if (enableRefactorTaskThumbnail()) {
++            mRecentsViewModel.refreshAllTaskData();
++        }
++    }
++
++    // upbox: end
+     public int getRunningTaskViewId() {
+         return mRunningTaskViewId;
+     }
+@@ -2945,6 +2980,7 @@ public abstract class RecentsView<
+      */
+     public void onGestureAnimationStart(GroupedTaskInfo groupedTaskInfo) {
+         Log.d(TAG, "onGestureAnimationStart - groupedTaskInfo: " + groupedTaskInfo);
++        MAIN_EXECUTOR.getHandler().removeCallbacks(mUpboxResetRunnable); // upbox: cancel stale deferred reset before new gesture
+         mActiveGestureGroupedTaskInfo = groupedTaskInfo;
+ 
+         // This needs to be called before the other states are set since it can create the task view
+@@ -3088,6 +3124,7 @@ public abstract class RecentsView<
+         if (groupedTaskInfo == null) {
+             return;
+         }
++        MAIN_EXECUTOR.getHandler().removeCallbacks(mUpboxResetRunnable); // upbox: cancel stale deferred reset before showing running task
+ 
+         final int runningTaskViewId;
+         TaskView runningTaskView = mUtils.getRunningTaskViewFromGroupTaskInfo(groupedTaskInfo);
+@@ -5986,12 +6023,15 @@ public abstract class RecentsView<
+                 + ", recentsAnimationTargets: " + recentsAnimationTargets);
+         mRecentsAnimationController = recentsAnimationController;
+         if (recentsAnimationTargets == null || recentsAnimationTargets.apps.length == 0) {
+-            if (app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldRecoverClearedTargets( // upbox: cleared targets recover static state
+-                    recentsAnimationController != null, recentsAnimationTargets != null)) { // upbox: no controller or targets
++            int targetCount = recentsAnimationTargets == null ? 0 : recentsAnimationTargets.apps.length; // upbox: cleared target count
++            if (app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldExitLiveTileForRecovery( // upbox: cleared targets recover static state
++                    recentsAnimationController != null, recentsAnimationTargets != null, // upbox: no controller or targets
++                    targetCount)) { // upbox: only fully cleared animation exits live tile
+                 mSplitSelectStateController.setRecentsAnimationRunning(false); // upbox: not running without targets
+                 setEnableDrawingLiveTile(false); // upbox: leave live-tile mode
+                 mBlurUtils.setDrawLiveTileBelowRecents(false); // upbox: stop live-tile blur below Recents
+                 setRunningTaskViewShowScreenshot(true); // upbox: show static snapshots
++                upboxReloadRunningTaskSnapshot(); // upbox: load valid snapshot for recovered card
+             } // upbox: end cleared-target recovery
+             return;
+         }
+@@ -6125,6 +6165,7 @@ public abstract class RecentsView<
+         // At this point, the recents animation is not running and if the animation was canceled
+         // by a display rotation then reset this state to show the screenshot
+         setRunningTaskViewShowScreenshot(true);
++        upboxReloadRunningTaskSnapshot(); // upbox: load valid snapshot before static card
+         // After we finish the recents animation, the current task id should be correctly
+         // reset so that when the task is launched from Overview later, it goes through the
+         // flow of starting a new task instead of finishing recents animation to app. A
+@@ -6606,6 +6647,7 @@ public abstract class RecentsView<
+     public void switchToScreenshot(Runnable onFinishRunnable) {
+         if (mRecentsAnimationController == null) {
+             setRunningTaskViewShowScreenshot(true); // upbox: force static snapshot when controller is gone
++            upboxReloadRunningTaskSnapshot(); // upbox: load valid snapshot when controller is gone
+             if (onFinishRunnable != null) {
+                 onFinishRunnable.run();
+             }

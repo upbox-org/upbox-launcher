@@ -10,6 +10,12 @@ package app.upbox.recents.model
  * was actually heading home so a normal wallpaper-open transition can consume it.
  */
 object RecentsLiveTileRecoveryPolicy {
+    /** Running-task presentation state guarded against deferred reset races. */
+    data class RunningTaskUiState(
+        val runningTaskIds: Set<Int> = emptySet(),
+        val showScreenshot: Boolean = false,
+    )
+
     /** Null or empty animation targets are not a running Recents animation. */
     @JvmStatic
     fun hasAnimationTargets(targetCount: Int): Boolean = targetCount > 0
@@ -29,6 +35,63 @@ object RecentsLiveTileRecoveryPolicy {
     @JvmStatic
     @Suppress("UNUSED_PARAMETER")
     fun shouldCompleteCanceledAnimation(snapshotsAvailable: Boolean): Boolean = true
+
+    /**
+     * A deferred reset must be dropped while a new gesture or running task is active:
+     * clearing runningTaskIds and forcing static screenshot mode before a fresh snapshot
+     * exists renders an empty running-app card.
+     */
+    @JvmStatic
+    fun shouldApplyDeferredReset(
+        gestureActive: Boolean,
+        runningTaskPresent: Boolean,
+    ): Boolean = !gestureActive && !runningTaskPresent
+
+    /** Pending reset callbacks are cancelled when showCurrentTask or a gesture starts. */
+    @JvmStatic
+    fun shouldCancelDeferredReset(
+        gestureActive: Boolean,
+        runningTaskPresent: Boolean,
+    ): Boolean = !shouldApplyDeferredReset(gestureActive, runningTaskPresent)
+
+    /**
+     * Applies the reset transition to the running-task view model only when it cannot
+     * wipe an active gesture or running task; otherwise the current state is preserved.
+     */
+    @JvmStatic
+    fun applyDeferredReset(
+        state: RunningTaskUiState,
+        gestureActive: Boolean,
+        runningTaskPresent: Boolean,
+    ): RunningTaskUiState =
+        if (shouldApplyDeferredReset(gestureActive, runningTaskPresent)) {
+            RunningTaskUiState(runningTaskIds = emptySet(), showScreenshot = true)
+        } else {
+            state
+        }
+
+    /**
+     * Leaving live-tile mode softly requires static snapshot data. When the running task
+     * has no snapshot bitmap yet, task/thumbnail data must be reloaded instead of showing
+     * an empty BackgroundOnly/Uninitialized card.
+     */
+    @JvmStatic
+    fun needsRunningTaskSnapshotReload(
+        hasRunningTask: Boolean,
+        hasSnapshot: Boolean,
+    ): Boolean = hasRunningTask && !hasSnapshot
+
+    /**
+     * Normal app-to-Recents swipes keep a controller and animation targets and therefore
+     * stay in live-tile mode. Only a fully cleared animation exits live-tile mode.
+     */
+    @JvmStatic
+    fun shouldExitLiveTileForRecovery(
+        controllerPresent: Boolean,
+        targetsPresent: Boolean,
+        animationTargetCount: Int,
+    ): Boolean = shouldRecoverClearedTargets(controllerPresent, targetsPresent) &&
+        !hasAnimationTargets(animationTargetCount)
 
     /**
      * Keep the pending wallpaper-open invisibility flag only when Launcher started and
