@@ -46,7 +46,9 @@ object RecentsOneHandedPolicy {
 
     /**
      * Maximum downward offset in pixels before the task card collides with
-     * the action bar or crosses the safe bottom bound.
+     * the action bar or crosses the safe bottom bound. When the optional
+     * Recents icon strip is enabled, [bottomClearancePx] reserves its lifted
+     * headroom so cards stay clear of both bottom bars.
      */
     @JvmStatic
     fun maxAllowedOffsetPx(
@@ -54,10 +56,12 @@ object RecentsOneHandedPolicy {
         actionBarTopPx: Int,
         safeBottomPx: Int,
         gapPx: Int = 0,
+        bottomClearancePx: Int = 0,
     ): Float {
         val gap = gapPx.coerceAtLeast(0)
-        val actionLimit = actionBarTopPx - gap - taskBottomPx
-        val safeLimit = safeBottomPx - gap - taskBottomPx
+        val clearance = bottomClearancePx.coerceAtLeast(0)
+        val actionLimit = actionBarTopPx - gap - clearance - taskBottomPx
+        val safeLimit = safeBottomPx - gap - clearance - taskBottomPx
         return minOf(actionLimit, safeLimit).coerceAtLeast(0).toFloat()
     }
 
@@ -72,12 +76,19 @@ object RecentsOneHandedPolicy {
         safeBottomPx: Int,
         gapPx: Int = 0,
         overviewProgress: Float = 1f,
+        bottomClearancePx: Int = 0,
     ): Float {
         if (!isActive(mode, systemOneHandedActive)) return 0f
         val progress = overviewProgress.coerceIn(0f, 1f)
         if (progress <= 0f) return 0f
         val requested = offsetPx(offsetDp, density)
-        val allowed = maxAllowedOffsetPx(taskBottomPx, actionBarTopPx, safeBottomPx, gapPx)
+        val allowed = maxAllowedOffsetPx(
+            taskBottomPx,
+            actionBarTopPx,
+            safeBottomPx,
+            gapPx,
+            bottomClearancePx,
+        )
         return minOf(requested, allowed) * progress
     }
 }

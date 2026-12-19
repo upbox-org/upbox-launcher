@@ -1,0 +1,235 @@
+package app.upbox.recents
+
+import app.upbox.recents.model.RecentsIconStripPolicy
+import app.upbox.recents.model.RecentsIconStripTask
+import app.upbox.recents.model.RecentsOneHandedMode
+import app.upbox.recents.model.RecentsOneHandedPolicy
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class RecentsIconStripPolicyTest {
+
+    @Test
+    fun `mapTasks preserves Recents order and maps focus and lock state`() {
+        val tasks = listOf(
+            RecentsIconStripTask(10, "com.example.alpha", "Alpha", isLocked = false),
+            RecentsIconStripTask(20, "com.example.beta", "Beta", isLocked = true),
+            RecentsIconStripTask(30, "com.example.gamma", "Gamma", isLocked = false),
+        )
+        val items = RecentsIconStripPolicy.mapTasks(tasks, focusedTaskId = 20)
+
+        assertEquals(3, items.size)
+        assertEquals(listOf(10, 20, 30), items.map { it.taskId })
+        assertEquals(
+            listOf("com.example.alpha", "com.example.beta", "com.example.gamma"),
+            items.map { it.packageName },
+        )
+        assertEquals(listOf("Alpha", "Beta", "Gamma"), items.map { it.contentDescription })
+        assertEquals(listOf(false, true, false), items.map { it.isFocused })
+        assertEquals(listOf(false, true, false), items.map { it.isLocked })
+    }
+
+    @Test
+    fun `mapTasks marks no item focused when the focused task is missing`() {
+        val tasks = listOf(
+            RecentsIconStripTask(1, "pkg.one", "One", isLocked = false),
+            RecentsIconStripTask(2, "pkg.two", "Two", isLocked = true),
+        )
+        assertTrue(RecentsIconStripPolicy.mapTasks(tasks, null).none { it.isFocused })
+        assertTrue(RecentsIconStripPolicy.mapTasks(tasks, 99).none { it.isFocused })
+        assertTrue(RecentsIconStripPolicy.mapTasks(emptyList(), 1).isEmpty())
+    }
+
+    @Test
+    fun `strip height margins and action bar lift follow density`() {
+        val density = 2f
+        assertEquals(96, RecentsIconStripPolicy.heightPx(density))
+        assertEquals(80, RecentsIconStripPolicy.itemSizePx(density))
+        assertEquals(12, RecentsIconStripPolicy.bottomMarginPx(density, 0))
+        assertEquals(72, RecentsIconStripPolicy.bottomMarginPx(density, 60))
+        assertEquals(0, RecentsIconStripPolicy.bottomMarginPx(density, -30) - 12)
+        assertEquals(0, RecentsIconStripPolicy.actionBarLiftPx(false, density))
+        assertEquals(108, RecentsIconStripPolicy.actionBarLiftPx(true, density))
+        assertEquals(
+            2000 - 72 - 96,
+            RecentsIconStripPolicy.stripTopPx(2000, density, navBarInsetPx = 60),
+        )
+    }
+
+    @Test
+    fun `task card clearance stays above lifted action bar and strip`() {
+        val density = 2f
+        val displayHeight = 2400
+        val navInset = 40
+        val taskBottom = 1600
+        val actionsTopMargin = 48
+        val baseActionBarTop = taskBottom + actionsTopMargin
+        val enabled = true
+        val lift = RecentsIconStripPolicy.actionBarLiftPx(enabled, density)
+        val liftedActionBarTop = RecentsIconStripPolicy.liftedActionBarTopPx(
+            baseActionBarTop,
+            enabled,
+            density,
+        )
+        val stripTop = RecentsIconStripPolicy.stripTopPx(displayHeight, density, navInset)
+        val cardGap = 16
+        val safeCardBottom = RecentsIconStripPolicy.safeCardBottomPx(
+            displayHeightPx = displayHeight,
+            density = density,
+            navBarInsetPx = navInset,
+            liftedActionBarTopPx = liftedActionBarTop,
+            enabled = enabled,
+            gapPx = cardGap,
+        )
+        val shift = RecentsIconStripPolicy.taskShiftPx(enabled, density)
+        val shiftedTaskBottom = taskBottom - shift
+
+        assertEquals(108, lift)
+        assertEquals(shift, lift)
+        assertEquals(baseActionBarTop - lift, liftedActionBarTop)
+        assertTrue(shiftedTaskBottom <= safeCardBottom)
+        assertTrue(safeCardBottom <= liftedActionBarTop - cardGap)
+        assertTrue(safeCardBottom < stripTop)
+        assertTrue(shiftedTaskBottom < stripTop)
+        // Disabling the strip restores the stock geometry.
+        assertEquals(0, RecentsIconStripPolicy.taskShiftPx(false, density))
+        assertEquals(
+            baseActionBarTop - cardGap,
+            RecentsIconStripPolicy.safeCardBottomPx(
+                displayHeightPx = displayHeight,
+                density = density,
+                navBarInsetPx = navInset,
+                liftedActionBarTopPx = baseActionBarTop,
+                enabled = false,
+                gapPx = cardGap,
+            ),
+        )
+    }
+
+    @Test
+    fun `safe card bottom respects strip top when the action bar is lower`() {
+        val safeBottom = RecentsIconStripPolicy.safeCardBottomPx(
+            displayHeightPx = 1000,
+            density = 2f,
+            navBarInsetPx = 0,
+            liftedActionBarTopPx = 950,
+            enabled = true,
+            gapPx = 8,
+        )
+        val stripTop = RecentsIconStripPolicy.stripTopPx(1000, 2f, 0)
+        assertEquals(stripTop - 8, safeBottom)
+        assertTrue(safeBottom < stripTop)
+    }
+
+    @Test
+    fun `one handed headroom clears both lifted action bar and strip`() {
+        val density = 2f
+        val displayHeight = 2400
+        val navInset = 40
+        val taskBottom = 1600
+        val liftedActionBarTop = 1540
+        val headroom = RecentsIconStripPolicy.oneHandedHeadroomPx(
+            enabled = true,
+            density = density,
+            displayHeightPx = displayHeight,
+            navBarInsetPx = navInset,
+            baseTaskBottomPx = taskBottom,
+            liftedActionBarTopPx = liftedActionBarTop,
+            gapPx = 8,
+        )
+        val liftedStripTop = RecentsIconStripPolicy.stripTopPx(displayHeight, density, navInset)
+        val effectiveBottom = taskBottom - RecentsIconStripPolicy.taskShiftPx(true, density)
+
+        assertEquals((liftedActionBarTop - 8 - effectiveBottom).toFloat(), headroom)
+        assertTrue(effectiveBottom + headroom <= liftedActionBarTop - 8)
+        assertTrue(effectiveBottom + headroom <= liftedStripTop - 8)
+    }
+
+    @Test
+    fun `RecentsOneHandedPolicy reserves strip bottom clearance`() {
+        val withoutClearance = RecentsOneHandedPolicy.resolveTranslationY(
+            mode = RecentsOneHandedMode.ALWAYS,
+            systemOneHandedActive = false,
+            offsetDp = 100,
+            density = 2f,
+            taskBottomPx = 1000,
+            actionBarTopPx = 1200,
+            safeBottomPx = 1400,
+        )
+        val withClearance = RecentsOneHandedPolicy.resolveTranslationY(
+            mode = RecentsOneHandedMode.ALWAYS,
+            systemOneHandedActive = false,
+            offsetDp = 100,
+            density = 2f,
+            taskBottomPx = 1000,
+            actionBarTopPx = 1200,
+            safeBottomPx = 1400,
+            bottomClearancePx = 150,
+        )
+        assertEquals(200f, withoutClearance)
+        assertEquals(50f, withClearance)
+        assertEquals(
+            50f,
+            RecentsOneHandedPolicy.maxAllowedOffsetPx(
+                taskBottomPx = 1000,
+                actionBarTopPx = 1200,
+                safeBottomPx = 1400,
+                bottomClearancePx = 150,
+            ),
+        )
+        assertEquals(
+            200f,
+            RecentsOneHandedPolicy.maxAllowedOffsetPx(
+                taskBottomPx = 1000,
+                actionBarTopPx = 1200,
+                safeBottomPx = 1400,
+                bottomClearancePx = -50,
+            ),
+        )
+        assertEquals(
+            0f,
+            RecentsOneHandedPolicy.resolveTranslationY(
+                mode = RecentsOneHandedMode.OFF,
+                systemOneHandedActive = true,
+                offsetDp = 100,
+                density = 2f,
+                taskBottomPx = 1000,
+                actionBarTopPx = 1200,
+                safeBottomPx = 1400,
+                bottomClearancePx = 150,
+            ),
+        )
+    }
+
+    @Test
+    fun `strip width grows with items and scrolls to center focus`() {
+        val density = 2f
+        assertEquals(0, RecentsIconStripPolicy.stripContentWidthPx(0, density))
+        val content3 = RecentsIconStripPolicy.stripContentWidthPx(3, density)
+        assertEquals(32 + 3 * 80 + 2 * 8, content3)
+        assertEquals(content3, RecentsIconStripPolicy.stripWidthPx(3, density, 1000))
+        assertEquals(136, RecentsIconStripPolicy.stripWidthPx(3, density, 200))
+        assertEquals(
+            0,
+            RecentsIconStripPolicy.centerScrollX(0, 3, stripWidthPx = 1000, density = density),
+        )
+        assertEquals(76, RecentsIconStripPolicy.centerScrollX(1, 3, 136, density))
+        assertEquals(152, RecentsIconStripPolicy.centerScrollX(2, 3, 136, density))
+        assertEquals(0, RecentsIconStripPolicy.centerScrollX(-1, 3, 136, density))
+        assertEquals(0, RecentsIconStripPolicy.centerScrollX(0, 0, 136, density))
+    }
+
+    @Test
+    fun `fade alpha only shows in Overview when enabled with tasks`() {
+        assertEquals(1f, RecentsIconStripPolicy.fadeAlpha(true, true, true, 1f))
+        assertEquals(0.4f, RecentsIconStripPolicy.fadeAlpha(true, true, true, 0.4f))
+        assertEquals(1f, RecentsIconStripPolicy.fadeAlpha(true, true, true, 2f))
+        assertEquals(0f, RecentsIconStripPolicy.fadeAlpha(false, true, true, 1f))
+        assertEquals(0f, RecentsIconStripPolicy.fadeAlpha(true, false, true, 1f))
+        assertEquals(0f, RecentsIconStripPolicy.fadeAlpha(true, true, false, 1f))
+        assertEquals(0f, RecentsIconStripPolicy.fadeAlpha(true, true, true, 0f))
+        assertFalse(RecentsIconStripPolicy.fadeAlpha(true, true, true, 0f) > 0f)
+    }
+}

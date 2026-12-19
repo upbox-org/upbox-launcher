@@ -1,0 +1,429 @@
+package app.upbox.recents
+
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import app.lawnchair.util.TaskUtilLockState
+import app.upbox.recents.model.RecentsIconStripItem
+import app.upbox.recents.model.RecentsIconStripPolicy
+import app.upbox.recents.model.RecentsIconStripTask
+import com.android.launcher3.InsettableFrameLayout
+import com.android.launcher3.R
+import com.android.quickstep.views.OverviewActionsView
+import com.android.quickstep.views.RecentsView
+import com.android.quickstep.views.TaskContainer
+import com.android.systemui.shared.recents.model.Task
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
+
+/**
+ * Recents-only controller for the slim scrollable App icon quick strip.
+ *
+ * Attached from [RecentsView.init] and refreshed from minimal RecentsView
+ * visibility, progress, layout, page-switch and task-change hooks. The strip
+ * lives in the drag layer bottom, never in the home screen, dock, QSB or app
+ * drawer, and is hidden and non-interactive outside active Overview.
+ */
+object RecentsIconStrip {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val controllers = WeakHashMap<RecentsView<*, *>, Controller>()
+
+    @JvmStatic
+    fun attach(view: RecentsView<*, *>, actionsView: OverviewActionsView<*>) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { attach(view, actionsView) }
+            return
+        }
+        synchronized(controllers) {
+            if (controllers.containsKey(view)) return
+            controllers[view] = Controller(view, actionsView)
+        }
+    }
+
+    @JvmStatic
+    fun onVisibility(view: RecentsView<*, *>, visible: Boolean) {
+        controllerFor(view)?.onWindowVisibility(visible)
+    }
+
+    @JvmStatic
+    fun onOverviewProgress(view: RecentsView<*, *>, progress: Float) {
+        controllerFor(view)?.onOverviewProgress(progress)
+    }
+
+    @JvmStatic
+    fun onPageChanged(view: RecentsView<*, *>) {
+        controllerFor(view)?.scheduleRefresh(center = true)
+    }
+
+    @JvmStatic
+    fun onLayout(view: RecentsView<*, *>) {
+        controllerFor(view)?.onLayout()
+    }
+
+    @JvmStatic
+    fun onTasksChanged(view: RecentsView<*, *>) {
+        controllerFor(view)?.scheduleRefresh(center = false)
+        RecentsOneHanded.onLayout(view)
+    }
+
+    @JvmStatic
+    fun refreshAll() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { refreshAll() }
+            return
+        }
+        val current = synchronized(controllers) { controllers.values.toList() }
+        current.forEach { it.scheduleRefresh(center = false) }
+    }
+
+    @JvmStatic
+    fun isEnabled(context: android.content.Context): Boolean =
+        RecentsPowerPrefs.get(context).snapshot().showIconStrip
+
+    /** Safe bottom system-bar inset of the drag layer hosting Recents. */
+    @JvmStatic
+    fun navBarInset(root: View): Int = insetRect(root).bottom
+
+    @JvmStatic
+    fun insetRect(view: View): Rect {
+        val rect = Rect()
+        if (view is InsettableFrameLayout) {
+            rect.set(view.insets)
+        }
+        val rootInsets = runCatching {
+            ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.systemBars())
+        }.getOrNull()
+        if (rootInsets != null) {
+            rect.left = maxOf(rect.left, rootInsets.left)
+            rect.top = maxOf(rect.top, rootInsets.top)
+            rect.right = maxOf(rect.right, rootInsets.right)
+            rect.bottom = maxOf(rect.bottom, rootInsets.bottom)
+        }
+        return rect
+    }
+
+    private fun controllerFor(view: RecentsView<*, *>): Controller? =
+        synchronized(controllers) { controllers[view] }
+
+    private class Source(
+        val container: TaskContainer,
+        val stripTask: RecentsIconStripTask,
+    )
+
+    private class Controller(
+        view: RecentsView<*, *>,
+        actionsView: OverviewActionsView<*>,
+    ) {
+        private val viewRef = WeakReference(view)
+        private val actionsRef = WeakReference(actionsView)
+        private val appContext = view.context.applicationContext
+        private val density = view.resources.displayMetrics.density
+        private val prefs = RecentsPowerPrefs.get(appContext)
+        private val stripView = RecentsIconStripView(view.context)
+        private val labels = HashMap<String, String>()
+
+        private var bound = false
+        private var showIconStrip = false
+        private var windowVisible = view.windowVisibility == View.VISIBLE
+        private var progress = view.contentAlpha.coerceIn(0f, 1f)
+        private var entries: List<RecentsIconStripView.Entry> = emptyList()
+        private var lastFocusedTaskId: Int? = null
+        private var lastEntriesCount = -1
+        private var lastWidthPx = -1
+        private var refreshPosted = false
+        private var pendingCenter = false
+        private var firstCenter = true
+
+        private val prefsListener = RecentsPowerListener { snapshot ->
+            val changed = showIconStrip != snapshot.showIconStrip
+            showIconStrip = snapshot.showIconStrip
+            if (changed) {
+                actionsRef.get()?.let { updateActionBarTranslation(it) }
+                scheduleRefresh(center = false)
+            }
+        }
+
+        private val attachListener = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                bind()
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                unbind()
+            }
+        }
+
+        private val refreshRunnable = Runnable {
+            refreshPosted = false
+            val center = pendingCenter
+            pendingCenter = false
+            refreshNow(center)
+        }
+
+        init {
+            stripView.onInsetsChanged = {
+                updateStripWidth()
+                scheduleRefresh(center = false)
+            }
+            view.addOnAttachStateChangeListener(attachListener)
+            if (view.isAttachedToWindow) bind()
+        }
+
+        private fun bind() {
+            if (bound) return
+            val view = viewRef.get() ?: return
+            val actions = actionsRef.get() ?: return
+            bound = true
+            prefs.addListener(prefsListener)
+            showIconStrip = prefs.snapshot().showIconStrip
+            windowVisible = view.windowVisibility == View.VISIBLE
+            progress = view.contentAlpha.coerceIn(0f, 1f)
+            firstCenter = true
+            lastFocusedTaskId = null
+            lastEntriesCount = -1
+            lastWidthPx = -1
+            attachStripToHost(actions)
+            updateActionBarTranslation(actions)
+            scheduleRefresh(center = false)
+        }
+
+        private fun unbind() {
+            if (!bound) return
+            bound = false
+            prefs.removeListener(prefsListener)
+            mainHandler.removeCallbacks(refreshRunnable)
+            refreshPosted = false
+            pendingCenter = false
+            (stripView.parent as? ViewGroup)?.removeView(stripView)
+            stripView.clear()
+            stripView.visibility = View.GONE
+            stripView.alpha = 0f
+            entries = emptyList()
+        }
+
+        private fun attachStripToHost(actions: OverviewActionsView<*>) {
+            val parent = actions.parent as? ViewGroup ?: return
+            if (stripView.parent === parent) return
+            (stripView.parent as? ViewGroup)?.removeView(stripView)
+            val height = RecentsIconStripPolicy.heightPx(density)
+            val lp = InsettableFrameLayout.LayoutParams(0, height).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            }
+            val insets = insetRect(parent)
+            lp.leftMargin = insets.left
+            lp.rightMargin = insets.right
+            lp.bottomMargin = RecentsIconStripPolicy.bottomMarginPx(density, insets.bottom)
+            parent.addView(stripView, lp)
+        }
+
+        private fun updateActionBarTranslation(actions: OverviewActionsView<*>) {
+            val enabled = prefs.snapshot().showIconStrip
+            val lift = if (enabled && windowVisible && progress > 0f) {
+                RecentsIconStripPolicy.actionBarLiftPx(true, density)
+            } else {
+                0
+            }
+            val target = -lift.toFloat()
+            if (actions.translationY != target) {
+                actions.translationY = target
+                viewRef.get()?.let { RecentsOneHanded.onLayout(it) }
+            }
+        }
+
+        fun onWindowVisibility(visible: Boolean) {
+            windowVisible = visible
+            if (!visible) {
+                updateVisibility()
+            } else {
+                scheduleRefresh(center = false)
+            }
+        }
+
+        fun onOverviewProgress(value: Float) {
+            val clamped = value.coerceIn(0f, 1f)
+            val wasHidden = progress <= 0f
+            progress = clamped
+            actionsRef.get()?.let { updateActionBarTranslation(it) }
+            if (clamped <= 0f) {
+                updateVisibility()
+                return
+            }
+            if (wasHidden) {
+                scheduleRefresh(center = true)
+            } else {
+                updateVisibility()
+            }
+        }
+
+        fun onLayout() {
+            if (!bound) return
+            updateStripWidth()
+            scheduleRefresh(center = false)
+        }
+
+        fun scheduleRefresh(center: Boolean) {
+            if (!bound) return
+            pendingCenter = pendingCenter || center
+            if (refreshPosted) return
+            refreshPosted = true
+            mainHandler.post(refreshRunnable)
+        }
+
+        private fun refreshNow(forceCenter: Boolean) {
+            if (!bound) return
+            val view = viewRef.get() ?: return
+            val actions = actionsRef.get() ?: return
+            if (stripView.parent == null) attachStripToHost(actions)
+            val enabled = prefs.snapshot().showIconStrip
+            if (showIconStrip != enabled) showIconStrip = enabled
+            val newEntries = if (enabled) buildEntries(view) else emptyList()
+            val changed = entriesDiffer(entries, newEntries)
+            if (changed) {
+                entries = newEntries
+                stripView.submit(entries, ::onEntryClick, ::onEntryLongClick)
+            }
+            updateStripWidth()
+            updateVisibility()
+
+            val focusedIndex = entries.indexOfFirst { it.item.isFocused }
+            val focusedId = entries.getOrNull(focusedIndex)?.item?.taskId
+            val width = stripView.layoutParams?.width ?: 0
+            val focusChanged = focusedId != lastFocusedTaskId
+            val countChanged = entries.size != lastEntriesCount
+            val widthChanged = width != lastWidthPx
+            val visible = stripView.visibility == View.VISIBLE
+            val shouldCenter = focusedIndex >= 0 && visible && (
+                forceCenter || focusChanged || countChanged || widthChanged || firstCenter
+                )
+            if (shouldCenter) {
+                stripView.centerOn(focusedIndex, smooth = !firstCenter)
+                firstCenter = false
+            } else if (entries.isEmpty()) {
+                firstCenter = true
+            }
+            lastFocusedTaskId = focusedId
+            lastEntriesCount = entries.size
+            lastWidthPx = width
+        }
+
+        private fun entriesDiffer(
+            old: List<RecentsIconStripView.Entry>,
+            next: List<RecentsIconStripView.Entry>,
+        ): Boolean {
+            if (old.size != next.size) return true
+            for (i in old.indices) {
+                if (old[i].item != next[i].item || old[i].container !== next[i].container) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        private fun updateStripWidth() {
+            if (stripView.parent == null) return
+            val width = RecentsIconStripPolicy.stripWidthPx(
+                itemCount = entries.size,
+                density = density,
+                availableWidthPx = stripView.availableWidthPx(),
+            )
+            val lp = stripView.layoutParams ?: return
+            if (lp.width != width) {
+                lp.width = width
+                stripView.layoutParams = lp
+            }
+        }
+
+        private fun updateVisibility() {
+            val alpha = RecentsIconStripPolicy.fadeAlpha(
+                enabled = prefs.snapshot().showIconStrip,
+                visible = windowVisible,
+                hasTasks = entries.isNotEmpty(),
+                overviewProgress = progress,
+            )
+            stripView.alpha = alpha
+            val visible = alpha > 0.001f
+            stripView.visibility = if (visible) View.VISIBLE else View.GONE
+            stripView.setInteractive(visible)
+            actionsRef.get()?.let { updateActionBarTranslation(it) }
+        }
+
+        private fun buildEntries(view: RecentsView<*, *>): List<RecentsIconStripView.Entry> {
+            val focusedView = view.currentPageTaskView ?: view.focusedTaskView
+            val focusedTaskId = focusedView?.firstTaskContainer?.task?.key?.id
+            val sources = ArrayList<Source>()
+            val taskViews = runCatching { view.taskViews.toList() }.getOrDefault(emptyList())
+            for (taskView in taskViews) {
+                val containers = runCatching { taskView.taskContainers }.getOrNull() ?: continue
+                for (container in containers) {
+                    val task = container.task
+                    val packageName = packageNameOf(task) ?: continue
+                    val label = appLabel(packageName, task)
+                    val locked = runCatching {
+                        TaskUtilLockState.isTaskLocked(appContext, task)
+                    }.getOrDefault(task.isLocked)
+                    val description = if (locked) {
+                        appContext.getString(R.string.upbox_recents_icon_strip_locked, label)
+                    } else {
+                        label
+                    }
+                    sources += Source(
+                        container = container,
+                        stripTask = RecentsIconStripTask(
+                            taskId = task.key.id,
+                            packageName = packageName,
+                            contentDescription = description,
+                            isLocked = locked,
+                        ),
+                    )
+                }
+            }
+            val items = RecentsIconStripPolicy.mapTasks(
+                tasks = sources.map { it.stripTask },
+                focusedTaskId = focusedTaskId,
+            )
+            return items.mapIndexed { index, item ->
+                RecentsIconStripView.Entry(item, sources[index].container)
+            }
+        }
+
+        private fun packageNameOf(task: Task): String? =
+            task.key.baseActivity?.packageName
+                ?: task.key.component?.packageName
+                ?: task.key.packageName
+                ?: task.key.baseIntent.component?.packageName
+
+        private fun appLabel(packageName: String, task: Task): String {
+            task.title?.takeIf { it.isNotBlank() }?.let { return it }
+            labels[packageName]?.let { return it }
+            val label = runCatching {
+                val manager = appContext.packageManager
+                manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
+            }.getOrDefault(packageName)
+            labels[packageName] = label
+            return label
+        }
+
+        private fun onEntryClick(entry: RecentsIconStripView.Entry) {
+            val view = viewRef.get() ?: return
+            if (view.isSplitSelectionActive) return
+            val focusedView = view.currentPageTaskView ?: view.focusedTaskView
+            if (entry.item.isFocused || entry.taskView === focusedView) {
+                runCatching { entry.taskView.launchWithAnimation() }
+                return
+            }
+            val index = view.indexOfChild(entry.taskView)
+            if (index >= 0) {
+                runCatching { view.snapToPage(index) }
+            }
+        }
+
+        private fun onEntryLongClick(entry: RecentsIconStripView.Entry, anchor: View) {
+            RecentsCardQuickActions.show(entry.taskView, anchor, entry.container)
+        }
+    }
+}

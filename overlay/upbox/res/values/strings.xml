@@ -506,4 +506,8 @@
     <string name="upbox_recents_swipe_unlocked">Unlocked %1$s</string>
     <string name="upbox_recents_swipe_lock_failed">Could not change the lock state</string>
     <string name="upbox_recents_swipe_split_unsupported">This app does not support split screen</string>
+    <!-- upbox: Recents-only App icon quick strip. -->
+    <string name="upbox_recents_show_icon_strip">App icon quick strip</string>
+    <string name="upbox_recents_show_icon_strip_description">Slim scrollable row of open app icons at the bottom of Recents; single tap jumps straight to that app.</string>
+    <string name="upbox_recents_icon_strip_locked">%1$s, locked</string>
 </resources>

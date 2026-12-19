@@ -1,0 +1,72 @@
+diff --git a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
+index 06003faa23..d3bff1086e 100644
+--- a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
++++ b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
+@@ -101,6 +101,7 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
+         lockedAction.setText(if (isLocked) R.string.action_unlock else R.string.action_lock)
+         val iconRes = if (isLocked) R.drawable.ic_unlocked_recents else R.drawable.ic_locked_recents
+         lockedAction.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
++        app.upbox.recents.RecentsIconStrip.refreshAll() // upbox: refresh icon strip lock badges
+     }
+ 
+     override fun setClearAllClickListener(clearAllClickListener: OnClickListener?) {
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index f5ac5d4f9f..8e9d7fff8d 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -1245,6 +1245,7 @@ public abstract class RecentsView<
+         if (visibility == VISIBLE) app.upbox.recents.RecentsInfoBar.refresh(mActionsView); // upbox: refresh info bar on open
+         else app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, 0f); // upbox: hide info bar outside Recents
+         app.upbox.recents.RecentsOneHanded.onVisibility(this, visibility == VISIBLE); // upbox: one-handed card offset
++        app.upbox.recents.RecentsIconStrip.onVisibility(this, visibility == VISIBLE); // upbox: icon strip visibility
+     }
+ 
+     public void init(OverviewActionsView actionsView, SplitSelectStateController splitController,
+@@ -1257,6 +1258,7 @@ public abstract class RecentsView<
+         mSplitSelectStateController = splitController;
+         mDesktopRecentsTransitionController = desktopRecentsTransitionController;
+         mActionsView.setClearAllClickListener(this::dismissAllTasks);
++        app.upbox.recents.RecentsIconStrip.attach(this, actionsView); // upbox: icon strip controller
+     }
+ 
+     public SplitSelectStateController getSplitSelectController() {
+@@ -1357,6 +1359,7 @@ public abstract class RecentsView<
+                 clearAndRecycleTaskView((TaskView) child);
+             }
+             app.upbox.recents.RecentsInfoBar.scheduleRefresh(mActionsView); // upbox: refresh info bar after dismiss
++            app.upbox.recents.RecentsIconStrip.onTasksChanged(this); // upbox: refresh icon strip after dismiss
+         }
+         traceEnd(Trace.TRACE_TAG_APP);
+     }
+@@ -1393,6 +1396,7 @@ public abstract class RecentsView<
+         // child direction back to match system settings.
+         child.setLayoutDirection(mIsRtl ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
+         mActionsView.updateHiddenFlags(HIDDEN_NO_TASKS, false);
++        app.upbox.recents.RecentsIconStrip.onTasksChanged(this); // upbox: refresh icon strip after add
+         updateEmptyMessage();
+         traceEnd(Trace.TRACE_TAG_APP);
+     }
+@@ -4699,6 +4703,7 @@ public abstract class RecentsView<
+         mEmptyIcon.setAlpha(alphaInt);
+         mActionsView.getContentAlpha().updateValue(mContentAlpha);
+         app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, mContentAlpha); // upbox: fade info bar with Overview progress
++        app.upbox.recents.RecentsIconStrip.onOverviewProgress(this, mContentAlpha); // upbox: fade icon strip and lift actions with Overview progress
+         app.upbox.recents.RecentsOneHanded.onOverviewProgress(this, mContentAlpha); // upbox: one-handed card offset
+ 
+         if (alpha > 0) {
+@@ -4885,6 +4890,7 @@ public abstract class RecentsView<
+         setImportantForAccessibility(isModal() ? IMPORTANT_FOR_ACCESSIBILITY_NO
+                 : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+         app.upbox.recents.RecentsOneHanded.onLayout(this); // upbox: one-handed card offset
++        app.upbox.recents.RecentsIconStrip.onLayout(this); // upbox: icon strip layout
+     }
+ 
+     private void updatePivots() {
+@@ -5905,6 +5911,7 @@ public abstract class RecentsView<
+         loadVisibleTaskData(TaskView.FLAG_UPDATE_ALL);
+         updateEnabledOverlays();
+         mActionsView.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false); // upbox: clear scroll gate on settle
++        app.upbox.recents.RecentsIconStrip.onPageChanged(this); // upbox: focus icon strip on page switch
+         if (enableRefactorTaskThumbnail()) {
+             mUtils.updateCentralTask();
+         }

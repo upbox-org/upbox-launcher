@@ -504,4 +504,8 @@
     <string name="upbox_recents_swipe_unlocked">%1$s entsperrt</string>
     <string name="upbox_recents_swipe_lock_failed">Sperrstatus konnte nicht geändert werden</string>
     <string name="upbox_recents_swipe_split_unsupported">Diese App unterstützt keinen geteilten Bildschirm</string>
+    <!-- upbox: Recents-only App icon quick strip. -->
+    <string name="upbox_recents_show_icon_strip">App-Symbol-Schnellleiste</string>
+    <string name="upbox_recents_show_icon_strip_description">Schmale scrollbare Leiste offener App-Symbole unten in „Zuletzt verwendet“; ein Tippen springt direkt zur App.</string>
+    <string name="upbox_recents_icon_strip_locked">%1$s, gesperrt</string>
 </resources>

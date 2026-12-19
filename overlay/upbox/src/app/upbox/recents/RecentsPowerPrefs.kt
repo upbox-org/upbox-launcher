@@ -12,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Immutable Recents power-tools preferences snapshot. */
 data class RecentsPowerSnapshot(
     val showInfoBar: Boolean = false,
+    val showIconStrip: Boolean = false,
     val tipSeenClearAll: Boolean = false,
     val tipSeenLock: Boolean = false,
     val tipSeenScreenshot: Boolean = false,
@@ -73,6 +74,10 @@ class RecentsPowerPrefs private constructor(context: Context) {
         edit { putBoolean(KEY_SHOW_INFO_BAR, enabled) }
     }
 
+    fun setShowIconStrip(enabled: Boolean) {
+        edit { putBoolean(KEY_SHOW_ICON_STRIP, enabled) }
+    }
+
     fun isTipSeen(tip: RecentsLongPressTip): Boolean =
         prefs.getBoolean(tipKey(tip), false)
 
@@ -91,6 +96,7 @@ class RecentsPowerPrefs private constructor(context: Context) {
 
     private fun read(): RecentsPowerSnapshot = RecentsPowerSnapshot(
         showInfoBar = prefs.getBoolean(KEY_SHOW_INFO_BAR, false),
+        showIconStrip = prefs.getBoolean(KEY_SHOW_ICON_STRIP, false),
         tipSeenClearAll = prefs.getBoolean(KEY_TIP_CLEAR_ALL, false),
         tipSeenLock = prefs.getBoolean(KEY_TIP_LOCK, false),
         tipSeenScreenshot = prefs.getBoolean(KEY_TIP_SCREENSHOT, false),
@@ -117,6 +123,7 @@ class RecentsPowerPrefs private constructor(context: Context) {
 
     companion object {
         const val KEY_SHOW_INFO_BAR = "upbox_recents_show_info_bar"
+        const val KEY_SHOW_ICON_STRIP = "upbox_recents_show_icon_strip"
         const val KEY_TIP_CLEAR_ALL = "upbox_recents_tip_clear_all"
         const val KEY_TIP_LOCK = "upbox_recents_tip_lock"
         const val KEY_TIP_SCREENSHOT = "upbox_recents_tip_screenshot"
@@ -124,6 +131,7 @@ class RecentsPowerPrefs private constructor(context: Context) {
 
         private val PREF_KEYS = setOf(
             KEY_SHOW_INFO_BAR,
+            KEY_SHOW_ICON_STRIP,
             KEY_TIP_CLEAR_ALL,
             KEY_TIP_LOCK,
             KEY_TIP_SCREENSHOT,
