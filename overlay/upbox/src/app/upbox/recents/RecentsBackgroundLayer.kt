@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
@@ -15,9 +14,14 @@ import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
+import app.lawnchair.preferences.PreferenceManager
 import app.upbox.recents.model.RecentsBackgroundConfig
 import app.upbox.recents.model.RecentsBackgroundLifecycle
-import app.upbox.recents.model.RecentsBackgroundPolicy
+import app.upbox.recents.model.RecentsBackgroundState
+import app.upbox.recents.model.RecentsBackgroundStyle
+import app.upbox.recents.model.RecentsBackgroundTransition
+import app.upbox.recents.model.RecentsBackgroundTransitionPolicy
+import app.upbox.recents.model.RecentsBackgroundTransitionResult
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
@@ -26,25 +30,20 @@ import com.android.launcher3.views.ScrimView
 import com.android.quickstep.RecentsActivity
 import com.android.quickstep.fallback.RecentsState
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 /**
  * Renders the optional custom Recents background image in an ImageView
  * inserted directly behind the activity's ScrimView. The ScrimView's own
  * background color is drawn over the image, so Background opacity keeps
- * tinting and dimming the image. The layer fades with overview progress and
- * applies a matching blur RenderEffect on Android 12+ (API 31+).
+ * tinting and dimming the image. The layer follows the Recents transition
+ * policy from frame 1 and applies a matching blur RenderEffect on
+ * Android 12+ (API 31+).
  */
 internal class RecentsBackgroundLayer(
     private val scrimView: ScrimView,
 ) : View.OnAttachStateChangeListener, RecentsBackgroundListener {
     private val prefs: RecentsBackgroundPrefs = RecentsBackgroundPrefs.get(scrimView.context)
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lifecycle = RecentsBackgroundLifecycle()
     private val imageView = ImageView(scrimView.context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -60,36 +59,59 @@ internal class RecentsBackgroundLayer(
     private val attached: Boolean get() = lifecycle.attached
     private var launcher: Launcher? = null
     private var recentsActivity: RecentsActivity? = null
-    private var depthDriven = false
-    private var progress = 0f
-    private var progressAnimator: ValueAnimator? = null
-    private var loadJob: Job? = null
-    private var decodedKey: String? = null
     private var loadedBitmap: Bitmap? = null
+    private var decodedKey: String? = null
     private var imageAvailable = false
     private var lastWindowBlurPx = -1
+    private var lastRawScrimColor: Int? = runCatching { scrimView.backgroundColor }.getOrNull()
+    private var overviewScrimRgb: Int? = null
+
+    private var settledState = RecentsBackgroundState.OTHER
+    private var transitionFrom = RecentsBackgroundState.OTHER
+    private var transitionTo = RecentsBackgroundState.OTHER
+    private var inStateTransition = false
+    private var transitionProgress = 0f
+    private var liveSwipeActive = false
+    private var liveSwipeFromApp = false
+    private var liveSwipeProgress = 0f
+    private var progressAnimator: ValueAnimator? = null
+    private var lastDepth: Float? = null
 
     private val launcherStateListener = object : StateManager.StateListener<LauncherState> {
         override fun onStateTransitionStart(toState: LauncherState) {
-            if (!depthDriven) {
-                animateProgress(if (RecentsBackgroundHooks.isOverviewState(toState)) 1f else 0f)
-            }
+            val host = launcher ?: return
+            val from = RecentsBackgroundHooks.mapLauncherState(host.stateManager.currentStableState)
+            RecentsBackgroundHooks.onStateTransitionStart(
+                scrimView,
+                from,
+                RecentsBackgroundHooks.mapLauncherState(toState),
+            )
         }
 
         override fun onStateTransitionComplete(finalState: LauncherState) {
-            if (!depthDriven) {
-                setProgress(if (RecentsBackgroundHooks.isOverviewState(finalState)) 1f else 0f)
-            }
+            RecentsBackgroundHooks.onStateTransitionEnd(
+                scrimView,
+                RecentsBackgroundHooks.mapLauncherState(finalState),
+            )
         }
     }
 
     private val recentsStateListener = object : StateManager.StateListener<RecentsState> {
         override fun onStateTransitionStart(toState: RecentsState) {
-            animateProgress(if (toState.isRecentsViewVisible) 1f else 0f)
+            val host = recentsActivity ?: return
+            val from = RecentsBackgroundHooks.mapRecentsState(host.stateManager.currentStableState)
+            RecentsBackgroundHooks.onStateTransitionStart(
+                scrimView,
+                from,
+                RecentsBackgroundHooks.mapRecentsState(toState),
+            )
         }
 
         override fun onStateTransitionComplete(finalState: RecentsState) {
-            setProgress(if (finalState.isRecentsViewVisible) 1f else 0f)
+            RecentsBackgroundHooks.onStateTransitionEnd(
+                scrimView,
+                RecentsBackgroundHooks.mapRecentsState(finalState),
+            )
         }
     }
 
@@ -100,6 +122,7 @@ internal class RecentsBackgroundLayer(
         prefs.addListener(this)
         scrimView.post { attachImageView() }
         render()
+        refreshHostBlur()
     }
 
     override fun onViewDetachedFromWindow(v: View) {
@@ -108,10 +131,7 @@ internal class RecentsBackgroundLayer(
         unbindHost()
         RecentsBackgroundHooks.unregister(scrimView, this)
         mainHandler.removeCallbacksAndMessages(null)
-        progressAnimator?.cancel()
-        progressAnimator = null
-        loadJob?.cancel()
-        loadJob = null
+        cancelProgressFallback()
         // Never remove imageView from its parent here: onViewDetachedFromWindow can run
         // while the parent ViewGroup is iterating its children during Activity teardown or
         // relaunch, and parent.removeView(imageView) then crashes with dispatchDetachedFromWindow
@@ -122,25 +142,185 @@ internal class RecentsBackgroundLayer(
         }
         imageView.alpha = 0f
         imageView.visibility = View.INVISIBLE
-        loadedBitmap?.takeIf { !it.isRecycled }?.recycle()
+        // The bitmap is owned by the RecentsBackgroundImage cache and must not be recycled here.
         loadedBitmap = null
         decodedKey = null
         imageAvailable = false
+        settledState = RecentsBackgroundState.OTHER
+        inStateTransition = false
+        transitionProgress = 0f
+        liveSwipeActive = false
+        liveSwipeProgress = 0f
+        lastDepth = null
     }
 
     override fun onRecentsBackgroundChanged(config: RecentsBackgroundConfig) {
         postRender()
     }
 
-    /** Updated from DepthController while the launcher overview is active. */
-    fun setOverviewProgress(newProgress: Float) {
-        depthDriven = true
-        runOnMain {
-            progressAnimator?.cancel()
-            progressAnimator = null
-            progress = newProgress.coerceIn(0f, 1f)
+    internal fun onStateTransitionStart(
+        from: RecentsBackgroundState,
+        to: RecentsBackgroundState,
+    ) {
+        cancelProgressFallback()
+        transitionFrom = from
+        transitionTo = to
+        inStateTransition = true
+        val transition = RecentsBackgroundTransitionPolicy.transitionFor(from, to)
+        transitionProgress = when (transition) {
+            RecentsBackgroundTransition.HOME_TO_RECENTS -> 0f
+            RecentsBackgroundTransition.RECENTS_TO_HOME,
+            RecentsBackgroundTransition.APP_TO_RECENTS,
+            RecentsBackgroundTransition.RECENTS,
+            RecentsBackgroundTransition.RECENTS_TO_APP,
+            -> 1f
+            else -> 0f
+        }
+        when (transition) {
+            RecentsBackgroundTransition.HOME_TO_RECENTS -> startProgressFallback(1f)
+            RecentsBackgroundTransition.RECENTS_TO_HOME -> startProgressFallback(0f)
+            else -> Unit
+        }
+        render()
+        refreshHostBlur()
+    }
+
+    internal fun onStateTransitionEnd(finalState: RecentsBackgroundState) {
+        cancelProgressFallback()
+        inStateTransition = false
+        settledState = finalState
+        transitionProgress = if (finalState == RecentsBackgroundState.OVERVIEW) 1f else 0f
+        liveSwipeActive = false
+        liveSwipeProgress = 0f
+        render()
+        refreshHostBlur()
+    }
+
+    internal fun onSwipeUpProgress(
+        fromApp: Boolean,
+        goingHome: Boolean,
+        progress: Float,
+    ) {
+        if (goingHome) {
+            onSwipeUpEnded()
+            return
+        }
+        val wasActive = liveSwipeActive
+        val previousFromApp = liveSwipeFromApp
+        val previousProgress = liveSwipeProgress
+        val nextProgress = progress.coerceIn(0f, 1f)
+        liveSwipeActive = true
+        liveSwipeFromApp = fromApp
+        liveSwipeProgress = nextProgress
+        val changed = !wasActive ||
+            previousFromApp != fromApp ||
+            (!fromApp && previousProgress != nextProgress)
+        if (changed) {
+            render()
+            if (!fromApp || !wasActive || previousFromApp != fromApp) {
+                refreshHostBlur()
+            }
+        }
+    }
+
+    internal fun onSwipeUpEnded() {
+        if (!liveSwipeActive) return
+        liveSwipeActive = false
+        liveSwipeProgress = 0f
+        render()
+        refreshHostBlur()
+    }
+
+    /** Updated from BaseDepthControllerImpl while the launcher depth changes. */
+    internal fun onDepthUpdate(depth: Float, overviewDepth: Float) {
+        val previous = lastDepth
+        lastDepth = depth
+        if (previous == null || previous == depth) return
+        if (liveSwipeActive || !inStateTransition || overviewDepth <= 0f) return
+        val transition = RecentsBackgroundTransitionPolicy.transitionFor(
+            transitionFrom,
+            transitionTo,
+        )
+        if (transition != RecentsBackgroundTransition.HOME_TO_RECENTS &&
+            transition != RecentsBackgroundTransition.RECENTS_TO_HOME
+        ) {
+            return
+        }
+        val next = (depth / overviewDepth).coerceIn(0f, 1f)
+        if (next != transitionProgress) {
+            transitionProgress = next
+            cancelProgressFallback()
             render()
         }
+    }
+
+    internal fun resolvePolicy(): RecentsBackgroundTransitionResult {
+        val config = prefs.snapshot()
+        val (opacityEnabled, customOpacity) = readCustomOpacity()
+        val style = RecentsBackgroundStyle(
+            customBackgroundImageEnabled = config.customBackgroundImageEnabled,
+            imageAvailable = imageAvailable,
+            customBlurEnabled = config.customBlurEnabled,
+            blurStrengthPercent = config.blurStrength,
+            customOpacityEnabled = opacityEnabled,
+            customOpacity = customOpacity,
+        )
+        val (transition, progress) = currentTransitionAndProgress()
+        return RecentsBackgroundTransitionPolicy.resolve(transition, progress, style)
+    }
+
+    internal fun adjustScrimColor(color: Int): Int {
+        lastRawScrimColor = color
+        val result = resolvePolicy()
+        val opacityOverride = result.scrimOpacityOverride ?: return color
+        val rgb = overviewScrimRgb() ?: (color and 0x00FFFFFF)
+        val alpha = (opacityOverride.coerceIn(0f, 1f) * 255f).roundToInt()
+        return (rgb and 0x00FFFFFF) or (alpha shl 24)
+    }
+
+    private fun currentTransitionAndProgress(): Pair<RecentsBackgroundTransition, Float> {
+        if (liveSwipeActive) {
+            return if (liveSwipeFromApp) {
+                RecentsBackgroundTransition.LIVE_SWIPE_UP_FROM_APP to 1f
+            } else {
+                RecentsBackgroundTransition.LIVE_SWIPE_UP_FROM_HOME to liveSwipeProgress
+            }
+        }
+        if (inStateTransition) {
+            val transition = RecentsBackgroundTransitionPolicy.transitionFor(
+                transitionFrom,
+                transitionTo,
+            )
+            return transition to transitionProgress
+        }
+        return if (settledState == RecentsBackgroundState.OVERVIEW) {
+            RecentsBackgroundTransition.RECENTS to 1f
+        } else {
+            RecentsBackgroundTransition.INACTIVE to 0f
+        }
+    }
+
+    private fun readCustomOpacity(): Pair<Boolean, Float> = runCatching {
+        val prefs = PreferenceManager.getInstance(scrimView.context)
+        val enabled = prefs.recentsTranslucentBackground.get()
+        val opacity = prefs.recentsTranslucentBackgroundAlpha.get()
+        enabled to opacity
+    }.getOrDefault(false to 0.5f)
+
+    private fun overviewScrimRgb(): Int? {
+        overviewScrimRgb?.let { return it }
+        val color = when {
+            launcher != null -> runCatching {
+                LauncherState.OVERVIEW.getWorkspaceScrimColor(launcher!!).backgroundColor
+            }.getOrNull()
+            recentsActivity != null -> runCatching {
+                RecentsState.DEFAULT.getScrimColor(recentsActivity!!).backgroundColor
+            }.getOrNull()
+            else -> null
+        } ?: return null
+        val rgb = color and 0x00FFFFFF
+        overviewScrimRgb = rgb
+        return rgb
     }
 
     private fun bindHost() {
@@ -151,21 +331,22 @@ internal class RecentsBackgroundLayer(
                 is Launcher -> {
                     launcher = host
                     host.stateManager.addStateListener(launcherStateListener)
-                    if (!depthDriven) {
-                        progress = if (
-                            RecentsBackgroundHooks.isOverviewState(host.stateManager.state)
-                        ) {
-                            1f
-                        } else {
-                            0f
-                        }
-                    }
+                    settledState = RecentsBackgroundHooks.mapLauncherState(host.stateManager.state)
+                    inStateTransition = false
+                    transitionProgress =
+                        if (settledState == RecentsBackgroundState.OVERVIEW) 1f else 0f
+                    lastDepth = null
+                    overviewScrimRgb = null
                     return
                 }
                 is RecentsActivity -> {
                     recentsActivity = host
                     host.stateManager.addStateListener(recentsStateListener)
-                    progress = if (host.stateManager.state.isRecentsViewVisible) 1f else 0f
+                    settledState = RecentsBackgroundHooks.mapRecentsState(host.stateManager.state)
+                    inStateTransition = false
+                    transitionProgress =
+                        if (settledState == RecentsBackgroundState.OVERVIEW) 1f else 0f
+                    overviewScrimRgb = null
                     return
                 }
             }
@@ -179,6 +360,7 @@ internal class RecentsBackgroundLayer(
         recentsActivity?.stateManager?.removeStateListener(recentsStateListener)
         recentsActivity = null
         lastWindowBlurPx = -1
+        overviewScrimRgb = null
     }
 
     private fun attachImageView() {
@@ -200,33 +382,28 @@ internal class RecentsBackgroundLayer(
         render()
     }
 
-    private fun animateProgress(target: Float) {
-        if (!attached) {
-            progress = target
-            return
-        }
-        progressAnimator?.cancel()
-        val clamped = target.coerceIn(0f, 1f)
-        if (progress == clamped) {
+    private fun startProgressFallback(target: Float) {
+        cancelProgressFallback()
+        val animator = ValueAnimator.ofFloat(transitionProgress, target)
+        animator.duration = 250L
+        animator.interpolator = AccelerateDecelerateInterpolator()
+        animator.addUpdateListener {
+            transitionProgress = (it.animatedValue as Float).coerceIn(0f, 1f)
             render()
-            return
+            refreshHostBlur()
         }
-        progressAnimator = ValueAnimator.ofFloat(progress, clamped).apply {
-            duration = 250L
-            interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener {
-                progress = (it.animatedValue as Float).coerceIn(0f, 1f)
-                render()
-            }
-            start()
-        }
+        progressAnimator = animator
+        animator.start()
     }
 
-    private fun setProgress(target: Float) {
+    private fun cancelProgressFallback() {
         progressAnimator?.cancel()
         progressAnimator = null
-        progress = target.coerceIn(0f, 1f)
-        render()
+    }
+
+    private fun refreshHostBlur() {
+        val host = launcher as? com.android.launcher3.uioverrides.QuickstepLauncher ?: return
+        runCatching { host.depthController?.refreshDepthAndBlur() }
     }
 
     private fun postRender() {
@@ -237,85 +414,56 @@ internal class RecentsBackgroundLayer(
         }
     }
 
-    private fun runOnMain(block: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            block()
-        } else {
-            mainHandler.post(block)
-        }
-    }
-
     private fun render() {
         if (!attached) return
         val config = prefs.snapshot()
         val file = prefs.imageFile()
         val fileExists = file.isFile && file.length() > 0L
-        val shouldDecode = config.customBackgroundImageEnabled && fileExists
-        if (!fileExists) {
+        if (!config.customBackgroundImageEnabled || !fileExists) {
             clearImage()
-        } else if (shouldDecode) {
-            ensureImageLoaded(config, file)
+        } else {
+            ensureImageLoaded(file)
         }
-        val alpha = RecentsBackgroundPolicy.imageLayerAlpha(
-            customBackgroundImageEnabled = config.customBackgroundImageEnabled,
-            imageAvailable = imageAvailable,
-            overviewProgress = progress,
-        )
-        imageView.alpha = alpha
-        imageView.visibility = if (alpha > 0f) View.VISIBLE else View.INVISIBLE
+        val result = resolvePolicy()
+        imageView.alpha = result.imageAlpha
+        imageView.visibility = if (result.imageAlpha > 0f) View.VISIBLE else View.INVISIBLE
 
         val hostIsLauncher = launcher != null
-        val blurRadius = RecentsBackgroundPolicy.imageBlurRadiusPx(
-            maxBlurRadiusPx = maxBlurRadiusPx,
-            overviewProgress = progress,
-            customBlurEnabled = config.customBlurEnabled,
-            blurStrengthPercent = config.blurStrength,
-            keepStockBlurWhenDisabled = hostIsLauncher,
-        )
+        val blurRadius = when {
+            result.blurOverride != null -> maxBlurRadiusPx * result.blurOverride
+            hostIsLauncher -> maxBlurRadiusPx * result.intensity
+            else -> 0f
+        }
         applyImageBlur(blurRadius)
-        updateRecentsWindowBlur(config, alpha > 0f)
+        refreshScrimColor()
+        updateRecentsWindowBlur(result, result.imageAlpha > 0f)
+    }
+
+    private fun refreshScrimColor() {
+        val raw = lastRawScrimColor ?: return
+        scrimView.setBackgroundColor(raw)
     }
 
     private fun clearImage() {
-        loadJob?.cancel()
-        loadJob = null
         decodedKey = null
         imageAvailable = false
         if (imageView.drawable != null) imageView.setImageDrawable(null)
-        loadedBitmap?.takeIf { !it.isRecycled }?.recycle()
         loadedBitmap = null
+        RecentsBackgroundImage.evict(prefs.imageFile())
     }
 
-    private fun ensureImageLoaded(config: RecentsBackgroundConfig, file: java.io.File) {
-        val key = "${config.imageVersion}:${file.lastModified()}:${file.length()}"
+    private fun ensureImageLoaded(file: java.io.File) {
+        val key = RecentsBackgroundImage.cacheKey(file)
         if (key == decodedKey) return
+        val bitmap = RecentsBackgroundImage.loadBitmap(file)
         decodedKey = key
-        imageAvailable = false
-        loadJob?.cancel()
-        val loadGeneration = lifecycle.attachGeneration
-        loadJob = scope.launch {
-            val bitmap = runCatching {
-                BitmapFactory.decodeFile(file.absolutePath)
-            }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
-            runOnMain {
-                if (lifecycle.isStaleLoad(loadGeneration) || decodedKey != key) {
-                    bitmap?.takeIf { !it.isRecycled }?.recycle()
-                    return@runOnMain
-                }
-                val previous = loadedBitmap
-                loadedBitmap = bitmap
-                imageAvailable = bitmap != null
-                if (bitmap != null) {
-                    imageView.setImageBitmap(bitmap)
-                    imageView.scaleType = ImageView.ScaleType.CENTER_CROP
-                } else {
-                    imageView.setImageDrawable(null)
-                }
-                if (previous !== bitmap) {
-                    previous?.takeIf { !it.isRecycled }?.recycle()
-                }
-                render()
-            }
+        loadedBitmap = bitmap
+        imageAvailable = bitmap != null
+        if (bitmap != null) {
+            imageView.setImageBitmap(bitmap)
+            imageView.scaleType = ImageView.ScaleType.CENTER_CROP
+        } else {
+            imageView.setImageDrawable(null)
         }
     }
 
@@ -329,19 +477,16 @@ internal class RecentsBackgroundLayer(
         imageView.setRenderEffect(effect)
     }
 
-    private fun updateRecentsWindowBlur(config: RecentsBackgroundConfig, imageVisible: Boolean) {
+    private fun updateRecentsWindowBlur(
+        result: RecentsBackgroundTransitionResult,
+        imageVisible: Boolean,
+    ) {
         val activity = recentsActivity ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val radiusPx = if (imageVisible) {
             0f
         } else {
-            RecentsBackgroundPolicy.imageBlurRadiusPx(
-                maxBlurRadiusPx = maxBlurRadiusPx,
-                overviewProgress = progress,
-                customBlurEnabled = config.customBlurEnabled,
-                blurStrengthPercent = config.blurStrength,
-                keepStockBlurWhenDisabled = false,
-            )
+            maxBlurRadiusPx * (result.blurOverride ?: 0f)
         }.roundToInt()
         if (radiusPx == lastWindowBlurPx) return
         lastWindowBlurPx = radiusPx

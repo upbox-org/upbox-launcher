@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- upbox: deutsche Recents-Strings für values-de-rDE. -->
+<resources>
+    <string name="custom_translucent_background_alpha_label">Eigene Hintergrunddeckkraft</string>
+</resources>

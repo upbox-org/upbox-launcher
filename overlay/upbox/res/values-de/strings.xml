@@ -446,6 +446,7 @@
     <string name="upbox_recents_diag_disabled">Deaktiviert</string>
     <string name="upbox_recents_controls_locked">Die Anpassung von „Zuletzt verwendet“ ist gesperrt, bis Wobblechair der aktive Anbieter für „Zuletzt verwendet“ ist. Nach Änderungen an Modul oder Berechtigungen den Status aktualisieren.</string>
     <!-- upbox: Benutzerdefinierte Unschärfe und Bild für Zuletzt verwendet. -->
+    <string name="custom_translucent_background_alpha_label">Eigene Hintergrunddeckkraft</string>
     <string name="upbox_recents_custom_blur">Benutzerdefinierte Hintergrundunschärfe</string>
     <string name="upbox_recents_blur_strength">Unschärfe</string>
     <string name="upbox_recents_custom_image">Benutzerdefiniertes Hintergrundbild</string>

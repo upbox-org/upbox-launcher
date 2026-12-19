@@ -14,8 +14,63 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 
-/** Imports and deletes the internal Recents background image file. */
+/** Imports, caches, evicts and deletes the internal Recents background image file. */
 object RecentsBackgroundImage {
+    private data class CachedBitmap(val key: String, val bitmap: Bitmap)
+
+    private var cached: CachedBitmap? = null
+
+    /** Cache key based on the file path plus lastModified and size. */
+    @Synchronized
+    fun cacheKey(file: File): String =
+        "${file.absolutePath}:${file.lastModified()}:${file.length()}"
+
+    /**
+     * Returns the decoded WebP bitmap synchronously from the in-memory cache, decoding and
+     * caching it on a miss. Keeps frame 1 of the Recents transition free of async pop-in.
+     */
+    @Synchronized
+    fun loadBitmap(file: File): Bitmap? {
+        if (!file.isFile || file.length() <= 0L) {
+            cached = null
+            return null
+        }
+        val key = cacheKey(file)
+        val current = cached
+        if (current != null && current.key == key && !current.bitmap.isRecycled) {
+            return current.bitmap
+        }
+        val decoded = runCatching {
+            BitmapFactory.decodeFile(file.absolutePath)
+        }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
+        cached = decoded?.let { CachedBitmap(key, it) }
+        return decoded
+    }
+
+    /** Returns the cached bitmap without decoding when the file key is unchanged. */
+    @Synchronized
+    fun cachedBitmap(file: File): Bitmap? {
+        if (!file.isFile || file.length() <= 0L) {
+            cached = null
+            return null
+        }
+        val current = cached ?: return null
+        if (current.key != cacheKey(file)) {
+            cached = null
+            return null
+        }
+        return current.bitmap.takeIf { !it.isRecycled }
+    }
+
+    /** Drops the cached decoded bitmap for [file] (or the current entry when null). */
+    @Synchronized
+    fun evict(file: File? = null) {
+        val current = cached ?: return
+        if (file == null || current.key.startsWith("${file.absolutePath}:")) {
+            cached = null
+        }
+    }
+
     /**
      * Reads [uri] on a background thread, downsamples it to at most
      * [RecentsBackgroundPolicy.MAX_IMAGE_SIDE] px on the longer side, applies
@@ -87,7 +142,13 @@ object RecentsBackgroundImage {
                 temp.delete()
                 if (!copied) return null
             }
-            if (destination.isFile && destination.length() > 0L) displayName else null
+            val savedName = if (destination.isFile && destination.length() > 0L) displayName else null
+            if (savedName != null) {
+                bitmap.takeIf { !it.isRecycled }?.recycle()
+                bitmap = null
+                loadBitmap(destination)
+            }
+            savedName
         } catch (_: Throwable) {
             temp.delete()
             null
@@ -98,7 +159,9 @@ object RecentsBackgroundImage {
 
     fun delete(context: Context) {
         runCatching {
-            File(context.applicationContext.filesDir, RecentsBackgroundPolicy.IMAGE_FILE_NAME).delete()
+            val file = File(context.applicationContext.filesDir, RecentsBackgroundPolicy.IMAGE_FILE_NAME)
+            file.delete()
+            evict(file)
         }
     }
 
