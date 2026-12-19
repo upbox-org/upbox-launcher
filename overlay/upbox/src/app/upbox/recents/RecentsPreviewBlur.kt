@@ -35,6 +35,10 @@ object RecentsPreviewBlur {
 
     private val activeViews = WeakHashMap<TaskView, Boolean>()
     private val scrimStates = WeakHashMap<View, ScrimState>()
+    private val blurredContainers = WeakHashMap<View, Boolean>()
+    private val suppressedLiveTiles = WeakHashMap<View, Boolean>()
+    private val frostedOverlays = WeakHashMap<View, View>()
+    private val stateLock = Any()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var listenerRegistered = false
 
@@ -94,6 +98,27 @@ object RecentsPreviewBlur {
                 }
             }
         }
+    }
+
+    /** LiveTileView hook: marked packages must not clear-punch a live surface hole. */
+    @JvmStatic
+    fun isLiveTileDrawSuppressed(view: View): Boolean =
+        synchronized(stateLock) { suppressedLiveTiles.containsKey(view) }
+
+    /** TaskThumbnailView hook: refresh the frost cover after LiveTile/snapshot state changes. */
+    @JvmStatic
+    fun onThumbnailStateChanged(thumbnailView: View) {
+        val blurred = synchronized(stateLock) {
+            blurredContainers[thumbnailView]
+        } ?: return
+        if (!blurred) return
+        val thumbnail = runCatching {
+            thumbnailView.findViewById<View>(R.id.task_thumbnail)
+        }.getOrNull()
+        val liveTile = runCatching {
+            thumbnailView.findViewById<View>(R.id.task_thumbnail_live_tile)
+        }.getOrNull()
+        syncOverlay(thumbnailView, thumbnail, liveTile, true)
     }
 
     @JvmStatic
@@ -165,7 +190,7 @@ object RecentsPreviewBlur {
                 config.blurredPackages,
             )
             if (blurred) blurredAny = true
-            thumbnailTarget(container)?.let { applyThumbnail(it, blurred) }
+            applyContainer(container, blurred)
         }
         setTaskIndicator(taskView, blurredAny)
     }
@@ -174,9 +199,110 @@ object RecentsPreviewBlur {
         val containers = runCatching { taskView.taskContainers }.getOrNull()
         containers?.forEach { container ->
             thumbnailTarget(container)?.let { applyThumbnail(it, false) }
+            val snapshot = snapshotView(container)
+            val liveTile = snapshot?.let {
+                runCatching { it.findViewById<View>(R.id.task_thumbnail_live_tile) }.getOrNull()
+            }
+            setLiveTileSuppressed(liveTile, false)
+            if (snapshot != null) {
+                synchronized(stateLock) { blurredContainers.remove(snapshot) }
+                hideOverlay(snapshot)
+            }
         }
         taskView.findViewById<ImageView>(R.id.upbox_recents_blur_indicator)?.visibility =
             View.GONE
+    }
+
+    private fun applyContainer(container: TaskContainer, blurred: Boolean) {
+        val target = thumbnailTarget(container)
+        if (target != null) applyThumbnail(target, blurred)
+        val snapshot = snapshotView(container)
+        val liveTile = snapshot?.let {
+            runCatching { it.findViewById<View>(R.id.task_thumbnail_live_tile) }.getOrNull()
+        }
+        setLiveTileSuppressed(liveTile, blurred)
+        if (snapshot == null) return
+        synchronized(stateLock) {
+            if (blurred) {
+                blurredContainers[snapshot] = true
+            } else {
+                blurredContainers.remove(snapshot)
+            }
+        }
+        syncOverlay(snapshot, target, liveTile, blurred)
+    }
+
+    private fun setLiveTileSuppressed(liveTile: View?, suppressed: Boolean) {
+        if (liveTile == null) return
+        synchronized(stateLock) {
+            if (suppressed) {
+                suppressedLiveTiles[liveTile] = true
+            } else {
+                suppressedLiveTiles.remove(liveTile)
+            }
+        }
+    }
+
+    private fun syncOverlay(
+        snapshot: View,
+        thumbnail: View?,
+        liveTile: View?,
+        blurred: Boolean,
+    ) {
+        val container = snapshot as? ViewGroup ?: return
+        val overlay = if (blurred) ensureOverlay(container, liveTile) else frostedOverlays[container]
+        if (overlay == null) return
+        val liveTileVisible = liveTile?.visibility == View.VISIBLE
+        val snapshotDrawn = thumbnail != null &&
+            thumbnail.visibility == View.VISIBLE &&
+            (thumbnail as? ImageView)?.drawable != null
+        val show = RecentsPreviewBlurPolicy.needsFrostedOverlay(
+            blurred,
+            liveTileVisible,
+            snapshotDrawn,
+        )
+        val target = if (show) View.VISIBLE else View.GONE
+        if (overlay.visibility != target) overlay.visibility = target
+        if (show) {
+            overlay.setBackgroundColor(RecentsPreviewBlurPolicy.FROSTED_OVERLAY_COLOR)
+        }
+    }
+
+    private fun ensureOverlay(container: ViewGroup, liveTile: View?): View {
+        synchronized(stateLock) { frostedOverlays[container] }?.let { existing ->
+            if (existing.parent === container) return existing
+        }
+        val overlay = View(container.context).apply {
+            visibility = View.GONE
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val anchor = container.findViewById<View>(R.id.task_thumbnail_scrim)
+        val index = if (anchor != null && anchor.parent === container) {
+            container.indexOfChild(anchor)
+        } else {
+            val liveIndex = liveTile
+                ?.takeIf { it.parent === container }
+                ?.let { container.indexOfChild(it) } ?: -1
+            if (liveIndex >= 0) liveIndex + 1 else container.childCount
+        }.coerceIn(0, container.childCount)
+        container.addView(
+            overlay,
+            index,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        synchronized(stateLock) { frostedOverlays[container] = overlay }
+        return overlay
+    }
+
+    private fun hideOverlay(snapshot: View) {
+        synchronized(stateLock) { frostedOverlays[snapshot] }?.let {
+            if (it.visibility != View.GONE) it.visibility = View.GONE
+        }
     }
 
     private fun setTaskIndicator(taskView: TaskView, visible: Boolean) {
@@ -194,6 +320,9 @@ object RecentsPreviewBlur {
         val target = if (visible) View.VISIBLE else View.GONE
         if (indicator.visibility != target) indicator.visibility = target
     }
+
+    private fun snapshotView(container: TaskContainer): View? =
+        runCatching { container.snapshotView }.getOrNull()
 
     private fun thumbnailTarget(container: TaskContainer): View? =
         runCatching {

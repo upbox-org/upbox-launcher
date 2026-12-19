@@ -122,6 +122,72 @@ class RecentsPreviewBlurPolicyTest {
     }
 
     @Test
+    fun `marked packages suppress live tile punching only while enabled`() {
+        val marked = setOf("com.example.bank")
+        assertTrue(
+            RecentsPreviewBlurPolicy.shouldSuppressLiveTile(
+                masterEnabled = true,
+                packageName = "com.example.bank",
+                blurredPackages = marked,
+            ),
+        )
+        assertFalse(
+            RecentsPreviewBlurPolicy.shouldSuppressLiveTile(
+                masterEnabled = false,
+                packageName = "com.example.bank",
+                blurredPackages = marked,
+            ),
+        )
+        assertFalse(
+            RecentsPreviewBlurPolicy.shouldSuppressLiveTile(
+                masterEnabled = true,
+                packageName = "com.example.other",
+                blurredPackages = marked,
+            ),
+        )
+        assertFalse(
+            RecentsPreviewBlurPolicy.shouldSuppressLiveTile(
+                masterEnabled = true,
+                packageName = null,
+                blurredPackages = marked,
+            ),
+        )
+    }
+
+    @Test
+    fun `blurred cards need an opaque frost cover for live tiles or missing snapshots`() {
+        assertTrue(
+            RecentsPreviewBlurPolicy.needsFrostedOverlay(
+                blurred = true,
+                liveTileVisible = true,
+                snapshotBitmapDrawn = true,
+            ),
+        )
+        assertTrue(
+            RecentsPreviewBlurPolicy.needsFrostedOverlay(
+                blurred = true,
+                liveTileVisible = false,
+                snapshotBitmapDrawn = false,
+            ),
+        )
+        assertFalse(
+            RecentsPreviewBlurPolicy.needsFrostedOverlay(
+                blurred = true,
+                liveTileVisible = false,
+                snapshotBitmapDrawn = true,
+            ),
+        )
+        assertFalse(
+            RecentsPreviewBlurPolicy.needsFrostedOverlay(
+                blurred = false,
+                liveTileVisible = true,
+                snapshotBitmapDrawn = false,
+            ),
+        )
+        assertEquals(0xFF, RecentsPreviewBlurPolicy.FROSTED_OVERLAY_COLOR ushr 24)
+    }
+
+    @Test
     fun `recycle safety ignores blank and null packages and clears cleanly`() {
         val dirty = setOf("", "   ", "com.example.bank")
         assertFalse(

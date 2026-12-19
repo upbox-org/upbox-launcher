@@ -3,7 +3,6 @@ package app.upbox.recents
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.ContextWrapper
-import android.graphics.Bitmap
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
@@ -17,6 +16,7 @@ import android.widget.ImageView
 import app.lawnchair.preferences.PreferenceManager
 import app.upbox.recents.model.RecentsBackgroundConfig
 import app.upbox.recents.model.RecentsBackgroundLifecycle
+import app.upbox.recents.model.RecentsBackgroundRenderCache
 import app.upbox.recents.model.RecentsBackgroundState
 import app.upbox.recents.model.RecentsBackgroundStyle
 import app.upbox.recents.model.RecentsBackgroundTransition
@@ -45,6 +45,7 @@ internal class RecentsBackgroundLayer(
     private val prefs: RecentsBackgroundPrefs = RecentsBackgroundPrefs.get(scrimView.context)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lifecycle = RecentsBackgroundLifecycle()
+    private val renderCache = RecentsBackgroundRenderCache()
     private val imageView = ImageView(scrimView.context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         adjustViewBounds = false
@@ -59,10 +60,6 @@ internal class RecentsBackgroundLayer(
     private val attached: Boolean get() = lifecycle.attached
     private var launcher: Launcher? = null
     private var recentsActivity: RecentsActivity? = null
-    private var loadedBitmap: Bitmap? = null
-    private var decodedKey: String? = null
-    private var imageAvailable = false
-    private var lastWindowBlurPx = -1
     private var lastRawScrimColor: Int? = runCatching { scrimView.backgroundColor }.getOrNull()
     private var overviewScrimRgb: Int? = null
 
@@ -119,6 +116,7 @@ internal class RecentsBackgroundLayer(
         if (!lifecycle.onAttach()) return
         RecentsBackgroundHooks.register(scrimView, this)
         bindHost()
+        refreshImageState(prefs.snapshot())
         prefs.addListener(this)
         scrimView.post { attachImageView() }
         render()
@@ -143,9 +141,7 @@ internal class RecentsBackgroundLayer(
         imageView.alpha = 0f
         imageView.visibility = View.INVISIBLE
         // The bitmap is owned by the RecentsBackgroundImage cache and must not be recycled here.
-        loadedBitmap = null
-        decodedKey = null
-        imageAvailable = false
+        renderCache.reset()
         settledState = RecentsBackgroundState.OTHER
         inStateTransition = false
         transitionProgress = 0f
@@ -155,6 +151,9 @@ internal class RecentsBackgroundLayer(
     }
 
     override fun onRecentsBackgroundChanged(config: RecentsBackgroundConfig) {
+        if (lifecycle.attached && renderCache.needsImageRefresh(config)) {
+            refreshImageState(config)
+        }
         postRender()
     }
 
@@ -254,12 +253,13 @@ internal class RecentsBackgroundLayer(
         }
     }
 
-    internal fun resolvePolicy(): RecentsBackgroundTransitionResult {
-        val config = prefs.snapshot()
+    internal fun resolvePolicy(
+        config: RecentsBackgroundConfig = prefs.snapshot(),
+    ): RecentsBackgroundTransitionResult {
         val (opacityEnabled, customOpacity) = readCustomOpacity()
         val style = RecentsBackgroundStyle(
             customBackgroundImageEnabled = config.customBackgroundImageEnabled,
-            imageAvailable = imageAvailable,
+            imageAvailable = renderCache.hasImage,
             customBlurEnabled = config.customBlurEnabled,
             blurStrengthPercent = config.blurStrength,
             customOpacityEnabled = opacityEnabled,
@@ -271,7 +271,15 @@ internal class RecentsBackgroundLayer(
 
     internal fun adjustScrimColor(color: Int): Int {
         lastRawScrimColor = color
-        val result = resolvePolicy()
+        val adjusted = scrimColorFor(color, resolvePolicy(prefs.snapshot()))
+        renderCache.shouldUpdateScrimColor(adjusted)
+        return adjusted
+    }
+
+    private fun scrimColorFor(
+        color: Int,
+        result: RecentsBackgroundTransitionResult,
+    ): Int {
         val opacityOverride = result.scrimOpacityOverride ?: return color
         val rgb = overviewScrimRgb() ?: (color and 0x00FFFFFF)
         val alpha = (opacityOverride.coerceIn(0f, 1f) * 255f).roundToInt()
@@ -359,7 +367,7 @@ internal class RecentsBackgroundLayer(
         launcher = null
         recentsActivity?.stateManager?.removeStateListener(recentsStateListener)
         recentsActivity = null
-        lastWindowBlurPx = -1
+        renderCache.resetScrimAndWindowBlur()
         overviewScrimRgb = null
     }
 
@@ -417,14 +425,10 @@ internal class RecentsBackgroundLayer(
     private fun render() {
         if (!attached) return
         val config = prefs.snapshot()
-        val file = prefs.imageFile()
-        val fileExists = file.isFile && file.length() > 0L
-        if (!config.customBackgroundImageEnabled || !fileExists) {
-            clearImage()
-        } else {
-            ensureImageLoaded(file)
+        if (renderCache.needsImageRefresh(config)) {
+            refreshImageState(config)
         }
-        val result = resolvePolicy()
+        val result = resolvePolicy(config)
         imageView.alpha = result.imageAlpha
         imageView.visibility = if (result.imageAlpha > 0f) View.VISIBLE else View.INVISIBLE
 
@@ -434,43 +438,41 @@ internal class RecentsBackgroundLayer(
             hostIsLauncher -> maxBlurRadiusPx * result.intensity
             else -> 0f
         }
-        applyImageBlur(blurRadius)
-        refreshScrimColor()
+        applyImageBlur(blurRadius, result.imageAlpha)
+        refreshScrimColor(result)
         updateRecentsWindowBlur(result, result.imageAlpha > 0f)
     }
 
-    private fun refreshScrimColor() {
+    private fun refreshScrimColor(result: RecentsBackgroundTransitionResult) {
         val raw = lastRawScrimColor ?: return
-        scrimView.setBackgroundColor(raw)
+        val desired = scrimColorFor(raw, result)
+        if (renderCache.shouldUpdateScrimColor(desired)) {
+            scrimView.setBackgroundColor(raw)
+        }
     }
 
-    private fun clearImage() {
-        decodedKey = null
-        imageAvailable = false
-        if (imageView.drawable != null) imageView.setImageDrawable(null)
-        loadedBitmap = null
-        RecentsBackgroundImage.evict(prefs.imageFile())
-    }
-
-    private fun ensureImageLoaded(file: java.io.File) {
-        val key = RecentsBackgroundImage.cacheKey(file)
-        if (key == decodedKey) return
-        val bitmap = RecentsBackgroundImage.loadBitmap(file)
-        decodedKey = key
-        loadedBitmap = bitmap
-        imageAvailable = bitmap != null
+    private fun refreshImageState(config: RecentsBackgroundConfig) {
+        val file = prefs.imageFile()
+        val bitmap = if (config.customBackgroundImageEnabled) {
+            runCatching { RecentsBackgroundImage.loadBitmap(file) }.getOrNull()
+        } else {
+            null
+        }
+        renderCache.updateImage(config, bitmap != null)
         if (bitmap != null) {
             imageView.setImageBitmap(bitmap)
             imageView.scaleType = ImageView.ScaleType.CENTER_CROP
         } else {
-            imageView.setImageDrawable(null)
+            if (imageView.drawable != null) imageView.setImageDrawable(null)
+            RecentsBackgroundImage.evict(file)
         }
     }
 
-    private fun applyImageBlur(radiusPx: Float) {
+    private fun applyImageBlur(radiusPx: Float, imageAlpha: Float) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val effect = if (radiusPx > 0.5f) {
-            RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
+        val radius = renderCache.nextBlurRadiusPx(radiusPx, imageAlpha) ?: return
+        val effect = if (radius > 0) {
+            RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), Shader.TileMode.CLAMP)
         } else {
             null
         }
@@ -488,8 +490,7 @@ internal class RecentsBackgroundLayer(
         } else {
             maxBlurRadiusPx * (result.blurOverride ?: 0f)
         }.roundToInt()
-        if (radiusPx == lastWindowBlurPx) return
-        lastWindowBlurPx = radiusPx
+        if (!renderCache.shouldUpdateWindowBlur(radiusPx)) return
         if (activity.isDestroyed || activity.isFinishing) return
         runCatching { activity.window?.setBackgroundBlurRadius(radiusPx) }
     }

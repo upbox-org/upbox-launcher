@@ -8,6 +8,9 @@ package app.upbox.recents.model
  * always false even if the package remains marked for later.
  */
 object RecentsPreviewBlurPolicy {
+    /** Opaque frosted cover used while a blurred card shows a live tile or no snapshot. */
+    const val FROSTED_OVERLAY_COLOR: Int = 0xFF16181E.toInt()
+
     @JvmStatic
     fun normalizePackage(packageName: String?): String =
         packageName?.trim().orEmpty()
@@ -35,6 +38,25 @@ object RecentsPreviewBlurPolicy {
         if (pkg in blurredPackages) return true
         return blurredPackages.any { normalizePackage(it) == pkg }
     }
+
+    /** Marked packages must not keep a clear-punching LiveTile surface exposed. */
+    @JvmStatic
+    fun shouldSuppressLiveTile(
+        masterEnabled: Boolean,
+        packageName: String?,
+        blurredPackages: Set<String>,
+    ): Boolean = shouldBlur(masterEnabled, packageName, blurredPackages)
+
+    /**
+     * Blurred cards need the opaque frosted cover whenever a live tile is visible or
+     * the snapshot bitmap is not actually drawn; a drawn snapshot uses RenderEffect blur.
+     */
+    @JvmStatic
+    fun needsFrostedOverlay(
+        blurred: Boolean,
+        liveTileVisible: Boolean,
+        snapshotBitmapDrawn: Boolean,
+    ): Boolean = blurred && (liveTileVisible || !snapshotBitmapDrawn)
 
     @JvmStatic
     fun isMarked(packageName: String?, blurredPackages: Set<String>): Boolean {

@@ -42,5 +42,5 @@
 # the four Recents buttons and long-press setting subtitles) (above 340 STOP).
 1600 1699 recents 340
 # 1700-1799: 0.3.0-dev Recents UI background transition, one-handed/swipe-down gesture, icon quick strip,
-# modes/search/sort and per-app preview blur hooks (above 280 STOP).
+# modes/search/sort, per-app preview blur hooks and live-tile recovery/preview blur/background render fixes (above 280 STOP).
 1700 1799 recentsui 280

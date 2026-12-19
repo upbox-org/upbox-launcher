@@ -1,0 +1,109 @@
+diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+index 0213f55d63..89297069d9 100644
+--- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
++++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+@@ -475,7 +475,7 @@ public abstract class AbsSwipeUpHandler<
+         mStateCallback.runOnceAtState(STATE_LAUNCHER_PRESENT | STATE_LAUNCHER_DRAWN,
+                 this::launcherFrameDrawn);
+ 
+-        mStateCallback.runOnceAtState(STATE_LAUNCHER_PRESENT | STATE_LAUNCHER_STARTED
++        mStateCallback.runOnceAtState(STATE_LAUNCHER_PRESENT // upbox: cancel cleanup before launcher start
+                         | STATE_GESTURE_CANCELLED,
+                 this::resetStateForAnimationCancel);
+ 
+@@ -581,6 +581,7 @@ public abstract class AbsSwipeUpHandler<
+                 mRecentsView.switchToScreenshot(snapshots, () -> {});
+                 mRecentsView.onRecentsAnimationComplete();
+             }
++            if (snapshots == null) mRecentsView.onRecentsAnimationComplete(); // upbox: complete canceled live-tile recovery
+         });
+ 
+         setupRecentsViewUi();
+@@ -2185,6 +2186,7 @@ public abstract class AbsSwipeUpHandler<
+     }
+ 
+     private void invalidateHandler() {
++        if (!mStateCallback.hasStates(STATE_LAUNCHER_STARTED) && mContainer != null) mContainer.clearForceInvisibleFlag(STATE_HANDLER_INVISIBILITY_FLAGS); // upbox: clear home invisibility before launcher start
+         if (!mContainerInterface.isInLiveTileMode() || mGestureState.getEndTarget() != RECENTS) {
+             mInputConsumerProxy.destroy();
+             mTaskAnimationManager.setLiveTileCleanUpHandler(null);
+@@ -2258,7 +2260,10 @@ public abstract class AbsSwipeUpHandler<
+ 
+         // Leave the pending invisible flag, as it may be used by wallpaper open animation.
+         if (mContainer != null) {
+-            mContainer.clearForceInvisibleFlag(INVISIBLE_BY_STATE_HANDLER);
++            mContainer.clearForceInvisibleFlag( // upbox: keep pending only for wallpaper-open home transition
++                    app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldKeepPendingInvisibilityFlag( // upbox: recovery policy
++                            mStateCallback.hasStates(STATE_LAUNCHER_STARTED), mGestureState.getEndTarget() == HOME) // upbox: guard flags
++                            ? INVISIBLE_BY_STATE_HANDLER : STATE_HANDLER_INVISIBILITY_FLAGS); // upbox: clear stuck invisibility
+         }
+     }
+ 
+diff --git a/quickstep/src/com/android/quickstep/recents/viewmodel/RecentsViewModel.kt b/quickstep/src/com/android/quickstep/recents/viewmodel/RecentsViewModel.kt
+index ec8736a6ef..3ca70f7070 100644
+--- a/quickstep/src/com/android/quickstep/recents/viewmodel/RecentsViewModel.kt
++++ b/quickstep/src/com/android/quickstep/recents/viewmodel/RecentsViewModel.kt
+@@ -69,6 +69,8 @@ class RecentsViewModel(
+ 
+     fun onReset() {
+         updateVisibleTasks(emptyList())
++        updateRunningTask(emptySet()) // upbox: clear stale running task ids
++        setRunningTaskShowScreenshot(true) // upbox: leave live-tile mode on reset
+     }
+ 
+     fun updateRunningTask(taskIds: Set<Int>) {
+diff --git a/quickstep/src/com/android/quickstep/task/thumbnail/LiveTileView.kt b/quickstep/src/com/android/quickstep/task/thumbnail/LiveTileView.kt
+index 45b368709a..bfc3f3ccb2 100644
+--- a/quickstep/src/com/android/quickstep/task/thumbnail/LiveTileView.kt
++++ b/quickstep/src/com/android/quickstep/task/thumbnail/LiveTileView.kt
+@@ -36,6 +36,7 @@ class LiveTileView : View {
+     ) : super(context, attrs, defStyleAttr)
+ 
+     override fun onDraw(canvas: Canvas) {
++        if (app.upbox.recents.RecentsPreviewBlur.isLiveTileDrawSuppressed(this)) return // upbox: suppress marked live-tile clear punch
+         canvas.drawRect(0f, 0f, measuredWidth.toFloat(), measuredHeight.toFloat(), CLEAR_PAINT)
+     }
+ 
+diff --git a/quickstep/src/com/android/quickstep/task/thumbnail/TaskThumbnailView.kt b/quickstep/src/com/android/quickstep/task/thumbnail/TaskThumbnailView.kt
+index b6928ae67b..2d170c7aeb 100644
+--- a/quickstep/src/com/android/quickstep/task/thumbnail/TaskThumbnailView.kt
++++ b/quickstep/src/com/android/quickstep/task/thumbnail/TaskThumbnailView.kt
+@@ -130,6 +130,7 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
+             is SnapshotSplash -> drawSnapshotSplash(state)
+             is BackgroundOnly -> drawBackground(state.backgroundColor)
+         }
++        app.upbox.recents.RecentsPreviewBlur.onThumbnailStateChanged(this) // upbox: refresh preview blur frost cover
+     }
+ 
+     /**
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 59801f38a1..198e66aa65 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -5985,10 +5985,17 @@ public abstract class RecentsView<
+                 + "- recentsAnimationController: " + recentsAnimationController
+                 + ", recentsAnimationTargets: " + recentsAnimationTargets);
+         mRecentsAnimationController = recentsAnimationController;
+-        mSplitSelectStateController.setRecentsAnimationRunning(true);
+         if (recentsAnimationTargets == null || recentsAnimationTargets.apps.length == 0) {
++            if (app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldRecoverClearedTargets( // upbox: cleared targets recover static state
++                    recentsAnimationController != null, recentsAnimationTargets != null)) { // upbox: no controller or targets
++                mSplitSelectStateController.setRecentsAnimationRunning(false); // upbox: not running without targets
++                setEnableDrawingLiveTile(false); // upbox: leave live-tile mode
++                mBlurUtils.setDrawLiveTileBelowRecents(false); // upbox: stop live-tile blur below Recents
++                setRunningTaskViewShowScreenshot(true); // upbox: show static snapshots
++            } // upbox: end cleared-target recovery
+             return;
+         }
++        mSplitSelectStateController.setRecentsAnimationRunning(true); // upbox: mark running only with targets
+ 
+         boolean forDesktop;
+         if (DesktopModeStatus.enableMultipleDesktops(getContext())) {
+@@ -6598,6 +6605,7 @@ public abstract class RecentsView<
+      */
+     public void switchToScreenshot(Runnable onFinishRunnable) {
+         if (mRecentsAnimationController == null) {
++            setRunningTaskViewShowScreenshot(true); // upbox: force static snapshot when controller is gone
+             if (onFinishRunnable != null) {
+                 onFinishRunnable.run();
+             }
