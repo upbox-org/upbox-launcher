@@ -1,3 +1,16 @@
+diff --git a/lawnchair/src/app/lawnchair/DeviceProfileOverrides.kt b/lawnchair/src/app/lawnchair/DeviceProfileOverrides.kt
+index 01b9ad6d36..c655ca294d 100644
+--- a/lawnchair/src/app/lawnchair/DeviceProfileOverrides.kt
++++ b/lawnchair/src/app/lawnchair/DeviceProfileOverrides.kt
+@@ -130,7 +130,7 @@ class DeviceProfileOverrides @Inject constructor(
+                 0f
+             },
+ 
+-            enableTaskbarOnPhone = prefs2.enableTaskbarOnPhone.firstCached(),
++            enableTaskbarOnPhone = false, // upbox: hide experimental phone taskbar in v0.2.0
+ 
+             numHotseatRows = prefs.hotseatRows.get().coerceIn(1, 2),
+             numDockPages = prefs.dockPages.get().coerceIn(1, 5),
 diff --git a/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt b/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt
 index ebde1765be..361004e05b 100644
 --- a/lawnchair/src/app/lawnchair/preferences/PreferenceManager.kt
@@ -14,10 +27,10 @@ index ebde1765be..361004e05b 100644
      val wallpaperScrolling = BoolPref("pref_wallpaperScrolling", true)
      val infiniteScrolling = BoolPref("pref_infiniteScrolling", false)
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-index e45efa2f83..07c6b45c0d 100644
+index e45efa2f83..3ce44d813d 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-@@ -135,7 +135,7 @@ fun QuickstepPreferences(
+@@ -135,13 +135,13 @@ fun QuickstepPreferences(
                      label = stringResource(id = R.string.window_corner_radius_label),
                      adapter = prefs.windowCornerRadius.getAdapter(),
                      step = 0,
@@ -26,6 +39,13 @@ index e45efa2f83..07c6b45c0d 100644
                      enabled = recentsActive, // upbox: gate customization
                  )
              }
+         }
+ 
+-        if (Utilities.ATLEAST_S_V2) {
++        if (Utilities.ATLEAST_S_V2 && false) { // upbox: hide experimental phone taskbar in v0.2.0
+             PreferenceGroup(
+                 heading = stringResource(id = R.string.taskbar_label),
+             ) {
 diff --git a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
 index 034f99a7b7..6c79803402 100644
 --- a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
@@ -40,7 +60,7 @@ index 034f99a7b7..6c79803402 100644
          else -> 0.0f
      }
 diff --git a/quickstep/src/com/android/quickstep/ImageActionsApi.java b/quickstep/src/com/android/quickstep/ImageActionsApi.java
-index b7acd29795..147f6982c4 100644
+index b7acd29795..9fe96a8908 100644
 --- a/quickstep/src/com/android/quickstep/ImageActionsApi.java
 +++ b/quickstep/src/com/android/quickstep/ImageActionsApi.java
 @@ -86,6 +86,7 @@ public class ImageActionsApi {
@@ -60,16 +80,14 @@ index b7acd29795..147f6982c4 100644
          });
      }
  
-@@ -123,8 +124,10 @@ public class ImageActionsApi {
+@@ -123,8 +124,8 @@ public class ImageActionsApi {
       */
      public void saveScreenshot(Bitmap screenshot, Rect screenshotBounds,
              Insets visibleInsets, Task.TaskKey task) {
 -        ImageActionUtils.saveScreenshot(mSystemUiProxy, screenshot, screenshotBounds, visibleInsets,
 -                task);
 +        if (!app.upbox.recents.RecentsActionFeedback.beginScreenshot(mContext, screenshot, mSystemUiProxy.isActive())) return; // upbox: readiness feedback
-+        if (!ImageActionUtils.saveScreenshot(mSystemUiProxy, screenshot, screenshotBounds, visibleInsets, task)) { // upbox: check failure
-+            app.upbox.recents.RecentsActionFeedback.showScreenshotNotReady(mContext); // upbox: screenshot failure feedback
-+        } // upbox: end
++        if (!ImageActionUtils.saveScreenshot(mSystemUiProxy, screenshot, screenshotBounds, visibleInsets, task)) app.upbox.recents.RecentsActionFeedback.showScreenshotNotReady(mContext); // upbox: screenshot failure feedback
      }
  
      /**
@@ -103,7 +121,7 @@ index c5191d72c9..be2fd54b5c 100644
                  mImageApi.saveScreenshot(getThumbnail(),
                          getTaskSnapshotBounds(), getTaskSnapshotInsets(), task.key);
 diff --git a/quickstep/src/com/android/quickstep/util/ImageActionUtils.java b/quickstep/src/com/android/quickstep/util/ImageActionUtils.java
-index 285c7624ae..cc8d08bd90 100644
+index 285c7624ae..1f54128492 100644
 --- a/quickstep/src/com/android/quickstep/util/ImageActionUtils.java
 +++ b/quickstep/src/com/android/quickstep/util/ImageActionUtils.java
 @@ -79,8 +79,9 @@ public class ImageActionUtils {
@@ -111,9 +129,8 @@ index 285c7624ae..cc8d08bd90 100644
       * Saves screenshot to location determine by SystemUiProxy
       */
 -    public static void saveScreenshot(SystemUiProxy systemUiProxy, Bitmap screenshot,
--            Rect screenshotBounds, Insets visibleInsets, Task.TaskKey task) {
 +    public static boolean saveScreenshot(SystemUiProxy systemUiProxy, Bitmap screenshot, // upbox: return failure
-+            Rect screenshotBounds, Insets visibleInsets, Task.TaskKey task) { // upbox: return failure
+             Rect screenshotBounds, Insets visibleInsets, Task.TaskKey task) {
 +        if (screenshot == null) return false; // upbox: missing preview
          try {
              ScreenshotRequest request =
@@ -150,41 +167,15 @@ index 285c7624ae..cc8d08bd90 100644
      }
  
 diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
-index 996514438a..cf65214b8c 100644
+index 996514438a..d6a528cce6 100644
 --- a/src/com/android/launcher3/DeviceProfile.java
 +++ b/src/com/android/launcher3/DeviceProfile.java
-@@ -2032,7 +2032,7 @@ public class DeviceProfile {
- 
-     /** LC-Note: For ID'ing tablet/foldable mode */
-     private boolean isQsbOnTop() {
--        return isTaskbarPresent || mDeviceProperties.isTwoPanels();
-+        return (isTaskbarPresent && !mDeviceProperties.isPhone()) || mDeviceProperties.isTwoPanels(); // upbox: keep phone dock/QSB order
-     }
- 
-     /**
-diff --git a/src/com/android/launcher3/allapps/WorkUtilityView.java b/src/com/android/launcher3/allapps/WorkUtilityView.java
-index 35b7e1cb86..fa1571dc30 100644
---- a/src/com/android/launcher3/allapps/WorkUtilityView.java
-+++ b/src/com/android/launcher3/allapps/WorkUtilityView.java
-@@ -186,7 +186,7 @@ public class WorkUtilityView extends LinearLayout implements Insettable,
-                 bottomMargin += dp.getHotseatProfile().getQsbHeight();
-             }
- 
--            if (!dp.getDeviceProperties().isGestureMode() && dp.isTaskbarPresent) {
-+            if (!dp.getDeviceProperties().isGestureMode() && dp.isTaskbarPresent && !dp.getDeviceProperties().isPhone()) { // upbox: keep app drawer layout
-                 bottomMargin += dp.getTaskbarProfile().getHeight();
-             }
- 
-diff --git a/src/com/android/launcher3/deviceprofile/HotseatProfile.kt b/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
-index 64be78430d..7272c90b78 100644
---- a/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
-+++ b/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
-@@ -64,7 +64,7 @@ data class HotseatProfile(
-             workspacePageIndicatorHeight: Int,
-             hotseatMode: HotseatMode,
-         ): HotseatProfile {
--            val areNavButtonsInline = isTaskbarPresent && !deviceProperties.isGestureMode
-+            val areNavButtonsInline = isTaskbarPresent && !deviceProperties.isPhone && !deviceProperties.isGestureMode // upbox: keep phone dock layout
-             var inlineNavButtonsEndSpacingPx = 0
-             var navButtonsLayoutWidthPx = 0
-             var barEndOffset = 0
+@@ -400,7 +400,7 @@ public class DeviceProfile {
+         mIsScalableGrid = inv.isScalable && !isVerticalBarLayout() && !isMultiWindowMode;
+         // Determine device posture.
+         mInfo = info;
+-        boolean isTaskBarEnabled = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableTaskbarOnPhone());
++        boolean isTaskBarEnabled = !mDeviceProperties.isPhone() && PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableTaskbarOnPhone()); // upbox: disable experimental phone taskbar in v0.2.0
+         boolean taskbarOrBubbleBarOnPhones = enableTinyTaskbar()
+                 || (enableBubbleBar() && enableBubbleBarOnPhones());
+         // LC-TODO: Maybe we hook this up with taskbarOrBubbleBarOnPhones next time
