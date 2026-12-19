@@ -396,19 +396,18 @@ object RecentsAltModeOverlay {
             showSearchBar = false
             hideKeyboard()
             searchInput.clearFocus()
+            // Keep both views parented and hide them: removing children during
+            // Activity relaunch can crash in dispatchDetachedFromWindow.
             overlayHost.visibility = View.GONE
             overlayHost.alpha = 0f
             searchBar.visibility = View.GONE
             searchBar.alpha = 0f
-            (overlayHost.parent as? ViewGroup)?.removeView(overlayHost)
-            (searchBar.parent as? ViewGroup)?.removeView(searchBar)
             viewRef.get()?.let { RecentsHorizontalStyles.reset(it) }
         }
 
         private fun attachToParent(actions: OverviewActionsView<*>) {
             val parent = actions.parent as? ViewGroup ?: return
-            if (overlayHost.parent !== parent) {
-                (overlayHost.parent as? ViewGroup)?.removeView(overlayHost)
+            if (overlayHost.parent == null) {
                 val lp = InsettableFrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -416,8 +415,7 @@ object RecentsAltModeOverlay {
                 val index = parent.indexOfChild(actions)
                 parent.addView(overlayHost, if (index >= 0) index else -1, lp)
             }
-            if (searchBar.parent !== parent) {
-                (searchBar.parent as? ViewGroup)?.removeView(searchBar)
+            if (searchBar.parent == null) {
                 val lp = InsettableFrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     dp(44f),

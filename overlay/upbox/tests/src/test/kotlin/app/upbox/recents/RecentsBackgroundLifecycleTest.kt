@@ -51,6 +51,32 @@ class RecentsBackgroundLifecycleTest {
     }
 
     @Test
+    fun `recents detach and rebind components never remove child views`() {
+        val files = listOf(
+            "RecentsBackgroundLayer.kt",
+            "RecentsInfoBar.kt",
+            "RecentsIconStrip.kt",
+            "RecentsAltModeOverlay.kt",
+        )
+        for (name in files) {
+            val source = File(workRoot(), "upbox/src/app/upbox/recents/$name")
+            assertTrue(source.isFile, "missing ${source.path}")
+            val code = source.readText()
+                .lines()
+                .filterNot { it.trimStart().startsWith("//") }
+                .joinToString("\n")
+            assertFalse(
+                code.contains("removeView"),
+                "$name must not remove children during detach, unbind or rebind",
+            )
+            assertFalse(
+                code.contains("removeAllViews"),
+                "$name must not clear children during detach, unbind or rebind",
+            )
+        }
+    }
+
+    @Test
     fun `background layer detach never removes the image view from its parent`() {
         val source = File(workRoot(), "upbox/src/app/upbox/recents/RecentsBackgroundLayer.kt")
         assertTrue(source.isFile, "missing ${source.path}")

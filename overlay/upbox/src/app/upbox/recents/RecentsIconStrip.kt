@@ -201,17 +201,19 @@ object RecentsIconStrip {
             mainHandler.removeCallbacks(refreshRunnable)
             refreshPosted = false
             pendingCenter = false
-            (stripView.parent as? ViewGroup)?.removeView(stripView)
+            // Keep the strip parented and hide/clear it: removing a child during
+            // Activity relaunch can crash in dispatchDetachedFromWindow.
             stripView.clear()
             stripView.visibility = View.GONE
             stripView.alpha = 0f
+            stripView.setInteractive(false)
             entries = emptyList()
         }
 
         private fun attachStripToHost(actions: OverviewActionsView<*>) {
             val parent = actions.parent as? ViewGroup ?: return
             if (stripView.parent === parent) return
-            (stripView.parent as? ViewGroup)?.removeView(stripView)
+            if (stripView.parent != null) return
             val height = RecentsIconStripPolicy.heightPx(density)
             val lp = InsettableFrameLayout.LayoutParams(0, height).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL

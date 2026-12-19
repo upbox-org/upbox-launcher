@@ -33,6 +33,7 @@ object RecentsInfoBar {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val hosts = WeakHashMap<View, Boolean>()
     private val holders = WeakHashMap<View, Holder>()
+    private val pills = WeakHashMap<View, TextView>()
 
     private class Holder(
         val pill: TextView,
@@ -42,6 +43,7 @@ object RecentsInfoBar {
         var progress = 0f
         var showInfoBar = false
         var refreshPosted = false
+        var refreshRunnable: Runnable? = null
     }
 
     @JvmStatic
@@ -77,19 +79,28 @@ object RecentsInfoBar {
         if (synchronized(holders) { holders.containsKey(host) }) return
         val parent = host.parent as? ViewGroup ?: return
         val context = host.context
-        val pill = createPill(context)
-        val width = ViewGroup.LayoutParams.WRAP_CONTENT
-        val height = ViewGroup.LayoutParams.WRAP_CONTENT
-        if (parent is FrameLayout) {
-            val lp = FrameLayout.LayoutParams(
-                width,
-                height,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
-            )
-            lp.topMargin = dp(context, 10)
-            parent.addView(pill, lp)
+        val existingPill = synchronized(pills) { pills[host] }
+        val pill = if (existingPill != null && existingPill.parent === parent) {
+            existingPill
         } else {
-            parent.addView(pill, ViewGroup.LayoutParams(width, height))
+            createPill(context).also { created ->
+                synchronized(pills) { pills[host] = created }
+            }
+        }
+        if (pill.parent == null) {
+            val width = ViewGroup.LayoutParams.WRAP_CONTENT
+            val height = ViewGroup.LayoutParams.WRAP_CONTENT
+            if (parent is FrameLayout) {
+                val lp = FrameLayout.LayoutParams(
+                    width,
+                    height,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                )
+                lp.topMargin = dp(context, 10)
+                parent.addView(pill, lp)
+            } else {
+                parent.addView(pill, ViewGroup.LayoutParams(width, height))
+            }
         }
         val prefs = RecentsPowerPrefs.get(context)
         val holder = Holder(pill, prefs)
@@ -109,15 +120,13 @@ object RecentsInfoBar {
     private fun unbind(host: View) {
         val holder = synchronized(holders) { holders.remove(host) } ?: return
         holder.prefs.removeListener(holder.listener)
+        holder.refreshRunnable?.let { mainHandler.removeCallbacks(it) }
+        holder.refreshRunnable = null
+        holder.refreshPosted = false
+        // Keep the pill parented and only hide it: removing a child from its
+        // ViewGroup during Activity relaunch can crash in dispatchDetachedFromWindow.
         holder.pill.visibility = View.GONE
         holder.pill.alpha = 0f
-        val pill = holder.pill
-        mainHandler.post {
-            val current = synchronized(holders) {
-                holders.values.any { it.pill === pill }
-            }
-            if (!current) (pill.parent as? ViewGroup)?.removeView(pill)
-        }
     }
 
     private fun createPill(context: Context): TextView =
@@ -183,11 +192,14 @@ object RecentsInfoBar {
         val holder = findHolder(view) ?: return
         if (holder.refreshPosted) return
         holder.refreshPosted = true
-        mainHandler.post {
+        val runnable = Runnable {
             holder.refreshPosted = false
+            holder.refreshRunnable = null
             val current = synchronized(holders) { holders[view] }
             if (current === holder && holder.showInfoBar) refreshHolder(holder)
         }
+        holder.refreshRunnable = runnable
+        mainHandler.post(runnable)
     }
 
     @JvmStatic

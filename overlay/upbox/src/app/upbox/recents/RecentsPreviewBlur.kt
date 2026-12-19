@@ -234,13 +234,20 @@ object RecentsPreviewBlur {
 
     private fun setLiveTileSuppressed(liveTile: View?, suppressed: Boolean) {
         if (liveTile == null) return
-        synchronized(stateLock) {
-            if (suppressed) {
-                suppressedLiveTiles[liveTile] = true
+        val changed = synchronized(stateLock) {
+            val wasSuppressed = suppressedLiveTiles.containsKey(liveTile)
+            if (wasSuppressed == suppressed) {
+                false
             } else {
-                suppressedLiveTiles.remove(liveTile)
+                if (suppressed) {
+                    suppressedLiveTiles[liveTile] = true
+                } else {
+                    suppressedLiveTiles.remove(liveTile)
+                }
+                true
             }
         }
+        if (changed) liveTile.invalidate()
     }
 
     private fun syncOverlay(
