@@ -492,4 +492,18 @@
     <string name="upbox_recents_force_stopped">%1$s force stopped</string>
     <string name="upbox_recents_force_stop_failed">Could not force stop. Opened App info instead.</string>
     <string name="upbox_recents_app_info_unavailable">App info is unavailable</string>
+    <!-- upbox: One-handed reach and swipe-down card gestures. -->
+    <string name="upbox_recents_one_handed_mode">One-handed reach</string>
+    <string name="upbox_recents_one_handed_off">Off</string>
+    <string name="upbox_recents_one_handed_auto">Follow Android one-handed mode</string>
+    <string name="upbox_recents_one_handed_always">Always on</string>
+    <string name="upbox_recents_one_handed_offset">Offset height</string>
+    <string name="upbox_recents_swipe_down">Swipe down on card</string>
+    <string name="upbox_recents_swipe_down_off">Off</string>
+    <string name="upbox_recents_swipe_down_lock_toggle">Lock or unlock app</string>
+    <string name="upbox_recents_swipe_down_split_screen">Split screen</string>
+    <string name="upbox_recents_swipe_locked">Locked %1$s</string>
+    <string name="upbox_recents_swipe_unlocked">Unlocked %1$s</string>
+    <string name="upbox_recents_swipe_lock_failed">Could not change the lock state</string>
+    <string name="upbox_recents_swipe_split_unsupported">This app does not support split screen</string>
 </resources>

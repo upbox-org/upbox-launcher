@@ -1,0 +1,128 @@
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+index e8bbfdce3b..14390ae95c 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
+@@ -27,6 +27,7 @@ import app.lawnchair.ui.util.preview.PreferenceGroupPreviewContainer
+ import app.lawnchair.ui.util.preview.PreviewLawnchair
+ import app.lawnchair.util.isOnePlusStock
+ import app.upbox.recents.ui.UpboxRecentsBackgroundControls // upbox: custom Recents background
++import app.upbox.recents.ui.UpboxRecentsErgonomicsControls // upbox: one-handed and swipe-down Recents controls
+ import app.upbox.recents.ui.UpboxRecentsPowerControls // upbox: optional Recents info bar
+ import app.upbox.recents.ui.UpboxRecentsInactiveNotice // upbox: Recents provider gate
+ import app.upbox.recents.ui.UpboxRecentsProviderStatusCard // upbox: Recents provider status
+@@ -115,6 +116,7 @@ fun QuickstepPreferences(
+             // upbox: begin - custom Recents background blur and image controls
+             UpboxRecentsBackgroundControls(recentsActive = recentsActive)
+             UpboxRecentsPowerControls(recentsActive = recentsActive)
++            UpboxRecentsErgonomicsControls(recentsActive = recentsActive)
+             // upbox: end
+         }
+ 
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewLaunchTouchController.kt b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewLaunchTouchController.kt
+index 6225c47835..6da1bca44d 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewLaunchTouchController.kt
++++ b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewLaunchTouchController.kt
+@@ -108,6 +108,7 @@ CONTAINER : RecentsViewContainer {
+         }
+ 
+     override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
++        if (app.upbox.recents.RecentsSwipeDownHooks.onIntercept(container, this, taskViewRecentsTouchContext, ev)) return true // upbox: swipe-down card gestures
+         if (
+             (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_CANCEL) &&
+                 playbackController == null
+@@ -133,7 +134,7 @@ CONTAINER : RecentsViewContainer {
+         return detector.isDraggingState && wasInitialTouchDown
+     }
+ 
+-    override fun onControllerTouchEvent(ev: MotionEvent) = detector.onTouchEvent(ev)
++    override fun onControllerTouchEvent(ev: MotionEvent): Boolean = app.upbox.recents.RecentsSwipeDownHooks.onTouch(container, this, ev) || detector.onTouchEvent(ev) // upbox: swipe-down card gestures
+ 
+     private fun onActionDown(ev: MotionEvent): Boolean {
+         if (!canInterceptTouch(ev)) {
+diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewTouchControllerDeprecated.java b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewTouchControllerDeprecated.java
+index d9b0366a40..f2c6c3f2f8 100644
+--- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewTouchControllerDeprecated.java
++++ b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewTouchControllerDeprecated.java
+@@ -139,6 +139,7 @@ public class TaskViewTouchControllerDeprecated<
+ 
+     @Override
+     public boolean onControllerInterceptTouchEvent(MotionEvent ev) {
++        if (app.upbox.recents.RecentsSwipeDownHooks.onIntercept(mContainer, this, mTaskViewRecentsTouchContext, ev)) return true; // upbox: swipe-down card gestures
+         if ((ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL)
+                 && mCurrentAnimation == null) {
+             clearState();
+@@ -211,6 +212,7 @@ public class TaskViewTouchControllerDeprecated<
+ 
+     @Override
+     public boolean onControllerTouchEvent(MotionEvent ev) {
++        if (app.upbox.recents.RecentsSwipeDownHooks.onTouch(mContainer, this, ev)) return true; // upbox: swipe-down card gestures
+         return mDetector.onTouchEvent(ev);
+     }
+ 
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index c7e6a0f386..f5ac5d4f9f 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -1244,6 +1244,7 @@ public abstract class RecentsView<
+         updateTaskStackListenerState();
+         if (visibility == VISIBLE) app.upbox.recents.RecentsInfoBar.refresh(mActionsView); // upbox: refresh info bar on open
+         else app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, 0f); // upbox: hide info bar outside Recents
++        app.upbox.recents.RecentsOneHanded.onVisibility(this, visibility == VISIBLE); // upbox: one-handed card offset
+     }
+ 
+     public void init(OverviewActionsView actionsView, SplitSelectStateController splitController,
+@@ -4698,6 +4699,7 @@ public abstract class RecentsView<
+         mEmptyIcon.setAlpha(alphaInt);
+         mActionsView.getContentAlpha().updateValue(mContentAlpha);
+         app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, mContentAlpha); // upbox: fade info bar with Overview progress
++        app.upbox.recents.RecentsOneHanded.onOverviewProgress(this, mContentAlpha); // upbox: one-handed card offset
+ 
+         if (alpha > 0) {
+             setVisibility(VISIBLE);
+@@ -4882,6 +4884,7 @@ public abstract class RecentsView<
+                         .setScroll(getScrollOffset()));
+         setImportantForAccessibility(isModal() ? IMPORTANT_FOR_ACCESSIBILITY_NO
+                 : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
++        app.upbox.recents.RecentsOneHanded.onLayout(this); // upbox: one-handed card offset
+     }
+ 
+     private void updatePivots() {
+diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
+index 692c4bde11..ecd983de1e 100644
+--- a/quickstep/src/com/android/quickstep/views/TaskView.kt
++++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
+@@ -481,6 +481,23 @@ constructor(
+             applyTranslationX()
+         }
+ 
++    // upbox: begin - vertical offsets for One-handed reach and swipe-down card pull
++    var upboxOneHandedOffsetY = 0f
++        set(value) {
++            if (field != value) {
++                field = value
++                applyTranslationY()
++            }
++        }
++    var upboxSwipeDownPullY = 0f
++        set(value) {
++            if (field != value) {
++                field = value
++                applyTranslationY()
++            }
++        }
++
++    // upbox: end
+     private val taskViewAlpha = MultiValueAlpha(this, Alpha.entries.size)
+     protected var stableAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.Stable)
+     var attachAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.Attach)
+@@ -1881,7 +1898,9 @@ constructor(
+                 taskOffsetTranslationY +
+                 taskResistanceTranslationY +
+                 splitSelectTranslationY +
+-                persistentTranslationY
++                persistentTranslationY + // upbox: extra vertical card offsets
++                upboxOneHandedOffsetY + // upbox: one-handed card offset
++                upboxSwipeDownPullY // upbox: swipe-down card pull
+     }
+ 
+     private fun onGridProgressChanged() {

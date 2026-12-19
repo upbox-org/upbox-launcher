@@ -490,4 +490,18 @@
     <string name="upbox_recents_force_stopped">%1$s wurde beendet</string>
     <string name="upbox_recents_force_stop_failed">Beenden erzwingen nicht möglich. Stattdessen App-Info geöffnet.</string>
     <string name="upbox_recents_app_info_unavailable">App-Info ist nicht verfügbar</string>
+    <!-- upbox: Einhand-Erreichbarkeit und Wischgesten nach unten auf Karten. -->
+    <string name="upbox_recents_one_handed_mode">Einhand-Erreichbarkeit</string>
+    <string name="upbox_recents_one_handed_off">Aus</string>
+    <string name="upbox_recents_one_handed_auto">Android-Einhandmodus folgen</string>
+    <string name="upbox_recents_one_handed_always">Immer an</string>
+    <string name="upbox_recents_one_handed_offset">Versatzhöhe</string>
+    <string name="upbox_recents_swipe_down">Auf Karte nach unten wischen</string>
+    <string name="upbox_recents_swipe_down_off">Aus</string>
+    <string name="upbox_recents_swipe_down_lock_toggle">App sperren oder entsperren</string>
+    <string name="upbox_recents_swipe_down_split_screen">Geteilter Bildschirm</string>
+    <string name="upbox_recents_swipe_locked">%1$s gesperrt</string>
+    <string name="upbox_recents_swipe_unlocked">%1$s entsperrt</string>
+    <string name="upbox_recents_swipe_lock_failed">Sperrstatus konnte nicht geändert werden</string>
+    <string name="upbox_recents_swipe_split_unsupported">Diese App unterstützt keinen geteilten Bildschirm</string>
 </resources>
