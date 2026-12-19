@@ -266,7 +266,9 @@ object RecentsAltModeOverlay {
 
         private val attachListener = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                bind()
+                // Defer parent insertion until the attached dispatch finishes so
+                // Launcher's DragLayer child loop is not shifted mid-attach.
+                v.post { if (v.isAttachedToWindow) bind() }
             }
 
             override fun onViewDetachedFromWindow(v: View) {
@@ -294,7 +296,7 @@ object RecentsAltModeOverlay {
             )
             view.addOnAttachStateChangeListener(attachListener)
             if (view.isAttachedToWindow) {
-                bind()
+                view.post { if (view.isAttachedToWindow) bind() }
             }
         }
 
@@ -407,6 +409,10 @@ object RecentsAltModeOverlay {
 
         private fun attachToParent(actions: OverviewActionsView<*>) {
             val parent = actions.parent as? ViewGroup ?: return
+            if (!actions.isAttachedToWindow) {
+                parent.post { if (bound && actions.isAttachedToWindow) attachToParent(actions) }
+                return
+            }
             if (overlayHost.parent == null) {
                 val lp = InsettableFrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,

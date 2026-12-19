@@ -385,6 +385,10 @@ internal class RecentsBackgroundLayer(
     private fun attachImageView() {
         if (!lifecycle.attached) return
         val parent = scrimView.parent as? ViewGroup ?: return
+        if (!scrimView.isAttachedToWindow) {
+            scrimView.post { attachImageView() }
+            return
+        }
         if (imageView.parent === parent) {
             lifecycle.onImageViewAttached()
             render()

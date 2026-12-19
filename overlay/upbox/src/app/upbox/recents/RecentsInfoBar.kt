@@ -53,14 +53,18 @@ object RecentsInfoBar {
             return
         }
         if (hosts.containsKey(host)) {
-            if (host.isAttachedToWindow) bind(host)
+            if (host.isAttachedToWindow) {
+                host.post { if (host.isAttachedToWindow) bind(host) }
+            }
             return
         }
         hosts[host] = true
         host.addOnAttachStateChangeListener(
             object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) {
-                    bind(v)
+                    // Defer adding the pill until the attached dispatch finishes so
+                    // Launcher's DragLayer child loop is not mutated mid-attach.
+                    v.post { if (v.isAttachedToWindow) bind(v) }
                 }
 
                 override fun onViewDetachedFromWindow(v: View) {
@@ -68,7 +72,9 @@ object RecentsInfoBar {
                 }
             },
         )
-        if (host.isAttachedToWindow) bind(host)
+        if (host.isAttachedToWindow) {
+            host.post { if (host.isAttachedToWindow) bind(host) }
+        }
     }
 
     private fun bind(host: View) {
@@ -78,6 +84,10 @@ object RecentsInfoBar {
         }
         if (synchronized(holders) { holders.containsKey(host) }) return
         val parent = host.parent as? ViewGroup ?: return
+        if (!host.isAttachedToWindow) {
+            host.post { if (host.isAttachedToWindow) bind(host) }
+            return
+        }
         val context = host.context
         val existingPill = synchronized(pills) { pills[host] }
         val pill = if (existingPill != null && existingPill.parent === parent) {

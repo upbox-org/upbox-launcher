@@ -152,7 +152,9 @@ object RecentsIconStrip {
 
         private val attachListener = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                bind()
+                // Defer parent insertion until the attached dispatch finishes so
+                // Launcher's DragLayer child loop is not shifted mid-attach.
+                v.post { if (v.isAttachedToWindow) bind() }
             }
 
             override fun onViewDetachedFromWindow(v: View) {
@@ -173,7 +175,7 @@ object RecentsIconStrip {
                 scheduleRefresh(center = false)
             }
             view.addOnAttachStateChangeListener(attachListener)
-            if (view.isAttachedToWindow) bind()
+            if (view.isAttachedToWindow) view.post { if (view.isAttachedToWindow) bind() }
         }
 
         private fun bind() {
@@ -214,6 +216,10 @@ object RecentsIconStrip {
             val parent = actions.parent as? ViewGroup ?: return
             if (stripView.parent === parent) return
             if (stripView.parent != null) return
+            if (!actions.isAttachedToWindow) {
+                parent.post { if (bound && actions.isAttachedToWindow) attachStripToHost(actions) }
+                return
+            }
             val height = RecentsIconStripPolicy.heightPx(density)
             val lp = InsettableFrameLayout.LayoutParams(0, height).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
