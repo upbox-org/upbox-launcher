@@ -31,6 +31,7 @@ class RecentsBackgroundPrefs private constructor(context: Context) {
     )
     private val listeners = CopyOnWriteArrayList<RecentsBackgroundListener>()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val filesDir = File(appContext.applicationInfo.dataDir, "files")
 
     @Volatile
     private var current: RecentsBackgroundConfig = read()
@@ -46,7 +47,7 @@ class RecentsBackgroundPrefs private constructor(context: Context) {
 
     fun snapshot(): RecentsBackgroundConfig = read()
 
-    fun imageFile(): File = File(appContext.filesDir, RecentsBackgroundPolicy.IMAGE_FILE_NAME)
+    fun imageFile(): File = File(filesDir, RecentsBackgroundPolicy.IMAGE_FILE_NAME)
 
     fun hasImageFile(): Boolean {
         val file = imageFile()

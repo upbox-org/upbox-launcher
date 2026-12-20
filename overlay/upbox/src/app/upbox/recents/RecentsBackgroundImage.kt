@@ -6,9 +6,12 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import app.upbox.recents.model.RecentsBackgroundPolicy
+import com.android.launcher3.util.Executors
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -18,6 +21,7 @@ import java.io.InputStream
 object RecentsBackgroundImage {
     private data class CachedBitmap(val key: String, val bitmap: Bitmap)
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var cached: CachedBitmap? = null
 
     /** Cache key based on the file path plus lastModified and size. */
@@ -45,6 +49,18 @@ object RecentsBackgroundImage {
         }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
         cached = decoded?.let { CachedBitmap(key, it) }
         return decoded
+    }
+
+    /**
+     * Loads the bitmap on the shared background executor and delivers it on the
+     * main thread. Main-thread callers must use this instead of [loadBitmap] so
+     * file stats and decoding never run on the UI thread.
+     */
+    fun loadBitmapAsync(file: File, onResult: (Bitmap?) -> Unit) {
+        Executors.UI_HELPER_EXECUTOR.execute {
+            val bitmap = runCatching { loadBitmap(file) }.getOrNull()
+            mainHandler.post { onResult(bitmap) }
+        }
     }
 
     /** Returns the cached bitmap without decoding when the file key is unchanged. */

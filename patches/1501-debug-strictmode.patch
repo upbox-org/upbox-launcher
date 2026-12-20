@@ -1,0 +1,15 @@
+diff --git a/src/com/android/launcher3/MainProcessInitializer.java b/src/com/android/launcher3/MainProcessInitializer.java
+--- a/src/com/android/launcher3/MainProcessInitializer.java
++++ b/src/com/android/launcher3/MainProcessInitializer.java
+@@ -62,6 +62,11 @@
+             Log.e(TAG, "Unseal fail!");
+             e.printStackTrace();
+         }
++        // upbox: begin - StrictMode diagnostics in debug builds only
++        if (BuildConfig.DEBUG) {
++            app.upbox.debug.UpboxDebugHooks.install(context);
++        }
++        // upbox: end
+         
+         // LC-Note: SharedPreferences will initialise *after* Direct Boot is disengaged once the user has unlocked the Keyguard once.
+         // Attempting to call a prefs system while SharedPrefs are not initialised will result in a Java ISE crash 

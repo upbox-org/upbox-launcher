@@ -37,10 +37,17 @@ object AutoBackupStore {
     private const val STATUS_LAST_HASH = "last_hash"
     private const val STATUS_PENDING_DEADLINE = "pending_deadline_ms"
 
+    @Volatile
+    private var statusPrefsCache: SharedPreferences? = null
+
     fun configPrefs(context: Context): SharedPreferences = LauncherPrefs.getPrefs(context)
 
     fun statusPrefs(context: Context): SharedPreferences =
-        context.applicationContext.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE)
+        statusPrefsCache ?: synchronized(this) {
+            statusPrefsCache ?: context.applicationContext
+                .getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE)
+                .also { statusPrefsCache = it }
+        }
 
     fun readConfig(context: Context): AutoBackupConfig {
         val prefs = configPrefs(context)

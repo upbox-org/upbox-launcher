@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,10 @@ fun UpboxRecentsBackgroundControls(
         onDispose { prefs.removeListener(listener) }
     }
 
-    val imagePresent = remember(config.imageVersion) { prefs.hasImageFile() }
+    var imagePresent by remember(config.imageVersion) { mutableStateOf(false) }
+    LaunchedEffect(config.imageVersion) {
+        imagePresent = withContext(Dispatchers.IO) { prefs.hasImageFile() }
+    }
     val imageName = config.imageFileName ?: "upbox_recents_bg.webp"
     val imageStatus = when {
         importing -> stringResource(R.string.upbox_recents_image_importing)

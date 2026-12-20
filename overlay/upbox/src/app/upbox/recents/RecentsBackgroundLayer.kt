@@ -73,6 +73,7 @@ internal class RecentsBackgroundLayer(
     private var liveSwipeProgress = 0f
     private var progressAnimator: ValueAnimator? = null
     private var lastDepth: Float? = null
+    private var imageLoadGeneration = 0L
 
     private val launcherStateListener = object : StateManager.StateListener<LauncherState> {
         override fun onStateTransitionStart(toState: LauncherState) {
@@ -468,18 +469,35 @@ internal class RecentsBackgroundLayer(
 
     private fun refreshImageState(config: RecentsBackgroundConfig) {
         val file = prefs.imageFile()
-        val bitmap = if (config.customBackgroundImageEnabled) {
-            runCatching { RecentsBackgroundImage.loadBitmap(file) }.getOrNull()
-        } else {
-            null
-        }
-        renderCache.updateImage(config, bitmap != null)
-        if (bitmap != null) {
-            imageView.setImageBitmap(bitmap)
-            imageView.scaleType = ImageView.ScaleType.CENTER_CROP
-        } else {
+        val generation = ++imageLoadGeneration
+        if (!config.customBackgroundImageEnabled) {
+            renderCache.updateImage(config, false)
             if (imageView.drawable != null) imageView.setImageDrawable(null)
             RecentsBackgroundImage.evict(file)
+            return
+        }
+        // Claim the render cache key before the background decode so repeated
+        // render passes do not queue duplicate image loads.
+        val requestKey = renderCache.keyFor(config)
+        renderCache.updateImage(config, false)
+        if (imageView.drawable != null) imageView.setImageDrawable(null)
+        val attachGeneration = lifecycle.attachGeneration
+        RecentsBackgroundImage.loadBitmapAsync(file) { bitmap ->
+            if (lifecycle.isStaleLoad(attachGeneration)) return@loadBitmapAsync
+            if (generation != imageLoadGeneration) return@loadBitmapAsync
+            val current = prefs.snapshot()
+            if (renderCache.keyFor(current) != requestKey) return@loadBitmapAsync
+            if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
+                renderCache.updateImage(current, true)
+                imageView.setImageBitmap(bitmap)
+                imageView.scaleType = ImageView.ScaleType.CENTER_CROP
+            } else {
+                renderCache.updateImage(current, false)
+                if (imageView.drawable != null) imageView.setImageDrawable(null)
+                RecentsBackgroundImage.evict(file)
+            }
+            render()
+            refreshHostBlur()
         }
     }
 

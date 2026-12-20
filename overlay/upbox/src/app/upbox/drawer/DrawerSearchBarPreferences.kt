@@ -3,10 +3,15 @@
 package app.upbox.drawer
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import app.lawnchair.LawnchairLauncher
 import app.upbox.drawer.model.DrawerSearchBarPrefs
 import app.upbox.drawer.model.DrawerSearchBarStore
 import com.android.launcher3.LauncherFiles
+import com.android.launcher3.util.Executors
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val LEGACY_PREFERENCES_NAME = "upbox_drawer"
 
@@ -27,7 +32,7 @@ private class SharedPreferencesDrawerSearchBarPrefs(context: Context) : DrawerSe
         prefs.getBoolean(key, defaultValue)
 
     override fun putBoolean(key: String, value: Boolean) {
-        prefs.edit().putBoolean(key, value).commit()
+        prefs.edit().putBoolean(key, value).apply()
     }
 
     override fun legacyFileExists(): Boolean = legacyFile.exists()
@@ -46,15 +51,47 @@ private class SharedPreferencesDrawerSearchBarPrefs(context: Context) : DrawerSe
 }
 
 object DrawerSearchBarPreferences {
-    /** The value from the launcher's backed-up preferences, migrated from upbox_drawer once. */
+    @Volatile
+    private var cachedStore: DrawerSearchBarStore? = null
+    private val migrationStarted = AtomicBoolean(false)
+
+    /** Starts the one-time legacy file probe on a background thread during app startup. */
     @JvmStatic
-    fun drawerSearchBarAtBottom(context: Context): Boolean = store(context).read()
+    fun warmUp(context: Context) {
+        ensureLegacyMigration(context)
+    }
+
+    /** The value from the launcher's backed-up preferences without touching the legacy file. */
+    @JvmStatic
+    fun drawerSearchBarAtBottom(context: Context): Boolean {
+        ensureLegacyMigration(context)
+        return store(context).readCurrent()
+    }
 
     @JvmStatic
     fun setSearchBarAtBottom(context: Context, atBottom: Boolean) {
-        store(context).write(atBottom)
+        ensureLegacyMigration(context)
+        store(context).writeCurrent(atBottom)
     }
 
-    private fun store(context: Context) =
-        DrawerSearchBarStore(SharedPreferencesDrawerSearchBarPrefs(context))
+    private fun ensureLegacyMigration(context: Context) {
+        val current = store(context)
+        if (!migrationStarted.compareAndSet(false, true)) return
+        Executors.UI_HELPER_EXECUTOR.execute {
+            val before = current.readCurrent()
+            val migrated = runCatching { current.migrateLegacy() }.getOrDefault(false)
+            if (migrated && current.readCurrent() != before) {
+                Handler(Looper.getMainLooper()).post {
+                    LawnchairLauncher.instance?.recreateIfNotScheduled()
+                }
+            }
+        }
+    }
+
+    private fun store(context: Context): DrawerSearchBarStore =
+        cachedStore ?: synchronized(this) {
+            cachedStore ?: DrawerSearchBarStore(
+                SharedPreferencesDrawerSearchBarPrefs(context.applicationContext),
+            ).also { cachedStore = it }
+        }
 }

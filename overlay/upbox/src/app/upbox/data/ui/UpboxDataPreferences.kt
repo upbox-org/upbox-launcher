@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,11 +74,20 @@ fun UpboxDataPreferences(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var config by remember { mutableStateOf(AutoBackupStore.readConfig(context)) }
-    var status by remember { mutableStateOf(AutoBackupStore.readStatus(context)) }
+    var status by remember { mutableStateOf(AutoBackupStatus()) }
+    var statusPrefs by remember { mutableStateOf<android.content.SharedPreferences?>(null) }
     var pendingImport by remember { mutableStateOf<Pair<SettingsImport, SettingsDiff>?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(context) {
+    LaunchedEffect(context) {
+        val loaded = withContext(Dispatchers.IO) {
+            AutoBackupStore.readStatus(context) to AutoBackupStore.statusPrefs(context)
+        }
+        status = loaded.first
+        statusPrefs = loaded.second
+    }
+
+    DisposableEffect(context, statusPrefs) {
         val configListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             config = AutoBackupStore.readConfig(context)
             status = AutoBackupStore.readStatus(context)
@@ -86,10 +96,10 @@ fun UpboxDataPreferences(modifier: Modifier = Modifier) {
             status = AutoBackupStore.readStatus(context)
         }
         AutoBackupStore.configPrefs(context).registerOnSharedPreferenceChangeListener(configListener)
-        AutoBackupStore.statusPrefs(context).registerOnSharedPreferenceChangeListener(statusListener)
+        statusPrefs?.registerOnSharedPreferenceChangeListener(statusListener)
         onDispose {
             AutoBackupStore.configPrefs(context).unregisterOnSharedPreferenceChangeListener(configListener)
-            AutoBackupStore.statusPrefs(context).unregisterOnSharedPreferenceChangeListener(statusListener)
+            statusPrefs?.unregisterOnSharedPreferenceChangeListener(statusListener)
         }
     }
 

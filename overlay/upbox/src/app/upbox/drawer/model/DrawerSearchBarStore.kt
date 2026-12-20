@@ -26,6 +26,7 @@ interface DrawerSearchBarPrefs {
  * copies that value and deletes the old file; later accesses find no legacy file and do nothing.
  */
 class DrawerSearchBarStore(private val prefs: DrawerSearchBarPrefs) {
+    private var legacyMigrationChecked = false
 
     fun read(): Boolean {
         migrateLegacy()
@@ -37,15 +38,29 @@ class DrawerSearchBarStore(private val prefs: DrawerSearchBarPrefs) {
         prefs.putBoolean(KEY, atBottom)
     }
 
+    /** Reads the backed-up key without probing the legacy file; safe for the UI thread. */
+    fun readCurrent(): Boolean = prefs.getBoolean(KEY, false)
+
+    fun writeCurrent(atBottom: Boolean) {
+        prefs.putBoolean(KEY, atBottom)
+    }
+
     /** Copies the old value once, then removes the legacy preferences file. */
-    fun migrateLegacy() {
-        if (!prefs.legacyFileExists()) {
-            return
+    fun migrateLegacy(): Boolean {
+        if (legacyMigrationChecked) {
+            return false
         }
+        legacyMigrationChecked = true
+        if (!prefs.legacyFileExists()) {
+            return false
+        }
+        var migratedValue = false
         if (prefs.legacyContains(LEGACY_KEY) && !prefs.contains(KEY)) {
             prefs.putBoolean(KEY, prefs.legacyGetBoolean(LEGACY_KEY, false))
+            migratedValue = true
         }
         prefs.deleteLegacyFile()
+        return migratedValue
     }
 
     companion object {

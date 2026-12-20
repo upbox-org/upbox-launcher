@@ -24,15 +24,15 @@ private class SharedPreferencesDrawerOrgKeyValue(context: Context) : DrawerOrgKe
         prefs.getBoolean(key, defaultValue)
 
     override fun putString(key: String, value: String) {
-        prefs.edit().putString(key, value).commit()
+        prefs.edit().putString(key, value).apply()
     }
 
     override fun putBoolean(key: String, value: Boolean) {
-        prefs.edit().putBoolean(key, value).commit()
+        prefs.edit().putBoolean(key, value).apply()
     }
 
     override fun remove(key: String) {
-        prefs.edit().remove(key).commit()
+        prefs.edit().remove(key).apply()
     }
 }
 

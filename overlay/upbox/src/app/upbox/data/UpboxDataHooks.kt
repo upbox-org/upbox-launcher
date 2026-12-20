@@ -7,6 +7,7 @@ import app.upbox.privacy.UpboxPrivacyHooks
 object UpboxDataHooks {
     @JvmStatic
     fun install(context: Context) {
+        app.upbox.drawer.DrawerSearchBarPreferences.warmUp(context)
         AutoBackupManager.install(context)
         UpboxPrivacyHooks.install(context)
     }

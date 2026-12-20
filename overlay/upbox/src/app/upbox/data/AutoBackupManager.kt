@@ -67,37 +67,42 @@ object AutoBackupManager {
         appContext = app
         // Direct Boot: prefs, DataStore, databases and files are credential encrypted.
         LockedUserState.get(app).runOnUserUnlocked(Runnable {
-            AutoBackupStore.configPrefs(app)
-                .registerOnSharedPreferenceChangeListener(preferenceListener)
-            val initialConfig = AutoBackupStore.readConfig(app)
-            if (initialConfig.enabled) {
-                // Launcher startup writes prediction/icon caches and touches databases; do not treat
-                // those as user changes right after a restart with automatic backups enabled.
-                startupGraceUntilElapsedMs = SystemClock.elapsedRealtime() + 10_000L
-            }
-            Log.i(TAG, "installed (enabled=${initialConfig.enabled})")
-            // Settings in PreferenceManager2's DataStore.
-            val prefs2 = PreferenceManager2.getInstance(app)
+            // Startup must stay free of disk reads, directory probes and DataStore/preference
+            // initialization on the main thread; run the whole observer setup on the IO scope.
             scope.launch {
-                runCatching {
-                    prefs2.preferencesDataStore.data
-                        .drop(1)
-                        .collect {
-                            if (!shouldSuppressEvents()) markChanged()
-                        }
-                }.onFailure { Log.w(TAG, "DataStore observer stopped", it) }
-            }
-            watchDirectory(app.getDatabasePath("launcher.db").parentFile, ::isTrackedDatabaseFile)
-            watchDirectory(app.filesDir) { path -> path == "upbox_badge_custom.png" }
-            listOf("customFonts", "wallpapers", "customIcons").forEach { dir ->
-                watchDirectory(File(app.filesDir, dir)) { true }
-            }
-            // Resume a debounce left over from a previous process (only after a real change).
-            val status = AutoBackupStore.readStatus(app)
-            if (status.pending && AutoBackupStore.readConfig(app).enabled) {
-                schedule(status.pendingDeadlineMs)
-            } else if (status.pending) {
-                AutoBackupStore.updateStatus(app) { it.copy(pendingDeadlineMs = 0L) }
+                AutoBackupStore.configPrefs(app)
+                    .registerOnSharedPreferenceChangeListener(preferenceListener)
+                val initialConfig = AutoBackupStore.readConfig(app)
+                if (initialConfig.enabled) {
+                    // Launcher startup writes prediction/icon caches and touches databases; do not treat
+                    // those as user changes right after a restart with automatic backups enabled.
+                    startupGraceUntilElapsedMs = SystemClock.elapsedRealtime() + 10_000L
+                }
+                // Load the status preferences on this IO thread before the UI can touch them.
+                val status = AutoBackupStore.readStatus(app)
+                Log.i(TAG, "installed (enabled=${initialConfig.enabled})")
+                // Settings in PreferenceManager2's DataStore.
+                val prefs2 = PreferenceManager2.getInstance(app)
+                scope.launch {
+                    runCatching {
+                        prefs2.preferencesDataStore.data
+                            .drop(1)
+                            .collect {
+                                if (!shouldSuppressEvents()) markChanged()
+                            }
+                    }.onFailure { Log.w(TAG, "DataStore observer stopped", it) }
+                }
+                watchDirectory(app.getDatabasePath("launcher.db").parentFile, ::isTrackedDatabaseFile)
+                watchDirectory(app.filesDir) { path -> path == "upbox_badge_custom.png" }
+                listOf("customFonts", "wallpapers", "customIcons").forEach { dir ->
+                    watchDirectory(File(app.filesDir, dir)) { true }
+                }
+                // Resume a debounce left over from a previous process (only after a real change).
+                if (status.pending && AutoBackupStore.readConfig(app).enabled) {
+                    mainHandler.post { schedule(status.pendingDeadlineMs) }
+                } else if (status.pending) {
+                    AutoBackupStore.updateStatus(app) { it.copy(pendingDeadlineMs = 0L) }
+                }
             }
         })
     }

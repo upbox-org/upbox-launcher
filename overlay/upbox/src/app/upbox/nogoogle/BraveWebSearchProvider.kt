@@ -21,7 +21,7 @@ object BraveWebSearchProvider : WebSearchProvider {
 
     override val id: String = NoGoogleDefaults.BRAVE_ID
 
-    private val client = OkHttpClient()
+    private val client by lazy { OkHttpClient() }
 
     override fun getSuggestions(query: String): Flow<List<String>> = flow {
         if (query.isBlank()) {

@@ -105,4 +105,63 @@ class DrawerSearchBarStoreTest {
         assertEquals(null, prefs.legacy)
         assertTrue(store.read())
     }
+
+    @Test
+    fun mainThreadReadsAndWritesSkipTheLegacyProbe() {
+        var legacyChecks = 0
+        val prefs = object : DrawerSearchBarPrefs {
+            private var value = false
+
+            override fun contains(key: String): Boolean = false
+            override fun getBoolean(key: String, defaultValue: Boolean): Boolean = value
+
+            override fun putBoolean(key: String, value: Boolean) {
+                this.value = value
+            }
+
+            override fun legacyFileExists(): Boolean {
+                legacyChecks++
+                return true
+            }
+
+            override fun legacyContains(key: String): Boolean = true
+            override fun legacyGetBoolean(key: String, defaultValue: Boolean): Boolean = true
+            override fun deleteLegacyFile() = Unit
+        }
+        val store = DrawerSearchBarStore(prefs)
+
+        assertFalse(store.readCurrent())
+        store.writeCurrent(true)
+        assertTrue(store.readCurrent())
+        assertEquals(0, legacyChecks)
+    }
+
+    @Test
+    fun repeatedReadsCheckTheLegacyFileOnlyOnce() {
+        var legacyChecks = 0
+        val prefs = object : DrawerSearchBarPrefs {
+            private var value = false
+
+            override fun contains(key: String): Boolean = false
+            override fun getBoolean(key: String, defaultValue: Boolean): Boolean = value
+
+            override fun putBoolean(key: String, value: Boolean) {
+                this.value = value
+            }
+
+            override fun legacyFileExists(): Boolean {
+                legacyChecks++
+                return false
+            }
+
+            override fun legacyContains(key: String): Boolean = false
+            override fun legacyGetBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
+            override fun deleteLegacyFile() = Unit
+        }
+        val store = DrawerSearchBarStore(prefs)
+
+        repeat(5) { assertFalse(store.read()) }
+
+        assertEquals(1, legacyChecks)
+    }
 }

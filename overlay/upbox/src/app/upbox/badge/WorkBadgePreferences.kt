@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +76,10 @@ import app.upbox.badge.model.PixelIconSearch
 import com.android.launcher3.R
 import com.android.launcher3.icons.BaseIconFactory
 import com.android.launcher3.icons.UserBadgeDrawable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -88,11 +92,20 @@ import kotlin.math.roundToInt
 @Composable
 fun WorkBadgePreferences(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val store = remember(context) { badgeStore(context) }
     var config by remember { mutableStateOf(store.read()) }
     var showIconPicker by remember { mutableStateOf(false) }
     var recentIcons by remember { mutableStateOf(store.readRecentIcons()) }
+    var customImagePresent by remember { mutableStateOf(false) }
     val currentIcon = config.iconName ?: BadgeConfig.DEFAULT_ICON_NAME
+
+    LaunchedEffect(config.customImageName) {
+        val name = config.customImageName
+        customImagePresent = name != null && withContext(Dispatchers.IO) {
+            BadgeArt.customFile(context, name).isFile
+        }
+    }
 
     // The preview builds a real UserBadgeDrawable, so the bridge has to exist
     // even when this screen is opened without the launcher process running.
@@ -112,31 +125,31 @@ fun WorkBadgePreferences(modifier: Modifier = Modifier) {
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            val imported = runCatching {
-                BadgeArt.importCustomImage(context) {
-                    context.contentResolver.openInputStream(uri)
+            scope.launch {
+                val imported = withContext(Dispatchers.IO) {
+                    runCatching {
+                        BadgeArt.importCustomImage(context) {
+                            context.contentResolver.openInputStream(uri)
+                        }
+                    }.getOrDefault(false)
                 }
-            }.getOrDefault(false)
-            if (imported) {
-                update(
-                    config.copy(
-                        style = BadgeStyle.CUSTOM,
-                        customImageName = BadgeArt.CUSTOM_IMAGE_FILE,
-                    ),
-                )
-            } else {
-                Toast.makeText(
-                    context,
-                    R.string.upbox_badge_image_error,
-                    Toast.LENGTH_LONG,
-                ).show()
+                if (imported) {
+                    update(
+                        config.copy(
+                            style = BadgeStyle.CUSTOM,
+                            customImageName = BadgeArt.CUSTOM_IMAGE_FILE,
+                        ),
+                    )
+                } else {
+                    Toast.makeText(
+                        context,
+                        R.string.upbox_badge_image_error,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
         }
     }
-
-    val customImagePresent = config.customImageName?.let { name ->
-        BadgeArt.customFile(context, name).isFile
-    } == true
 
     PreferenceLayout(
         label = stringResource(R.string.upbox_badge_title),

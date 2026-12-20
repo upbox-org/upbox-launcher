@@ -43,7 +43,7 @@ index e2260eec77..4ce12f58f0 100644
 -        FileLog.setDir(context.getApplicationContext().getFilesDir());
 +        // upbox: begin - Direct Boot: FileLog writes into CE filesDir
 +        LockedUserState.get(context).runOnUserUnlocked(
-+                () -> FileLog.setDir(context.getApplicationContext().getFilesDir()));
++                () -> FileLog.setDir(new java.io.File(context.getApplicationInfo().dataDir, "files")));
 +        // upbox: end
  
          if (BitmapCreationCheck.ENABLED) {
