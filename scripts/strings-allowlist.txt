@@ -1,0 +1,5 @@
+# Wobblechair-owned strings that may mention Lawnchair on purpose.
+# One reason per line: <resource-name>: <reason>
+upbox_about_fork_note: Attribution: fork provenance note names Lawnchair 16-dev.
+upbox_about_upstream_heading: About credits: names the upstream Lawnchair team.
+upbox_about_upstream_note: About credits: clarifies that upstream Lawnchair maintainers do not support Wobblechair.

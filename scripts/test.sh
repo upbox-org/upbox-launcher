@@ -25,6 +25,7 @@ case ${1:-} in
 esac
 
 python3 "$ROOT_DIR/scripts/check-docs.py"
+python3 "$ROOT_DIR/scripts/check-strings.py"
 
 "$ROOT_DIR/scripts/test-release-version.sh"
 

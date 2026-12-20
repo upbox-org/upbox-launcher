@@ -141,7 +141,7 @@ adb install -r out/upbox-<shortsha>.apk
 | Befehl | Zweck |
 | --- | --- |
 | `./scripts/apply.sh` | Checkt den gepinnten Upstream-Commit in `work/` aus, kopiert `overlay/` und wendet `patches/` an. |
-| `./scripts/test.sh` | Führt Release-Versionsprüfungen und JVM-Unit-Tests aus. |
+| `./scripts/test.sh` | Führt Dokumentations- und Textprüfungen, Release-Versionsprüfungen und JVM-Unit-Tests aus. |
 | `./scripts/build.sh` | Baut und signiert die Release-APK in `out/` (unterstützt `UPBOX_RELEASE_TAG=vX.Y.Z`). |
 | `./scripts/update.sh` | Testet einen neueren Upstream-Lawnchair-Commit vor dem Aktualisieren von `upstream.lock`. |
 | `./scripts/mkpatch.sh` | Exportiert markierte Änderungen aus `work/` in eine Patch-Datei. |

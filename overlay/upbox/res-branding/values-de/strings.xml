@@ -1,6 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- upbox: German corner radius wording for generic de configurations. -->
-<resources>
+<!-- upbox: German Wobblechair branding overrides for generic de configurations. -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="managed_by_lawnchair">Von Wobblechair verwaltet</string>
+    <string name="accessibility_service_description">Um bestimmte Aktionen beim Verwenden einer Geste auszuführen, wie beispielsweise das Sperren deines Telefons, benötigt Wobblechair Zugriff auf die Barrierefreiheitsfunktionen.\n\nWobblechair überwacht deine Aktionen nicht, allerdings benötigen alle Barrierefreiheitsdienste diese Berechtigung. Wobblechair verwirft alle vom System gesendeten Ereignisse.\n\nUm dein Telefon zu sperren oder „Zuletzt verwendet“ anzuzeigen, nutzt Wobblechair den performGlobalAction-Barrierefreiheitsdienst.</string>
+    <string name="debug_restart_launcher">Wobblechair neustarten</string>
+    <string name="missing_usage_access_desc">Um die App-Vorschläge zu verbessern, aktiviere den Zugriff auf Nutzungsdaten für <xliff:g id="name" example="Wobblechair">%1$s</xliff:g></string>
+    <string name="set_default_launcher_tip">Um auf Verknüpfungen und zusätzliche Funktionen zuzugreifen, richte Wobblechair als Standard-Start-App ein</string>
+    <string name="onboarding_open_settings_title">Richte Wobblechair ein</string>
+    <string name="onboarding_major_upgrade_title">Lerne den neuen Wobblechair kennen</string>
+    <string name="onboarding_welcome">Willkommen bei Wobblechair!</string>
+    <string name="smartspace_widget_toggle_description">„Auf einen Blick“ kann mit dem Wobblechair-Widget auf den Startbildschirm hinzugefügt werden</string>
+    <string name="dt2s_admin_hint">Um das Display auszuschalten, aktiviere Wobblechair als App zur Geräteverwaltung. Tippe auf \"Einstellungen öffnen\" und dann auf „Diese App zur Geräteverwaltung aktivieren“.</string>
+    <string name="generic_a11y_hint">Um %1$s zu nutzen, aktiviere den Wobblechair-Barrierefreiheitsdienst. Tippe auf „Einstellungen öffnen“, wähle „Wobblechair“ aus und aktiviere „Wobblechair verwenden“.</string>
+    <string name="generic_a11y_disclaimer">Wobblechair verwendet die \"performGlobalAction\"-Bedienungshilfe, um diese Aktion auszuführen. Dies ist eine sensible Berechtigung, die die Überwachung anderer Apps erlaubt. Wobblechair ist jedoch nicht für diese Funktionalität konfiguriert und empfängt keine Ereignisse.</string>
+    <string name="lawnchair_bug_report">Wobblechair-Fehlerbericht</string>
+    <string name="unfolded_grid_description">Wobblechair fügt zwei Seiten zusammen, um den größeren Bildschirm auszufüllen</string>
+    <string name="search_provider_sponsored_description">%1$s und Wobblechair haben eine Umsatzbeteiligungsvereinbarung.\n\nDas Suchen mit %1$s unterstützt Wobblechair.</string>
+    <string name="quickswitch_ignored_warning">Diese Einstellungen werden ignoriert, da Wobblechair nicht als Anbieter für „Zuletzt verwendet“ festgelegt ist</string>
     <string name="window_corner_radius_label">Eckenradius der Recents-Karten</string>
     <string name="override_window_corner_radius_label">Eigener Eckenradius der Recents-Karten</string>
     <string name="window_corner_radius_description">Steuert den Eckenradius der Aufgabenkarten in „Zuletzt verwendet“ und der App-Karte beim Hochwischen. Höhere Werte runden die Ecken stärker.</string>
