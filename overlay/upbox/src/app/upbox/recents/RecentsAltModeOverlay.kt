@@ -32,6 +32,7 @@ import android.widget.TextView
 import android.widget.Toast
 import app.lawnchair.util.TaskUtilLockState
 import app.upbox.recents.model.RecentsIconStripPolicy
+import app.upbox.recents.model.RecentsInfoBarPolicy
 import app.upbox.recents.model.RecentsOverlayActivationPolicy
 import app.upbox.recents.model.RecentsQueryItem
 import app.upbox.recents.model.RecentsQueryPolicy
@@ -814,7 +815,8 @@ object RecentsAltModeOverlay {
             }.getOrDefault(false)
             val infoBottom = when {
                 infoVisible -> infoBounds.bottom
-                infoEnabled -> insets.top + dp(10f) + dp(28f)
+                infoEnabled -> insets.top + dp(10f) +
+                    dp(RecentsInfoBarPolicy.preferredHeightDp(power.infoBarStyle).toFloat())
                 else -> 0
             }
             val baseTop = insets.top + dp(8f)

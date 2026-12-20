@@ -2,28 +2,24 @@ package app.upbox.recents
 
 import android.app.ActivityManager
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
-import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.TextView
 import app.lawnchair.util.TaskUtilLockState
+import app.upbox.recents.model.CpuStatSample
 import app.upbox.recents.model.RecentsInfoBarPolicy
-import com.android.launcher3.R
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
-import java.util.Locale
 import java.util.WeakHashMap
+import java.util.concurrent.Future
 
 /**
- * Compact top-center pill showing free/total RAM and open/locked app counts.
+ * Compact top-center bar showing free/total RAM and open/locked app counts,
+ * with selectable visual styles and optional CPU/GPU load metrics.
  *
  * It is attached to the action bar parent (the drag layer, already inset below
  * the status bar), fades with the Overview content alpha and is hidden when the
@@ -33,17 +29,33 @@ object RecentsInfoBar {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val hosts = WeakHashMap<View, Boolean>()
     private val holders = WeakHashMap<View, Holder>()
-    private val pills = WeakHashMap<View, TextView>()
+    private val pills = WeakHashMap<View, RecentsInfoBarView>()
 
     private class Holder(
-        val pill: TextView,
+        val pill: RecentsInfoBarView,
         val prefs: RecentsPowerPrefs,
     ) {
         lateinit var listener: RecentsPowerListener
         var progress = 0f
+        var snapshot = RecentsPowerSnapshot()
         var showInfoBar = false
         var refreshPosted = false
         var refreshRunnable: Runnable? = null
+        var hasContent = false
+        var freeBytes = 0L
+        var totalBytes = 0L
+        var openCount = 0
+        var lockedCount = 0
+        var cpuPercent: Int? = null
+        var gpuPercent: Int? = null
+        var lastCpuSample: CpuStatSample? = null
+        var sampling = false
+        var samplingCpu = false
+        var samplingGpu = false
+        var sampleGeneration = 0
+        var sampleInFlight = false
+        var sampleFuture: Future<*>? = null
+        val sampleRunnable = Runnable { RecentsInfoBar.sampleNext(this) }
     }
 
     @JvmStatic
@@ -62,7 +74,7 @@ object RecentsInfoBar {
         host.addOnAttachStateChangeListener(
             object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) {
-                    // Defer adding the pill until the attached dispatch finishes so
+                    // Defer adding the bar until the attached dispatch finishes so
                     // Launcher's DragLayer child loop is not mutated mid-attach.
                     v.post { if (v.isAttachedToWindow) bind(v) }
                 }
@@ -115,17 +127,26 @@ object RecentsInfoBar {
         }
         val prefs = RecentsPowerPrefs.get(context)
         val holder = Holder(pill, prefs)
-        synchronized(holders) { holders[host] = holder }
-        holder.listener = RecentsPowerListener { snapshot ->
-            holder.showInfoBar = snapshot.showInfoBar
-            updatePill(holder)
-            if (snapshot.showInfoBar && holder.progress > 0f) refreshHolder(holder)
-        }
-        prefs.addListener(holder.listener)
+        val initialSnapshot = prefs.snapshot()
+        applySnapshot(holder, initialSnapshot)
         val view = findRecentsView(context)
         holder.progress = view?.contentAlpha?.coerceIn(0f, 1f) ?: 0f
+        synchronized(holders) { holders[host] = holder }
+        holder.listener = RecentsPowerListener { snapshot ->
+            applySnapshot(holder, snapshot)
+            if (snapshot.showInfoBar && holder.progress > 0.001f) {
+                refreshHolder(holder)
+            } else {
+                syncSampler(holder)
+                renderHolder(holder)
+                updatePill(holder)
+            }
+        }
+        prefs.addListener(holder.listener)
         updatePill(holder)
-        if (holder.showInfoBar && holder.progress > 0f) refreshHolder(holder)
+        if (initialSnapshot.showInfoBar && holder.progress > 0f && !holder.hasContent) {
+            refreshHolder(holder)
+        }
     }
 
     private fun unbind(host: View) {
@@ -134,35 +155,21 @@ object RecentsInfoBar {
         holder.refreshRunnable?.let { mainHandler.removeCallbacks(it) }
         holder.refreshRunnable = null
         holder.refreshPosted = false
-        // Keep the pill parented and only hide it: removing a child from its
+        stopSamplingInternal(holder)
+        holder.cpuPercent = null
+        holder.gpuPercent = null
+        holder.lastCpuSample = null
+        // Keep the bar parented and only hide it: removing a child from its
         // ViewGroup during Activity relaunch can crash in dispatchDetachedFromWindow.
         holder.pill.visibility = View.GONE
         holder.pill.alpha = 0f
     }
 
-    private fun createPill(context: Context): TextView =
-        TextView(context).apply {
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(Color.WHITE)
-            includeFontPadding = false
-            maxLines = 1
-            isSingleLine = true
-            ellipsize = TextUtils.TruncateAt.END
-            val horizontal = dp(context, 10)
-            val vertical = dp(context, 5)
-            setPadding(horizontal, vertical, horizontal, vertical)
+    private fun createPill(context: Context): RecentsInfoBarView =
+        RecentsInfoBarView(context).apply {
             elevation = dp(context, 1).toFloat()
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(context, 14).toFloat()
-                setColor(Color.argb(176, 24, 24, 24))
-            }
             visibility = View.GONE
             alpha = 0f
-            isClickable = false
-            isFocusable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
     @JvmStatic
@@ -178,19 +185,29 @@ object RecentsInfoBar {
         val wasHidden = holder.progress <= 0f
         holder.progress = clamped
         updatePill(holder)
-        if (clamped > 0f && wasHidden && holder.showInfoBar) {
+        if (clamped <= 0f) {
+            syncSampler(holder)
+            return
+        }
+        if (wasHidden && holder.snapshot.showInfoBar) {
             refreshHolder(holder)
+        } else {
+            syncSampler(holder)
         }
     }
 
     @JvmStatic
     fun refresh(host: View?) {
         val holder = findHolder(host ?: return) ?: return
-        holder.prefs.snapshot().let { snapshot ->
-            holder.showInfoBar = snapshot.showInfoBar
+        val snapshot = holder.prefs.snapshot()
+        applySnapshot(holder, snapshot)
+        if (snapshot.showInfoBar) {
+            refreshHolder(holder)
+        } else {
+            syncSampler(holder)
+            renderHolder(holder)
+            updatePill(holder)
         }
-        updatePill(holder)
-        if (holder.showInfoBar) refreshHolder(holder)
     }
 
     @JvmStatic
@@ -207,7 +224,17 @@ object RecentsInfoBar {
             holder.refreshPosted = false
             holder.refreshRunnable = null
             val current = synchronized(holders) { holders[view] }
-            if (current === holder && holder.showInfoBar) refreshHolder(holder)
+            if (current === holder) {
+                val snapshot = holder.prefs.snapshot()
+                applySnapshot(holder, snapshot)
+                if (snapshot.showInfoBar) {
+                    refreshHolder(holder)
+                } else {
+                    syncSampler(holder)
+                    renderHolder(holder)
+                    updatePill(holder)
+                }
+            }
         }
         holder.refreshRunnable = runnable
         mainHandler.post(runnable)
@@ -223,7 +250,7 @@ object RecentsInfoBar {
         snapshot.forEach { (host, _) -> scheduleRefresh(host) }
     }
 
-    /** Bounds of the visible memory/info pill relative to [reference], if shown. */
+    /** Bounds of the visible memory/info bar relative to [reference], if shown. */
     @JvmStatic
     fun visibleBounds(host: View?, reference: View, out: Rect): Boolean {
         val holder = findHolder(host ?: return false) ?: return false
@@ -244,10 +271,26 @@ object RecentsInfoBar {
 
     private fun findHolder(host: View): Holder? = synchronized(holders) { holders[host] }
 
+    private fun applySnapshot(holder: Holder, snapshot: RecentsPowerSnapshot): Boolean {
+        holder.snapshot = snapshot
+        holder.showInfoBar = snapshot.showInfoBar
+        var changed = false
+        if (!snapshot.showCpuLoad && (holder.cpuPercent != null || holder.lastCpuSample != null)) {
+            holder.cpuPercent = null
+            holder.lastCpuSample = null
+            changed = true
+        }
+        if (!snapshot.showGpuLoad && holder.gpuPercent != null) {
+            holder.gpuPercent = null
+            changed = true
+        }
+        return changed
+    }
+
     private fun updatePill(holder: Holder) {
         val attached = holder.pill.isAttachedToWindow
         val alpha = if (attached) {
-            RecentsInfoBarPolicy.fadeAlpha(holder.showInfoBar, holder.progress)
+            RecentsInfoBarPolicy.fadeAlpha(holder.snapshot.showInfoBar, holder.progress)
         } else {
             0f
         }
@@ -257,42 +300,180 @@ object RecentsInfoBar {
 
     private fun refreshHolder(holder: Holder) {
         val context = holder.pill.context
-        val prefs = RecentsPowerPrefs.get(context)
-        val snapshot = prefs.snapshot()
-        holder.showInfoBar = snapshot.showInfoBar
+        val snapshot = holder.prefs.snapshot()
+        applySnapshot(holder, snapshot)
         if (!snapshot.showInfoBar) {
+            syncSampler(holder)
+            renderHolder(holder)
             updatePill(holder)
             return
         }
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            ?: return
-        val memory = ActivityManager.MemoryInfo()
-        manager.getMemoryInfo(memory)
-        val ram = RecentsInfoBarPolicy.formatFreeAndTotal(
-            memory.availMem,
-            memory.totalMem,
-            Locale.getDefault(),
-        )
+        if (manager != null) {
+            val memory = ActivityManager.MemoryInfo()
+            runCatching { manager.getMemoryInfo(memory) }.onSuccess {
+                holder.freeBytes = memory.availMem
+                holder.totalBytes = memory.totalMem
+            }
+        }
         val (open, locked) = taskCounts(context)
-        val openText = if (open == 1) {
-            context.getString(R.string.upbox_recents_info_apps_one)
-        } else {
-            context.getString(R.string.upbox_recents_info_apps, open)
-        }
-        val lockedText = if (locked > 0) {
-            context.getString(R.string.upbox_recents_info_locked, locked)
-        } else {
-            ""
-        }
-        val text = context.getString(
-            R.string.upbox_recents_info_bar,
-            ram.first,
-            ram.second,
-            openText + lockedText,
-        )
-        holder.pill.text = text
-        holder.pill.contentDescription = text
+        holder.openCount = open
+        holder.lockedCount = locked
+        holder.hasContent = true
+        syncSampler(holder)
+        renderHolder(holder)
         updatePill(holder)
+    }
+
+    private fun renderHolder(holder: Holder) {
+        val snapshot = holder.snapshot
+        holder.pill.setContent(
+            RecentsInfoBarView.Content(
+                style = snapshot.infoBarStyle,
+                freeBytes = holder.freeBytes,
+                totalBytes = holder.totalBytes,
+                openCount = holder.openCount,
+                lockedCount = holder.lockedCount,
+                cpuPercent = if (snapshot.showCpuLoad) holder.cpuPercent else null,
+                gpuPercent = if (snapshot.showGpuLoad) holder.gpuPercent else null,
+            ),
+        )
+    }
+
+    private fun samplingActive(holder: Holder): Boolean =
+        holder.pill.isAttachedToWindow &&
+            holder.snapshot.showInfoBar &&
+            holder.progress > 0.001f &&
+            (holder.snapshot.showCpuLoad || holder.snapshot.showGpuLoad)
+
+    private fun syncSampler(holder: Holder) {
+        val wantCpu = holder.snapshot.showCpuLoad
+        val wantGpu = holder.snapshot.showGpuLoad
+        if (!samplingActive(holder)) {
+            stopSamplingInternal(holder)
+            holder.cpuPercent = null
+            holder.lastCpuSample = null
+            holder.gpuPercent = null
+            return
+        }
+        if (holder.sampling && holder.samplingCpu == wantCpu && holder.samplingGpu == wantGpu) {
+            return
+        }
+        val previousCpuEnabled = holder.samplingCpu
+        val previousGpuEnabled = holder.samplingGpu
+        val wasSampling = holder.sampling
+        stopSamplingInternal(holder)
+        if (!wasSampling || !wantCpu || previousCpuEnabled != wantCpu) {
+            holder.cpuPercent = null
+            holder.lastCpuSample = null
+        }
+        if (!wasSampling || !wantGpu || previousGpuEnabled != wantGpu) {
+            holder.gpuPercent = null
+        }
+        holder.sampling = true
+        holder.samplingCpu = wantCpu
+        holder.samplingGpu = wantGpu
+        holder.sampleGeneration++
+        sampleNext(holder)
+    }
+
+    private fun sampleNext(holder: Holder) {
+        if (!holder.sampling || holder.sampleInFlight) return
+        if (!samplingActive(holder)) {
+            stopSamplingInternal(holder)
+            holder.cpuPercent = null
+            holder.lastCpuSample = null
+            holder.gpuPercent = null
+            return
+        }
+        val cpuEnabled = holder.snapshot.showCpuLoad
+        val gpuEnabled = holder.snapshot.showGpuLoad
+        if (!cpuEnabled && !gpuEnabled) {
+            stopSamplingInternal(holder)
+            return
+        }
+        val generation = holder.sampleGeneration
+        val previous = holder.lastCpuSample
+        holder.sampleInFlight = true
+        val future = RecentsLoadMetrics.sample(cpuEnabled, gpuEnabled) { sample ->
+            mainHandler.post {
+                onSampleResult(
+                    holder = holder,
+                    generation = generation,
+                    previous = previous,
+                    cpuEnabled = cpuEnabled,
+                    gpuEnabled = gpuEnabled,
+                    sample = sample,
+                )
+            }
+        }
+        holder.sampleFuture = future
+        if (future == null) {
+            holder.sampleInFlight = false
+            mainHandler.removeCallbacks(holder.sampleRunnable)
+            mainHandler.postDelayed(holder.sampleRunnable, RecentsLoadMetrics.SAMPLE_INTERVAL_MS)
+        }
+    }
+
+    private fun onSampleResult(
+        holder: Holder,
+        generation: Int,
+        previous: CpuStatSample?,
+        cpuEnabled: Boolean,
+        gpuEnabled: Boolean,
+        sample: RecentsLoadSample,
+    ) {
+        if (!holder.sampling || holder.sampleGeneration != generation) return
+        holder.sampleInFlight = false
+        holder.sampleFuture = null
+        if (!samplingActive(holder)) {
+            stopSamplingInternal(holder)
+            holder.cpuPercent = null
+            holder.lastCpuSample = null
+            holder.gpuPercent = null
+            return
+        }
+        var changed = false
+        if (cpuEnabled && holder.snapshot.showCpuLoad) {
+            val nextSample = sample.cpuSample
+            if (nextSample != null) {
+                val percent = RecentsInfoBarPolicy.cpuLoadPercent(previous, nextSample)
+                if (percent != null && holder.cpuPercent != percent) {
+                    holder.cpuPercent = percent
+                    changed = true
+                }
+                holder.lastCpuSample = nextSample
+            } else {
+                if (holder.cpuPercent != null) {
+                    holder.cpuPercent = null
+                    changed = true
+                }
+                holder.lastCpuSample = null
+            }
+        }
+        if (gpuEnabled && holder.snapshot.showGpuLoad) {
+            val gpu = sample.gpuPercent
+            if (holder.gpuPercent != gpu) {
+                holder.gpuPercent = gpu
+                changed = true
+            }
+        }
+        if (changed) renderHolder(holder)
+        if (holder.sampling) {
+            mainHandler.removeCallbacks(holder.sampleRunnable)
+            mainHandler.postDelayed(holder.sampleRunnable, RecentsLoadMetrics.SAMPLE_INTERVAL_MS)
+        }
+    }
+
+    private fun stopSamplingInternal(holder: Holder) {
+        holder.sampleGeneration++
+        mainHandler.removeCallbacks(holder.sampleRunnable)
+        holder.sampleFuture?.cancel(true)
+        holder.sampleFuture = null
+        holder.sampleInFlight = false
+        holder.sampling = false
+        holder.samplingCpu = false
+        holder.samplingGpu = false
     }
 
     private fun taskCounts(context: Context): Pair<Int, Int> {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import app.upbox.recents.model.RecentsInfoBarStyle
 import app.upbox.recents.model.RecentsLongPressPolicy
 import app.upbox.recents.model.RecentsLongPressTip
 import com.android.launcher3.LauncherFiles
@@ -12,6 +13,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Immutable Recents power-tools preferences snapshot. */
 data class RecentsPowerSnapshot(
     val showInfoBar: Boolean = false,
+    val infoBarStyle: RecentsInfoBarStyle = RecentsInfoBarStyle.MINIMAL,
+    val showCpuLoad: Boolean = false,
+    val showGpuLoad: Boolean = false,
     val showIconStrip: Boolean = false,
     val tipSeenClearAll: Boolean = false,
     val tipSeenLock: Boolean = false,
@@ -74,6 +78,18 @@ class RecentsPowerPrefs private constructor(context: Context) {
         edit { putBoolean(KEY_SHOW_INFO_BAR, enabled) }
     }
 
+    fun setInfoBarStyle(style: RecentsInfoBarStyle) {
+        edit { putString(KEY_INFO_BAR_STYLE, style.storageKey) }
+    }
+
+    fun setShowCpuLoad(enabled: Boolean) {
+        edit { putBoolean(KEY_SHOW_CPU_LOAD, enabled) }
+    }
+
+    fun setShowGpuLoad(enabled: Boolean) {
+        edit { putBoolean(KEY_SHOW_GPU_LOAD, enabled) }
+    }
+
     fun setShowIconStrip(enabled: Boolean) {
         edit { putBoolean(KEY_SHOW_ICON_STRIP, enabled) }
     }
@@ -96,6 +112,11 @@ class RecentsPowerPrefs private constructor(context: Context) {
 
     private fun read(): RecentsPowerSnapshot = RecentsPowerSnapshot(
         showInfoBar = prefs.getBoolean(KEY_SHOW_INFO_BAR, false),
+        infoBarStyle = RecentsInfoBarStyle.fromStorageKey(
+            prefs.getString(KEY_INFO_BAR_STYLE, null),
+        ),
+        showCpuLoad = prefs.getBoolean(KEY_SHOW_CPU_LOAD, false),
+        showGpuLoad = prefs.getBoolean(KEY_SHOW_GPU_LOAD, false),
         showIconStrip = prefs.getBoolean(KEY_SHOW_ICON_STRIP, false),
         tipSeenClearAll = prefs.getBoolean(KEY_TIP_CLEAR_ALL, false),
         tipSeenLock = prefs.getBoolean(KEY_TIP_LOCK, false),
@@ -123,6 +144,9 @@ class RecentsPowerPrefs private constructor(context: Context) {
 
     companion object {
         const val KEY_SHOW_INFO_BAR = "upbox_recents_show_info_bar"
+        const val KEY_INFO_BAR_STYLE = "upbox_recents_info_bar_style"
+        const val KEY_SHOW_CPU_LOAD = "upbox_recents_show_cpu_load"
+        const val KEY_SHOW_GPU_LOAD = "upbox_recents_show_gpu_load"
         const val KEY_SHOW_ICON_STRIP = "upbox_recents_show_icon_strip"
         const val KEY_TIP_CLEAR_ALL = "upbox_recents_tip_clear_all"
         const val KEY_TIP_LOCK = "upbox_recents_tip_lock"
@@ -131,6 +155,9 @@ class RecentsPowerPrefs private constructor(context: Context) {
 
         private val PREF_KEYS = setOf(
             KEY_SHOW_INFO_BAR,
+            KEY_INFO_BAR_STYLE,
+            KEY_SHOW_CPU_LOAD,
+            KEY_SHOW_GPU_LOAD,
             KEY_SHOW_ICON_STRIP,
             KEY_TIP_CLEAR_ALL,
             KEY_TIP_LOCK,
