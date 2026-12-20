@@ -161,6 +161,7 @@ adb install -r out/upbox-<shortsha>.apk
 | [docs/direct-boot.md](docs/direct-boot.md) | Direct-Boot-Fix für Recents vor dem ersten Entsperren. |
 | [docs/quickswitch.md](docs/quickswitch.md) | Android-16-QuickSwitch-Analyse und Rollback-Hintergrund. |
 | [docs/google-dependency-audit.md](docs/google-dependency-audit.md) | Audit der Google-Abhängigkeiten und Entgoogeln-Status. |
+| [docs/upstream-drift.md](docs/upstream-drift.md) | Upstream-16-dev-Drift-Bericht: gepinnter vs. neuester Commit, Patch-Kompatibilität und Rebase-Aufwand. |
 | [art/icon/README.md](art/icon/README.md) | Pixel-Art-App-Icon-Quelle und Neugenerierung. |
 
 ## Credits & Lizenz
