@@ -221,14 +221,27 @@ object RecentsIconStrip {
                 return
             }
             val height = RecentsIconStripPolicy.heightPx(density)
-            val lp = InsettableFrameLayout.LayoutParams(0, height).apply {
-                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            }
             val insets = insetRect(parent)
-            lp.leftMargin = insets.left
-            lp.rightMargin = insets.right
-            lp.bottomMargin = RecentsIconStripPolicy.bottomMarginPx(density, insets.bottom)
+            val availableWidth = (parent.width - insets.left - insets.right)
+                .takeIf { it > 0 }
+            val initialWidth = if (availableWidth != null && entries.isNotEmpty()) {
+                RecentsIconStripPolicy.stripWidthPx(
+                    itemCount = entries.size,
+                    density = density,
+                    availableWidthPx = availableWidth,
+                )
+            } else {
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+            val lp = InsettableFrameLayout.LayoutParams(initialWidth, height).apply {
+                ignoreInsets = true
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                leftMargin = insets.left
+                rightMargin = insets.right
+                bottomMargin = RecentsIconStripPolicy.bottomMarginPx(density, insets.bottom)
+            }
             parent.addView(stripView, lp)
+            stripView.setInsets(insets)
         }
 
         private fun updateActionBarTranslation(actions: OverviewActionsView<*>) {

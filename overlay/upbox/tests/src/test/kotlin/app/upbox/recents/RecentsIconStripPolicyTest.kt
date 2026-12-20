@@ -4,6 +4,7 @@ import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsIconStripTask
 import app.upbox.recents.model.RecentsOneHandedMode
 import app.upbox.recents.model.RecentsOneHandedPolicy
+import app.upbox.recents.model.RecentsStackLayoutPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -219,6 +220,44 @@ class RecentsIconStripPolicyTest {
         assertEquals(152, RecentsIconStripPolicy.centerScrollX(2, 3, 136, density))
         assertEquals(0, RecentsIconStripPolicy.centerScrollX(-1, 3, 136, density))
         assertEquals(0, RecentsIconStripPolicy.centerScrollX(0, 0, 136, density))
+    }
+
+    @Test
+    fun `card clearance scale and overlay clearance stay subtle`() {
+        assertEquals(1f, RecentsIconStripPolicy.cardClearanceScale(false, 1f))
+        assertEquals(1f, RecentsIconStripPolicy.cardClearanceScale(true, 0f))
+        assertEquals(
+            1f - RecentsIconStripPolicy.CARD_CLEARANCE_SCALE_REDUCTION,
+            RecentsIconStripPolicy.cardClearanceScale(true, 1f),
+            0.0001f,
+        )
+        assertEquals(0, RecentsIconStripPolicy.overlayCardClearancePx(false, 2f))
+        assertEquals(8, RecentsIconStripPolicy.overlayCardClearancePx(true, 2f))
+    }
+
+    @Test
+    fun `vertical stack keeps portrait aspect and visible overlap`() {
+        val metrics = RecentsStackLayoutPolicy.layout(
+            availableWidthPx = 1080,
+            availableHeightPx = 1800,
+            density = 2.625f,
+        )
+        assertTrue(metrics.cardWidthPx <= 1080)
+        assertTrue(metrics.cardHeightPx > metrics.cardWidthPx)
+        assertEquals(
+            RecentsStackLayoutPolicy.CARD_ASPECT_RATIO,
+            metrics.cardWidthPx.toFloat() / metrics.cardHeightPx.toFloat(),
+            0.02f,
+        )
+        assertTrue(metrics.rowHeightPx < metrics.cardHeightPx)
+        assertTrue(metrics.rowHeightPx > metrics.cardHeightPx / 2)
+        val narrow = RecentsStackLayoutPolicy.layout(300, 1800, 2f)
+        assertTrue(narrow.cardWidthPx <= 300)
+        assertTrue(narrow.cardHeightPx > narrow.cardWidthPx)
+        assertTrue(
+            RecentsStackLayoutPolicy.elevationForDistance(0f, 2f) >
+                RecentsStackLayoutPolicy.elevationForDistance(1f, 2f),
+        )
     }
 
     @Test

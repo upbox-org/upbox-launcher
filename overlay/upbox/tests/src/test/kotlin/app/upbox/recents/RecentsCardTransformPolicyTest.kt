@@ -131,6 +131,65 @@ class RecentsCardTransformPolicyTest {
     }
 
     @Test
+    fun `progress weights every transform component smoothly from identity`() {
+        for (mode in RecentsViewMode.entries) {
+            val full = RecentsCardTransformPolicy.transform(mode, 0.75f)
+            val zero = RecentsCardTransformPolicy.transform(mode, 0.75f, 0f)
+            val nan = RecentsCardTransformPolicy.transform(mode, 0.75f, Float.NaN)
+            val half = RecentsCardTransformPolicy.transform(mode, 0.75f, 0.5f)
+            val quarter = RecentsCardTransformPolicy.transform(mode, 0.75f, 0.25f)
+            val one = RecentsCardTransformPolicy.transform(mode, 0.75f, 1f)
+
+            assertTrue(zero.isIdentity, "expected identity at progress 0 for $mode")
+            assertTrue(nan.isIdentity, "expected identity for non-finite progress on $mode")
+            assertEquals(full, one)
+            assertEquals(1f + (full.scale - 1f) * 0.5f, half.scale, 0.0001f)
+            assertEquals(1f + (full.alpha - 1f) * 0.5f, half.alpha, 0.0001f)
+            assertEquals(full.rotation * 0.5f, half.rotation, 0.0001f)
+            assertEquals(full.rotationY * 0.5f, half.rotationY, 0.0001f)
+            assertEquals(full.translationX * 0.5f, half.translationX, 0.0001f)
+            assertEquals(full.translationY * 0.5f, half.translationY, 0.0001f)
+            assertEquals(1f + (full.scale - 1f) * 0.25f, quarter.scale, 0.0001f)
+            assertEquals(full.rotationY * 0.25f, quarter.rotationY, 0.0001f)
+            assertTrue(abs(half.rotationY) <= abs(full.rotationY))
+            assertTrue(abs(quarter.rotationY) <= abs(half.rotationY))
+            assertEquals(full, RecentsCardTransformPolicy.transform(mode, 0.75f, 3f))
+        }
+    }
+
+    @Test
+    fun `camera distance scales with density`() {
+        assertEquals(24000f, RecentsCardTransformPolicy.cameraDistancePx(2f), 0.0001f)
+        assertEquals(0f, RecentsCardTransformPolicy.cameraDistancePx(-1f), 0.0001f)
+        assertEquals(12000f, RecentsCardTransformPolicy.cameraDistancePx(1f), 0.0001f)
+        assertEquals(0f, RecentsCardTransformPolicy.cameraDistancePx(0f), 0.0001f)
+    }
+
+    @Test
+    fun `angles and offsets stay balanced and non-clipping`() {
+        assertTrue(RecentsCardTransformPolicy.CAROUSEL_MAX_ROTATION_Y_DEG <= 20f)
+        assertTrue(RecentsCardTransformPolicy.FAN_MAX_ROTATION_DEG <= 8f)
+        assertTrue(RecentsCardTransformPolicy.FAN_MAX_ROTATION_Y_DEG <= 16f)
+        assertTrue(abs(RecentsCardTransformPolicy.CAROUSEL_TRANSLATION_X) <= 0.05f)
+        assertTrue(abs(RecentsCardTransformPolicy.FAN_TRANSLATION_X) <= 0.05f)
+        assertTrue(RecentsCardTransformPolicy.FAN_TRANSLATION_Y <= 0.05f)
+        assertTrue(RecentsCardTransformPolicy.COMPACT_STACK_MAX_OVERLAP <= 0.18f)
+        for (mode in listOf(
+            RecentsViewMode.CAROUSEL,
+            RecentsViewMode.CARD_FAN,
+            RecentsViewMode.COMPACT_STACK,
+        )) {
+            for (offset in listOf(-1f, -0.5f, 0f, 0.5f, 1f)) {
+                val transform = RecentsCardTransformPolicy.transform(mode, offset)
+                assertTrue(transform.scale in 0.85f..1f)
+                assertTrue(transform.alpha in 0.75f..1f)
+                assertTrue(abs(transform.translationX) <= 0.2f)
+                assertTrue(abs(transform.translationY) <= 0.1f)
+            }
+        }
+    }
+
+    @Test
     fun `pixel translation scales by card size and clamps negatives`() {
         val transform = RecentsCardTransformPolicy.transform(RecentsViewMode.COMPACT_STACK, 1f)
         assertEquals(

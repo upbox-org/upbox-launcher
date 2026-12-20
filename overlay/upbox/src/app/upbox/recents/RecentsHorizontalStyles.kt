@@ -5,6 +5,7 @@ import android.os.Looper
 import android.view.View
 import app.upbox.recents.model.RecentsCardTransform
 import app.upbox.recents.model.RecentsCardTransformPolicy
+import app.upbox.recents.model.RecentsOverlayActivationPolicy
 import app.upbox.recents.model.RecentsViewConfig
 import app.upbox.recents.model.RecentsViewMode
 import com.android.quickstep.views.RecentsView
@@ -17,8 +18,10 @@ import kotlin.math.abs
  * Applies lightweight horizontal card transforms (Carousel, Card fan and
  * Compact stack) to the stock RecentsView task cards.
  *
- * Driven by minimal RecentsView layout/scroll/progress hooks. Transforms are
- * reset strictly to identity for STANDARD, on launch and when leaving Overview.
+ * Driven by minimal RecentsView layout/scroll/progress hooks. Every transform
+ * is weighted smoothly by Overview progress so swiping up from an app never
+ * snaps mid-gesture. Transforms are reset strictly to identity for STANDARD,
+ * on launch and when leaving Overview.
  */
 object RecentsHorizontalStyles {
     private val controllers = WeakHashMap<RecentsView<*, *>, Controller>()
@@ -53,17 +56,19 @@ object RecentsHorizontalStyles {
 
     @JvmStatic
     fun onVisibility(view: RecentsView<*, *>, visible: Boolean) {
+        val controller = controllerFor(view)
         if (!visible) {
+            controller?.resetSession()
             reset(view)
-            controllerFor(view)?.applyStyles()
         } else {
-            controllerFor(view)?.applyStyles()
+            controller?.applyStyles()
         }
     }
 
     @JvmStatic
     fun resetForLaunch(view: RecentsView<*, *>?) {
         if (view == null) return
+        controllerFor(view)?.resetSession()
         reset(view)
     }
 
@@ -79,7 +84,8 @@ object RecentsHorizontalStyles {
         }
     }
 
-    private fun resetTask(taskView: TaskView) {
+    @JvmStatic
+    fun resetTask(taskView: TaskView) {
         if (taskView.upboxStyleScale != 1f) taskView.upboxStyleScale = 1f
         if (taskView.upboxStyleAlpha != 1f) taskView.upboxStyleAlpha = 1f
         if (taskView.upboxStyleTranslationX != 0f) taskView.upboxStyleTranslationX = 0f
@@ -97,11 +103,17 @@ object RecentsHorizontalStyles {
         private val mainHandler = Handler(Looper.getMainLooper())
         private var config: RecentsViewConfig = prefs.snapshot()
         private var bound = false
-        private var lastProgress = 1f
+        private var lastProgress = RecentsCardTransformPolicy.clampProgress(view.contentAlpha)
+        private var screenshotRequested = false
         private var applyPosted = false
 
         private val prefsListener = RecentsViewListener { next ->
             config = next
+            if (!next.viewMode.isHorizontalStyle ||
+                next.viewMode == RecentsViewMode.STANDARD
+            ) {
+                screenshotRequested = false
+            }
             scheduleApply()
         }
 
@@ -139,19 +151,25 @@ object RecentsHorizontalStyles {
             prefs.removeListener(prefsListener)
             mainHandler.removeCallbacks(applyRunnable)
             applyPosted = false
+            screenshotRequested = false
             viewRef.get()?.let { reset(it) }
         }
 
+        fun resetSession() {
+            screenshotRequested = false
+        }
+
         fun onProgress(progress: Float) {
-            val clamped = progress.coerceIn(0f, 1f)
-            val wasHidden = lastProgress <= 0f
+            val clamped = RecentsCardTransformPolicy.clampProgress(progress)
+            if (clamped == lastProgress) return
             lastProgress = clamped
-            if (clamped <= 0f) {
+            if (clamped <= 0.001f) {
+                screenshotRequested = false
                 val view = viewRef.get() ?: return
                 reset(view)
-            } else if (wasHidden) {
-                applyStyles()
+                return
             }
+            applyStyles()
         }
 
         private fun scheduleApply() {
@@ -169,8 +187,20 @@ object RecentsHorizontalStyles {
             val view = viewRef.get() ?: return
             val mode = config.viewMode
             if (mode == RecentsViewMode.STANDARD || !mode.isHorizontalStyle) {
+                screenshotRequested = false
                 reset(view)
                 return
+            }
+            val progress = RecentsCardTransformPolicy.clampProgress(lastProgress)
+            if (progress <= 0.001f) {
+                reset(view)
+                return
+            }
+            if (RecentsOverlayActivationPolicy.isNearSettled(progress) &&
+                !screenshotRequested
+            ) {
+                screenshotRequested = true
+                runCatching { view.switchToScreenshot {} }
             }
             val taskViews = runCatching { view.taskViews.toList() }.getOrDefault(emptyList())
             if (taskViews.isEmpty()) return
@@ -202,7 +232,10 @@ object RecentsHorizontalStyles {
                 if (index < 0) continue
                 val pageScroll = scrolls.getOrNull(index) ?: continue
                 val normalized = ((pageScroll - center).toFloat() / stride).coerceIn(-1f, 1f)
-                applyTransform(taskView, RecentsCardTransformPolicy.transform(mode, normalized))
+                applyTransform(
+                    taskView,
+                    RecentsCardTransformPolicy.transform(mode, normalized, progress),
+                )
             }
         }
 
@@ -226,6 +259,12 @@ object RecentsHorizontalStyles {
             )
             if (taskView.upboxStyleTranslationY != translationY) {
                 taskView.upboxStyleTranslationY = translationY
+            }
+            val cameraDistance = RecentsCardTransformPolicy.cameraDistancePx(
+                taskView.resources.displayMetrics.density,
+            )
+            if (taskView.cameraDistance != cameraDistance) {
+                taskView.cameraDistance = cameraDistance
             }
             if (taskView.rotation != transform.rotation) taskView.rotation = transform.rotation
             if (taskView.rotationY != transform.rotationY) taskView.rotationY = transform.rotationY

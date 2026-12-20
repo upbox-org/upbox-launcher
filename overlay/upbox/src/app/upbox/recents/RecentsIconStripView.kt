@@ -102,7 +102,7 @@ class RecentsIconStripView @JvmOverloads constructor(
                 params.leftMargin = insets.left
                 params.rightMargin = insets.right
                 params.bottomMargin = bottom
-                requestLayout()
+                layoutParams = params
             }
         }
         onInsetsChanged?.invoke()

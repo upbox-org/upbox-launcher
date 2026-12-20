@@ -27,26 +27,31 @@ data class RecentsCardTransform(
 
 /**
  * Pure horizontal card style transforms driven by the normalized page offset
- * in [-1, 1], where 0 is the centered card.
+ * in [-1, 1] (0 is the centered card) and weighted by Overview progress in
+ * [0, 1]. At progress 0 every transform is strictly identity so app-to-Recents
+ * swipes start from the stock layout without snapping mid-gesture.
  */
 object RecentsCardTransformPolicy {
     val IDENTITY = RecentsCardTransform()
 
-    const val CAROUSEL_MAX_ROTATION_Y_DEG = 32f
-    const val CAROUSEL_MIN_SCALE = 0.86f
-    const val CAROUSEL_MIN_ALPHA = 0.72f
-    const val CAROUSEL_TRANSLATION_X = -0.06f
+    /** Camera distance multiplier per density unit before applying rotationY. */
+    const val CAMERA_DISTANCE_BASE = 12000f
 
-    const val FAN_MAX_ROTATION_DEG = 9f
-    const val FAN_MAX_ROTATION_Y_DEG = 18f
-    const val FAN_MIN_SCALE = 0.90f
-    const val FAN_MIN_ALPHA = 0.78f
-    const val FAN_TRANSLATION_X = -0.05f
-    const val FAN_TRANSLATION_Y = 0.06f
+    const val CAROUSEL_MAX_ROTATION_Y_DEG = 18f
+    const val CAROUSEL_MIN_SCALE = 0.88f
+    const val CAROUSEL_MIN_ALPHA = 0.80f
+    const val CAROUSEL_TRANSLATION_X = -0.04f
 
-    const val COMPACT_STACK_MAX_OVERLAP = 0.22f
-    const val COMPACT_STACK_MIN_SCALE = 0.90f
-    const val COMPACT_STACK_MIN_ALPHA = 0.82f
+    const val FAN_MAX_ROTATION_DEG = 6f
+    const val FAN_MAX_ROTATION_Y_DEG = 14f
+    const val FAN_MIN_SCALE = 0.92f
+    const val FAN_MIN_ALPHA = 0.84f
+    const val FAN_TRANSLATION_X = -0.04f
+    const val FAN_TRANSLATION_Y = 0.04f
+
+    const val COMPACT_STACK_MAX_OVERLAP = 0.16f
+    const val COMPACT_STACK_MIN_SCALE = 0.92f
+    const val COMPACT_STACK_MIN_ALPHA = 0.86f
 
     @JvmStatic
     fun clampOffset(normalizedOffset: Float): Float {
@@ -55,7 +60,54 @@ object RecentsCardTransformPolicy {
     }
 
     @JvmStatic
-    fun transform(mode: RecentsViewMode, normalizedOffset: Float): RecentsCardTransform {
+    fun clampProgress(progress: Float): Float {
+        if (!progress.isFinite()) return 0f
+        return progress.coerceIn(0f, 1f)
+    }
+
+    @JvmStatic
+    fun cameraDistancePx(density: Float): Float =
+        CAMERA_DISTANCE_BASE * density.coerceAtLeast(0f)
+
+    @JvmStatic
+    fun transform(mode: RecentsViewMode, normalizedOffset: Float): RecentsCardTransform =
+        transform(mode, normalizedOffset, 1f)
+
+    @JvmStatic
+    fun transform(
+        mode: RecentsViewMode,
+        normalizedOffset: Float,
+        progress: Float,
+    ): RecentsCardTransform {
+        val weight = clampProgress(progress)
+        if (weight <= 0f) return IDENTITY
+        val base = rawTransform(mode, normalizedOffset)
+        return weightTransform(base, weight)
+    }
+
+    /** Smoothly weights every transform component from identity at progress 0. */
+    @JvmStatic
+    fun weightTransform(
+        transform: RecentsCardTransform,
+        progress: Float,
+    ): RecentsCardTransform {
+        val weight = clampProgress(progress)
+        if (weight <= 0f) return IDENTITY
+        if (weight >= 1f) return transform
+        return RecentsCardTransform(
+            scale = 1f + (transform.scale - 1f) * weight,
+            alpha = 1f + (transform.alpha - 1f) * weight,
+            rotation = transform.rotation * weight,
+            rotationY = transform.rotationY * weight,
+            translationX = transform.translationX * weight,
+            translationY = transform.translationY * weight,
+        )
+    }
+
+    private fun rawTransform(
+        mode: RecentsViewMode,
+        normalizedOffset: Float,
+    ): RecentsCardTransform {
         val offset = clampOffset(normalizedOffset)
         val depth = abs(offset)
         return when (mode) {

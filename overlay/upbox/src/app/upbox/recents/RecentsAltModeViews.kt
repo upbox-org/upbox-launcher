@@ -21,14 +21,15 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.upbox.recents.model.RecentsGridLayoutPolicy
 import app.upbox.recents.model.RecentsPreviewBlurPolicy
+import app.upbox.recents.model.RecentsStackLayoutPolicy
 import app.upbox.recents.model.RecentsViewMode
 import com.android.launcher3.R
 import com.android.launcher3.util.CancellableTask
 import com.android.quickstep.RecentsModel
 import com.android.quickstep.views.TaskContainer
 import com.android.quickstep.views.TaskView
+import com.android.systemui.shared.recents.model.Task
 import kotlin.math.abs
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 internal data class RecentsAltEntry(
@@ -49,6 +50,7 @@ internal data class RecentsAltLayoutConfig(
     val gridScalePct: Int,
     val cornerRadiusPx: Float,
     val density: Float,
+    val clearanceScale: Float = 1f,
 )
 
 internal interface RecentsAltCallbacks {
@@ -206,9 +208,7 @@ internal class RecentsAltCardView(context: Context) : FrameLayout(context) {
         blurIndicator.visibility = if (blurred) View.VISIBLE else View.GONE
 
         val task = entry.container.task
-        val existingThumbnail = entry.container.thumbnail
-            ?: entry.taskView.firstTaskContainer?.thumbnail
-            ?: task.thumbnail?.thumbnail
+        val existingThumbnail = existingThumbnail(entry, task)
         if (existingThumbnail != null) {
             showThumbnail(existingThumbnail)
         } else {
@@ -217,7 +217,10 @@ internal class RecentsAltCardView(context: Context) : FrameLayout(context) {
             val request = runCatching {
                 RecentsModel.INSTANCE.get(context).thumbnailCache
                     .getThumbnailInBackground(task) { data ->
-                        val bitmap = data?.thumbnail
+                        task.thumbnail = data
+                        val bitmap = data.thumbnail
+                            ?: task.thumbnail?.thumbnail
+                            ?: entry.container.thumbnail
                         if (boundTaskId == entry.taskId && bitmap != null) {
                             showThumbnail(bitmap)
                         }
@@ -254,6 +257,11 @@ internal class RecentsAltCardView(context: Context) : FrameLayout(context) {
         RecentsPreviewBlur.applyThumbnail(thumbnailView, false)
         blurIndicator.visibility = View.GONE
     }
+
+    private fun existingThumbnail(entry: RecentsAltEntry, task: Task): Bitmap? =
+        entry.container.thumbnail
+            ?: entry.taskView.firstTaskContainer?.thumbnail
+            ?: task.thumbnail?.thumbnail
 
     private fun showThumbnail(bitmap: Bitmap) {
         thumbnailView.setImageBitmap(bitmap)
@@ -461,6 +469,8 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
     private fun computeMetrics(): RecentsAltItemMetrics {
         val width = (width - paddingLeft - paddingRight).coerceAtLeast(1)
         val height = (height - paddingTop).coerceAtLeast(1)
+        val clearanceScale = layoutConfig.clearanceScale
+            .let { if (it.isFinite()) it.coerceIn(0.85f, 1f) else 1f }
         if (effectiveGridMode()) {
             val hGap = dp(6f)
             val vGap = dp(6f)
@@ -476,29 +486,47 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
             return RecentsAltItemMetrics(
                 gridMode = true,
                 rowHeightPx = grid.cellHeightPx.coerceAtLeast(1),
-                cardWidthPx = grid.cardWidthPx.coerceAtLeast(1),
-                cardHeightPx = grid.cardHeightPx.coerceAtLeast(1),
+                cardWidthPx = (grid.cardWidthPx * clearanceScale)
+                    .roundToInt()
+                    .coerceAtLeast(1),
+                cardHeightPx = (grid.cardHeightPx * clearanceScale)
+                    .roundToInt()
+                    .coerceAtLeast(1),
             )
         }
-        val cardWidth = (width - dp(24f)).coerceAtLeast(dp(80f))
-        val maxHeight = (height * 0.68f).roundToInt().coerceAtLeast(dp(120f))
-        val cardHeight = min((cardWidth * 1.28f).roundToInt(), maxHeight).coerceAtLeast(dp(96f))
-        val step = (cardHeight * STACK_STEP_FRACTION).roundToInt().coerceAtLeast(1)
+        val stack = RecentsStackLayoutPolicy.layout(
+            availableWidthPx = width,
+            availableHeightPx = height,
+            density = density,
+        )
         return RecentsAltItemMetrics(
             gridMode = false,
-            rowHeightPx = step,
-            cardWidthPx = cardWidth,
-            cardHeightPx = cardHeight,
+            rowHeightPx = (stack.rowHeightPx * clearanceScale)
+                .roundToInt()
+                .coerceAtLeast(1),
+            cardWidthPx = (stack.cardWidthPx * clearanceScale)
+                .roundToInt()
+                .coerceAtLeast(1),
+            cardHeightPx = (stack.cardHeightPx * clearanceScale)
+                .roundToInt()
+                .coerceAtLeast(1),
         )
     }
 
     private fun updateStackDepth() {
         if (effectiveGridMode()) {
             for (index in 0 until childCount) {
-                val card = (getChildAt(index) as? RowHolderView)?.card ?: continue
+                val row = getChildAt(index) as? RowHolderView ?: continue
+                val card = row.card
+                if (row.translationZ != 0f) row.translationZ = 0f
+                if (card.translationZ != 0f) card.translationZ = 0f
                 if (card.scaleX != 1f) card.scaleX = 1f
                 if (card.scaleY != 1f) card.scaleY = 1f
                 if (card.alpha != 1f) card.alpha = 1f
+                val baseElevation = dp(RecentsStackLayoutPolicy.BASE_ELEVATION_DP).toFloat()
+                if (card.elevation != baseElevation) {
+                    card.elevation = baseElevation
+                }
             }
             return
         }
@@ -508,11 +536,16 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
             val centerY = row.top + row.height / 2f - paddingTop
             val distance = (abs(centerY - halfHeight) / halfHeight).coerceIn(0f, 1f)
             val scale = 1f - STACK_DEPTH_SCALE_RANGE * distance
-            val alpha = (1f - STACK_DEPTH_ALPHA_RANGE * distance).coerceIn(0.74f, 1f)
+            val alpha = (1f - STACK_DEPTH_ALPHA_RANGE * distance).coerceIn(0.80f, 1f)
             val card = row.card
             if (card.scaleX != scale) card.scaleX = scale
             if (card.scaleY != scale) card.scaleY = scale
             if (card.alpha != alpha) card.alpha = alpha
+            val elevation = RecentsStackLayoutPolicy.elevationForDistance(distance, density)
+            if (card.elevation != elevation) card.elevation = elevation
+            val rowZ = RecentsStackLayoutPolicy.translationZForDistance(distance, density)
+            if (row.translationZ != rowZ) row.translationZ = rowZ
+            if (card.translationZ != 0f) card.translationZ = 0f
         }
     }
 
@@ -537,6 +570,7 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
                 ?: RecyclerView.LayoutParams(LayoutParams.MATCH_PARENT, metrics.rowHeightPx)
             row.translationX = 0f
             row.translationY = 0f
+            row.translationZ = 0f
             lp.width = LayoutParams.MATCH_PARENT
             lp.height = metrics.rowHeightPx
             row.layoutParams = lp
@@ -550,12 +584,11 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
                 Gravity.TOP or Gravity.CENTER_HORIZONTAL
             }
             row.card.layoutParams = cardLp
+            row.card.scaleX = 1f
+            row.card.scaleY = 1f
+            row.card.alpha = 1f
+            row.card.translationZ = 0f
             row.card.bind(entry, host.layoutConfig.cornerRadiusPx, callbacks ?: host.callbacks ?: NO_CALLBACKS)
-            if (metrics.gridMode) {
-                row.card.scaleX = 1f
-                row.card.scaleY = 1f
-                row.card.alpha = 1f
-            }
         }
 
         override fun getItemCount(): Int = entries.size
@@ -586,7 +619,6 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
     }
 
     companion object {
-        private const val STACK_STEP_FRACTION = 0.82f
         private const val STACK_DEPTH_SCALE_RANGE = 0.08f
         private const val STACK_DEPTH_ALPHA_RANGE = 0.18f
         private val NO_CALLBACKS = object : RecentsAltCallbacks {

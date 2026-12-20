@@ -38,6 +38,8 @@ object RecentsIconStripPolicy {
     const val STRIP_BOTTOM_GAP_DP = 6
     const val STRIP_ACTION_GAP_DP = 6
     const val STRIP_FOCUS_RING_DP = 1.5f
+    const val CARD_CLEARANCE_SCALE_REDUCTION = 0.03f
+    const val CARD_CLEARANCE_EXTRA_DP = 4
 
     @JvmStatic
     fun mapTasks(
@@ -87,6 +89,26 @@ object RecentsIconStripPolicy {
     @JvmStatic
     fun actionBarLiftPx(enabled: Boolean, density: Float): Int =
         if (enabled) heightPx(density) + actionGapPx(density) else 0
+
+    /**
+     * Subtle card scale when the icon strip is enabled so the shifted cards
+     * keep extra clearance from the lifted action buttons and never clip.
+     */
+    @JvmStatic
+    fun cardClearanceScale(enabled: Boolean, overviewProgress: Float): Float {
+        if (!enabled) return 1f
+        val progress = if (!overviewProgress.isFinite()) {
+            0f
+        } else {
+            overviewProgress.coerceIn(0f, 1f)
+        }
+        return 1f - CARD_CLEARANCE_SCALE_REDUCTION * progress
+    }
+
+    /** Extra vertical gap added above the lifted action bar for overlay cards. */
+    @JvmStatic
+    fun overlayCardClearancePx(enabled: Boolean, density: Float): Int =
+        if (enabled) dp(CARD_CLEARANCE_EXTRA_DP, density) else 0
 
     @JvmStatic
     fun stripTopPx(displayHeightPx: Int, density: Float, navBarInsetPx: Int): Int =

@@ -186,7 +186,11 @@ object RecentsOneHanded {
             if (!bound) return
             val stripEnabled = powerPrefs.snapshot().showIconStrip
             val stripLift = RecentsIconStripPolicy.actionBarLiftPx(stripEnabled, density)
-            val baseOffset = -stripLift.toFloat()
+            val stripClearance = RecentsIconStripPolicy.overlayCardClearancePx(
+                stripEnabled,
+                density,
+            )
+            val baseOffset = -(stripLift + stripClearance).toFloat()
             if (!visible || progress <= 0f) {
                 applyOffset(view, 0f)
                 return
