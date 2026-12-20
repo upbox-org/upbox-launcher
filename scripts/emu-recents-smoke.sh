@@ -15,6 +15,7 @@ SHOT_DIR="$OUT_DIR/emu-recents"
 PACKAGE=app.lawnchair.upbox
 RECENTS_COMPONENT="$PACKAGE/com.android.quickstep.RecentsActivity"
 LAUNCHER_COMPONENT="$PACKAGE/app.lawnchair.LawnchairLauncher"
+PREFS_DEVICE="/data/data/$PACKAGE/shared_prefs/com.android.launcher3.prefs.xml"
 
 say() { printf '%s\n' "$*"; }
 pass() { printf 'PASS: %s\n' "$*"; }
@@ -114,6 +115,58 @@ wait_for_prefix() {
     return 1
 }
 
+ui_xml() {
+    adb_timeout 20 shell uiautomator dump /sdcard/upbox-recents-ui.xml \
+        >/dev/null 2>&1 && adb_timeout 20 shell cat /sdcard/upbox-recents-ui.xml \
+        2>/dev/null || true
+}
+
+ui_is_overview() {
+    local xml
+    xml=$(ui_xml)
+    [[ $xml == *':id/overview_panel"'* ||
+        $xml == *':id/task_view_single"'* ||
+        $xml == *':id/action_screenshot"'* ]]
+}
+
+ui_is_home() {
+    local xml
+    xml=$(ui_xml)
+    [[ $xml == *':id/workspace"'* && $xml != *':id/overview_panel"'* ]]
+}
+
+wait_for_overview() {
+    local timeout_s=$1 comp
+    local deadline=$((SECONDS + timeout_s))
+    while ((SECONDS < deadline)); do
+        comp=$(top_component || true)
+        if [[ $comp == "$RECENTS_COMPONENT" ]]; then
+            sleep 1
+            return 0
+        fi
+        if [[ $comp == "$LAUNCHER_COMPONENT" ]] && ui_is_overview; then
+            sleep 1
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+wait_for_home() {
+    local timeout_s=$1 comp
+    local deadline=$((SECONDS + timeout_s))
+    while ((SECONDS < deadline)); do
+        comp=$(top_component || true)
+        if [[ $comp == "$LAUNCHER_COMPONENT" ]] && ui_is_home; then
+            sleep 1
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
 screen_size() {
     local size width height
     size=$(adb_timeout 20 shell wm size 2>/dev/null | tr -d '\r' |
@@ -132,6 +185,89 @@ screencap() {
         fail "screenshot is not a PNG: $path"
 }
 
+configure_launcher() {
+    local mode=$1 style=$2 search=$3 strip=$4
+    local prefs_file="$SHOT_DIR/prefs/com.android.launcher3.prefs.xml"
+    local owner mode_bits
+    mkdir -p "$SHOT_DIR/prefs"
+    adb_timeout 20 shell "am force-stop $PACKAGE" >/dev/null 2>&1 || true
+    owner=$(adb_timeout 20 shell "stat -c '%u:%g' '$PREFS_DEVICE'" 2>/dev/null |
+        tr -d '\r' || true)
+    mode_bits=$(adb_timeout 20 shell "stat -c '%a' '$PREFS_DEVICE'" 2>/dev/null |
+        tr -d '\r' || true)
+    [[ -n $owner ]] || owner=10151:10151
+    [[ -n $mode_bits ]] || mode_bits=660
+    if adb_timeout 20 shell "test -f '$PREFS_DEVICE'" >/dev/null 2>&1; then
+        adb_timeout 30 pull "$PREFS_DEVICE" "$prefs_file" >/dev/null ||
+            fail "could not pull $PREFS_DEVICE"
+    else
+        printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>\n" \
+            >"$prefs_file"
+    fi
+    python3 - "$prefs_file" "$mode" "$style" "$search" "$strip" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+path = Path(sys.argv[1])
+mode, style, search, strip = sys.argv[2:6]
+tree = ET.parse(path)
+root = tree.getroot()
+keys = {
+    "upbox_recents_show_info_bar",
+    "upbox_recents_info_bar_style",
+    "upbox_recents_show_cpu_load",
+    "upbox_recents_show_gpu_load",
+    "upbox_recents_show_icon_strip",
+    "upbox_recents_view_mode",
+    "upbox_recents_show_search_and_sort",
+    "upbox_recents_default_sort_order",
+    "upbox_recents_mini_grid_columns",
+    "upbox_recents_mini_grid_rows",
+    "upbox_recents_mini_grid_card_scale_pct",
+    "upbox_recents_one_handed_mode",
+    "upbox_recents_swipe_down_action",
+}
+for element in list(root):
+    if element.get("name") in keys:
+        root.remove(element)
+
+def add_bool(name, value):
+    element = ET.SubElement(root, "boolean")
+    element.set("name", name)
+    element.set("value", "true" if value == "true" else "false")
+
+def add_string(name, value):
+    element = ET.SubElement(root, "string")
+    element.set("name", name)
+    element.text = value
+
+add_bool("upbox_recents_show_info_bar", "true" if style != "-" else "false")
+if style != "-":
+    add_string("upbox_recents_info_bar_style", style)
+add_bool("upbox_recents_show_cpu_load", "false")
+add_bool("upbox_recents_show_gpu_load", "false")
+add_bool("upbox_recents_show_icon_strip", strip)
+add_bool("upbox_recents_show_search_and_sort", search)
+add_string("upbox_recents_view_mode", mode)
+tree.write(path, encoding="utf-8", xml_declaration=True)
+PY
+    adb_timeout 30 push "$prefs_file" "$PREFS_DEVICE" >/dev/null ||
+        fail "could not push $PREFS_DEVICE"
+    adb_timeout 20 shell "chown $owner '$PREFS_DEVICE'; chmod $mode_bits '$PREFS_DEVICE'; restorecon '$PREFS_DEVICE'" \
+        >/dev/null 2>&1 || true
+    # Home may have been restarted by the first force-stop before the prefs
+    # push landed; stop it once more so HOME loads the written values.
+    adb_timeout 20 shell "am force-stop $PACKAGE" >/dev/null 2>&1 || true
+    adb_timeout 20 shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+    adb_timeout 20 shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+    if ! wait_for_home 25; then
+        fail "launcher did not return to Home (mode=$mode info=$style search=$search strip=$strip)"
+    fi
+    sleep 3
+}
+
 launch_settings() {
     if ! adb_timeout 30 shell am start -W -a android.settings.SETTINGS >/dev/null 2>&1; then
         fail "could not open Android Settings"
@@ -139,6 +275,7 @@ launch_settings() {
     if ! wait_for_prefix com.android.settings/ 30; then
         fail "Settings did not reach the foreground (top activity: $(top_component || true))"
     fi
+    sleep 1
 }
 
 check_launcher_alive() {
@@ -278,6 +415,55 @@ report_overview_failure() {
     fail "$label: swipe up did not open Overview (top activity: ${comp:-unknown})"
 }
 
+swipe_to_overview() {
+    local x=$1 start_y=$2 end_y=$3 label=$4 comp
+    adb_timeout 30 shell input swipe "$x" "$start_y" "$x" "$end_y" 8000 \
+        >/dev/null || fail "$label: input swipe to Overview failed"
+    if wait_for_overview 15; then
+        return 0
+    fi
+    comp=$(top_component || true)
+    if [[ $comp == com.android.settings/* ]]; then
+        # The gesture sometimes gets dropped right after a launcher restart.
+        warn "$label: Overview swipe ignored, retrying once from Settings"
+        sleep 2
+        adb_timeout 30 shell input swipe "$x" "$start_y" "$x" "$end_y" 8000 \
+            >/dev/null || fail "$label: input swipe retry to Overview failed"
+        if wait_for_overview 15; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+run_scenario() {
+    local name=$1 label=$2 x=$3 start_y=$4 overview_end_y=$5 home_end_y=$6
+    local image
+    launch_settings
+    check_launcher_alive
+    if ! swipe_to_overview "$x" "$start_y" "$overview_end_y" "$label"; then
+        image="$SHOT_DIR/scenario-$name.png"
+        screencap "$image" || true
+        check_launcher_alive || true
+        report_overview_failure "$label"
+    fi
+    image="$SHOT_DIR/scenario-$name.png"
+    screencap "$image"
+    check_launcher_alive
+    verify_card_not_flat "$image"
+    pass "$label: Overview opened on the running-task page ($image)"
+
+    adb_timeout 30 shell input swipe "$x" "$start_y" "$x" "$home_end_y" 150 \
+        >/dev/null || fail "$label: input swipe to Home failed"
+    if ! wait_for_home 15; then
+        fail "$label: Home swipe did not reach Home (top activity: $(top_component || true))"
+    fi
+    image="$SHOT_DIR/scenario-$name-home.png"
+    screencap "$image"
+    check_launcher_alive
+    pass "$label: Home cycle verified ($image)"
+}
+
 cmd_smoke() {
     setup_tools
     if [[ ! -d ${SDK_DIR}/platform-tools ]]; then
@@ -307,10 +493,11 @@ cmd_smoke() {
         fail "MANAGE_ACTIVITY_TASKS: granted=true missing (run scripts/emu-recents.sh setup)"
 
     mkdir -p "$SHOT_DIR"
-    adb_timeout 20 logcat -b crash -c >/dev/null 2>&1 || true
     adb_timeout 20 shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     adb_timeout 20 shell wm dismiss-keyguard >/dev/null 2>&1 || true
     adb_timeout 20 shell svc power stayon true >/dev/null 2>&1 || true
+    configure_launcher standard - false false
+    adb_timeout 20 logcat -b crash -c >/dev/null 2>&1 || true
 
     local width height x start_y overview_end_y home_end_y i tag image
     read -r width height <<<"$(screen_size)"
@@ -324,9 +511,7 @@ cmd_smoke() {
         tag=$(printf '%02d' "$i")
         launch_settings
         check_launcher_alive
-        adb_timeout 30 shell input swipe "$x" "$start_y" "$x" "$overview_end_y" 8000 \
-            >/dev/null || fail "input swipe to Overview failed ($i/10)"
-        if ! wait_for_exact "$RECENTS_COMPONENT" 15; then
+        if ! swipe_to_overview "$x" "$start_y" "$overview_end_y" "Overview swipe $i/10"; then
             image="$SHOT_DIR/overview-$tag.png"
             screencap "$image" || true
             check_launcher_alive || true
@@ -343,7 +528,7 @@ cmd_smoke() {
         tag=$(printf '%02d' "$i")
         adb_timeout 30 shell input swipe "$x" "$start_y" "$x" "$home_end_y" 150 \
             >/dev/null || fail "input swipe to Home failed ($i/5)"
-        if ! wait_for_exact "$LAUNCHER_COMPONENT" 15; then
+        if ! wait_for_home 15; then
             fail "Home swipe $i/5 did not reach Home (top activity: $(top_component || true))"
         fi
         image="$SHOT_DIR/home-$tag.png"
@@ -351,9 +536,7 @@ cmd_smoke() {
         check_launcher_alive
 
         launch_settings
-        adb_timeout 30 shell input swipe "$x" "$start_y" "$x" "$overview_end_y" 8000 \
-            >/dev/null || fail "input swipe to reopened Overview failed ($i/5)"
-        if ! wait_for_exact "$RECENTS_COMPONENT" 15; then
+        if ! swipe_to_overview "$x" "$start_y" "$overview_end_y" "Reopen $i/5"; then
             image="$SHOT_DIR/reopen-$tag.png"
             screencap "$image" || true
             check_launcher_alive || true
@@ -366,6 +549,30 @@ cmd_smoke() {
     done
 
     pass "smoke test passed: 10/10 Overview openings and 5/5 Home/Overview cycles"
+
+    say "==> configuration matrix: info bar styles, search, icon strip and layout styles"
+    configure_launcher standard minimal false false
+    run_scenario info-minimal "Info bar minimal" "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard icons_pill false false
+    run_scenario info-icons "Info bar icons pill" "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard bar_meter false false
+    run_scenario info-bar "Info bar meter" "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard dashboard_mini false false
+    run_scenario info-dashboard "Info bar mini dashboard" "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard - true false
+    run_scenario search "Search and sort bar" "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard - false true
+    run_scenario strip "Icon strip" "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard dashboard_mini true true
+    run_scenario all-chrome "All chrome combined" "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    for layout in carousel card_fan compact_stack vertical_stack mini_grid; do
+        configure_launcher "$layout" dashboard_mini true true
+        run_scenario "layout-$layout" "Layout $layout with all chrome" \
+            "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    done
+    configure_launcher standard - false false
+    run_scenario back-to-standard "Back to Standard layout" "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    pass "configuration matrix passed: info styles, search, strip, all layout styles and Standard reset"
 }
 
 case "${1:-}" in
@@ -378,8 +585,10 @@ Runs the gesture-navigation smoke test on the running upbox-recents AVD
 after scripts/emu-recents.sh setup. It opens Settings, swipes up to
 Overview ten times and checks the running-app card for flat single-colour
 tiles and launcher crashes, then swipes to Home five times and asserts
-Overview reopens on the running-task page. Screenshots go to
-out/emu-recents/.
+Overview reopens on the running-task page. It then repeats a real swipe
+cycle for each info bar style, the search bar, the icon strip, every
+layout style with all chrome enabled, and returns to Standard.
+Screenshots go to out/emu-recents/.
 EOF
     ;;
 *)

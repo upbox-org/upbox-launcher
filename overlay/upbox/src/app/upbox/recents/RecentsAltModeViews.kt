@@ -357,7 +357,7 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
         itemAnimator = null
         overScrollMode = OVER_SCROLL_NEVER
         clipToPadding = false
-        clipChildren = false
+        clipChildren = true
         itemTouchHelper.attachToRecyclerView(this)
         addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             onLayoutMetricsMaybeChanged()

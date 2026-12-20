@@ -101,6 +101,16 @@ ui_has() {
     [[ $xml == *"$1"* ]]
 }
 
+ui_has_drawer_open() {
+    # Locale-independent: the All Apps container/list and tab pager have
+    # stable resource ids regardless of the emulator language.
+    local xml
+    xml=$(ui_dump) || return 1
+    [[ $xml == *':id/apps_list_view"'* ||
+        $xml == *':id/all_apps_tabs_view_pager"'* ||
+        $xml == *':id/tab_personal"'* ]]
+}
+
 screen_size() {
     adb shell wm size 2>/dev/null | sed -n 's/^Physical size: \([0-9]\+\)x\([0-9]\+\).*/\1 \2/p' | tail -n1
 }
@@ -723,7 +733,7 @@ open_drawer_verified() {
         sleep 1
         drawer_swipe "$width" "$height" || warn "motionevent nicht verfügbar"
         sleep 2
-        if ui_has "apps tab"; then
+        if ui_has_drawer_open; then
             return 0
         fi
         say "==> Drawer-Geste ohne Ergebnis (Versuch $attempt)"

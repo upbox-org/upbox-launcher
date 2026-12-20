@@ -23,6 +23,9 @@ object RecentsActionBarLayout {
         )
     }
 
+    @JvmStatic
+    fun phoneTaskbarClearancePx(dp: DeviceProfile): Int = clearancePx(dp)
+
     private fun clearancePx(dp: DeviceProfile): Int =
         RecentsActionBarLayoutPolicy.phoneTaskbarClearancePx(
             isTaskbarPresent = dp.isTaskbarPresent,

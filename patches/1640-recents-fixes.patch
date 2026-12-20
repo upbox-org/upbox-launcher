@@ -125,14 +125,14 @@ index aabd285046..4bbd756bf0 100644
              onDismissAnimationEnds()
              mTaskViewsDismissPrimaryTranslations.clear()
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 0f2334eb30..ce3bcff24e 100644
+index 0f2334eb30..ad76592b2a 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -2445,6 +2445,7 @@ public abstract class RecentsView<
      public void getTaskSize(Rect outRect) {
          mContainerInterface.calculateTaskSize(mContainer, mContainer.getDeviceProfile(), outRect,
                  getPagedOrientationHandler());
-+        outRect.offset(0, -app.upbox.recents.RecentsActionBarLayout.taskShiftPx(mContainer.getDeviceProfile(), outRect)); // upbox: keep task cards above visible phone taskbar
++        app.upbox.recents.RecentsChromeLayout.adjustTaskRect(mContainer, mContainer.getDeviceProfile(), outRect); // upbox: fit task cards below Recents chrome and above action bar/strip
      }
  
      /**

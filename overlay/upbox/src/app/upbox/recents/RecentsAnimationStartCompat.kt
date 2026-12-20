@@ -7,6 +7,7 @@ import android.os.Parcel
 import android.view.RemoteAnimationTarget
 import android.window.TransitionInfo
 
+import app.upbox.recents.model.RecentsAndroidVersionPolicy
 import app.upbox.recents.model.RecentsAnimationStartParcel
 import com.android.wm.shell.recents.IRecentsAnimationController
 import com.android.wm.shell.recents.IRecentsAnimationRunner
@@ -24,19 +25,28 @@ object RecentsAnimationStartCompat {
     )
 
     @JvmStatic
+    fun isAndroid16InitialOnDevice(): Boolean = RecentsAndroidVersionPolicy.isAndroid16Initial(
+        sdkInt = Build.VERSION.SDK_INT,
+        sdkIntFull = sdkIntFull(),
+        sdkFullProperty = sdkFullProperty(),
+        fingerprint = Build.FINGERPRINT,
+    )
+
+    @JvmStatic
     fun usesCompactLayoutOnDevice(): Boolean {
         val sdkInt = Build.VERSION.SDK_INT
         if (sdkInt < 36) return false
-        val sdkIntFull = try {
-            Build.VERSION.SDK_INT_FULL
-        } catch (_: Throwable) {
-            0
-        }
         return RecentsAnimationStartParcel.usesCompactLayout(
             sdkInt,
-            sdkIntFull,
+            sdkIntFull(),
             sdkFullProperty(),
         )
+    }
+
+    private fun sdkIntFull(): Int = try {
+        Build.VERSION.SDK_INT_FULL
+    } catch (_: Throwable) {
+        0
     }
 
     @JvmStatic

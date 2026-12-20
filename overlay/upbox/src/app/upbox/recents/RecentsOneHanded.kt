@@ -186,13 +186,6 @@ object RecentsOneHanded {
         private fun refresh() {
             val view = viewRef.get() ?: return
             if (!bound) return
-            val stripEnabled = powerPrefs.snapshot().showIconStrip
-            val stripLift = RecentsIconStripPolicy.actionBarLiftPx(stripEnabled, density)
-            val stripClearance = RecentsIconStripPolicy.overlayCardClearancePx(
-                stripEnabled,
-                density,
-            )
-            val baseOffset = -(stripLift + stripClearance).toFloat()
             if (!visible || progress <= 0f) {
                 applyOffset(view, 0f)
                 return
@@ -201,7 +194,7 @@ object RecentsOneHanded {
                 config.oneHandedMode,
                 systemOneHandedActive,
             )
-            if (!oneHandedActive && !stripEnabled) {
+            if (!oneHandedActive) {
                 applyOffset(view, 0f)
                 return
             }
@@ -213,45 +206,44 @@ object RecentsOneHanded {
             val actionsView = container?.getActionsView()
             val actionButtons = actionsView?.findViewById<View>(R.id.action_buttons) ?: actionsView
             if (dragLayer == null || actionButtons == null) {
-                applyOffset(view, baseOffset)
+                applyOffset(view, 0f)
                 return
             }
             val actionRect = Rect()
             dragLayer.getDescendantRectRelativeToSelf(actionButtons, actionRect)
             if (actionRect.isEmpty || actionRect.top <= 0) {
-                applyOffset(view, baseOffset)
+                applyOffset(view, 0f)
                 return
             }
             val taskBottom = maxTaskBottom(view, dragLayer)
-            val safeBottom = dragLayer.height
-            if (taskBottom <= 0 || safeBottom <= 0) {
-                applyOffset(view, baseOffset)
-                return
-            }
-            val effectiveTaskBottom = taskBottom - stripLift
-            val stripTop = RecentsIconStripPolicy.stripTopPx(
-                dragLayer.height,
-                density,
-                RecentsIconStrip.navBarInset(dragLayer),
-            )
-            val oneHandedTranslationY = if (oneHandedActive) {
-                RecentsOneHandedPolicy.resolveTranslationY(
-                    mode = config.oneHandedMode,
-                    systemOneHandedActive = systemOneHandedActive,
-                    offsetDp = config.oneHandedOffsetDp,
-                    density = density,
-                    taskBottomPx = effectiveTaskBottom,
-                    actionBarTopPx = actionRect.top + stripLift,
-                    safeBottomPx = if (stripEnabled) stripTop + stripLift else safeBottom,
-                    gapPx = 0,
-                    overviewProgress = progress,
-                    bottomClearancePx = stripLift,
+            val stripEnabled = powerPrefs.snapshot().showIconStrip
+            val safeBottom = if (stripEnabled) {
+                RecentsIconStripPolicy.stripTopPx(
+                    dragLayer.height,
+                    density,
+                    RecentsIconStrip.navBarInset(dragLayer),
                 )
             } else {
-                0f
+                dragLayer.height
             }
+            if (taskBottom <= 0 || safeBottom <= 0) {
+                applyOffset(view, 0f)
+                return
+            }
+            val oneHandedTranslationY = RecentsOneHandedPolicy.resolveTranslationY(
+                mode = config.oneHandedMode,
+                systemOneHandedActive = systemOneHandedActive,
+                offsetDp = config.oneHandedOffsetDp,
+                density = density,
+                taskBottomPx = taskBottom,
+                actionBarTopPx = actionRect.top,
+                safeBottomPx = safeBottom,
+                gapPx = 0,
+                overviewProgress = progress,
+                bottomClearancePx = 0,
+            )
             val scaleY = view.scaleY.let { if (it > 0.05f) it else 1f }
-            applyOffset(view, (baseOffset + oneHandedTranslationY) / scaleY)
+            applyOffset(view, oneHandedTranslationY / scaleY)
         }
 
         private fun maxTaskBottom(view: RecentsView<*, *>, dragLayer: BaseDragLayer<*>): Int {

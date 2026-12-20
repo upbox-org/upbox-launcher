@@ -248,15 +248,11 @@ object RecentsIconStrip {
         }
 
         private fun updateActionBarTranslation(actions: OverviewActionsView<*>) {
-            val enabled = prefs.snapshot().showIconStrip
-            val lift = if (enabled && windowVisible && progress > 0f) {
-                RecentsIconStripPolicy.actionBarLiftPx(true, density)
-            } else {
-                0
-            }
-            val target = -lift.toFloat()
-            if (actions.translationY != target) {
-                actions.translationY = target
+            // The task rect and action bar layout already reserve space above
+            // the strip; keep the action bar at its layout position so the
+            // live task surface and the action bar stay aligned.
+            if (actions.translationY != 0f) {
+                actions.translationY = 0f
                 viewRef.get()?.let { RecentsOneHanded.onLayout(it) }
             }
         }

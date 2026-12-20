@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import app.lawnchair.util.TaskUtilLockState
 import app.upbox.recents.model.CpuStatSample
+import app.upbox.recents.model.RecentsChromeGeometry
 import app.upbox.recents.model.RecentsInfoBarPolicy
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
@@ -21,9 +22,9 @@ import java.util.concurrent.Future
  * Compact top-center bar showing free/total RAM and open/locked app counts,
  * with selectable visual styles and optional CPU/GPU load metrics.
  *
- * It is attached to the action bar parent (the drag layer, already inset below
- * the status bar), fades with the Overview content alpha and is hidden when the
- * option is off or outside Overview.
+ * It is attached to the action bar parent (the drag layer), placed below the
+ * status-bar inset via [RecentsChromeGeometry], fades with the Overview
+ * content alpha and is hidden when the option is off or outside Overview.
  */
 object RecentsInfoBar {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -119,7 +120,11 @@ object RecentsInfoBar {
                     height = height,
                     gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL,
                 )
-                lp.topMargin = dp(context, 10)
+                val insets = RecentsIconStrip.insetRect(parent)
+                lp.topMargin = RecentsChromeGeometry.infoBarTopPx(
+                    insets.top,
+                    context.resources.displayMetrics.density,
+                )
                 parent.addView(pill, lp)
             } else {
                 parent.addView(pill, ViewGroup.LayoutParams(width, height))
@@ -248,6 +253,30 @@ object RecentsInfoBar {
         }
         val snapshot = synchronized(holders) { holders.entries.map { it.key to it.value } }
         snapshot.forEach { (host, _) -> scheduleRefresh(host) }
+    }
+
+    /** Updates the info bar top margin from the shared chrome geometry source. */
+    @JvmStatic
+    fun updatePlacement(host: View?, statusBarInsetPx: Int) {
+        val holder = findHolder(host ?: return) ?: return
+        val pill = holder.pill
+        val lp = pill.layoutParams as? FrameLayout.LayoutParams ?: return
+        val top = RecentsChromeGeometry.infoBarTopPx(
+            statusBarInsetPx,
+            pill.resources.displayMetrics.density,
+        )
+        if (lp.topMargin != top) {
+            lp.topMargin = top
+            pill.layoutParams = lp
+        }
+    }
+
+    /** Measured info bar height in pixels, or 0 before first layout. */
+    @JvmStatic
+    fun measuredHeightPx(host: View?): Int {
+        val holder = findHolder(host ?: return 0) ?: return 0
+        val pill = holder.pill
+        return if (pill.height > 0) pill.height else 0
     }
 
     /** Bounds of the visible memory/info bar relative to [reference], if shown. */

@@ -31,8 +31,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import app.lawnchair.util.TaskUtilLockState
+import app.upbox.recents.model.RecentsChromeGeometry
 import app.upbox.recents.model.RecentsIconStripPolicy
-import app.upbox.recents.model.RecentsInfoBarPolicy
 import app.upbox.recents.model.RecentsOverlayActivationPolicy
 import app.upbox.recents.model.RecentsQueryItem
 import app.upbox.recents.model.RecentsQueryPolicy
@@ -83,6 +83,7 @@ object RecentsAltModeOverlay {
             return
         }
         RecentsHorizontalStyles.attach(view)
+        RecentsChromeLayout.attach(view, actionsView)
         synchronized(controllers) {
             if (controllers.containsKey(view)) return
             controllers[view] = Controller(view, actionsView)
@@ -93,28 +94,33 @@ object RecentsAltModeOverlay {
     fun onVisibility(view: RecentsView<*, *>, visible: Boolean) {
         controllerFor(view)?.onVisibility(visible)
         RecentsHorizontalStyles.onVisibility(view, visible)
+        RecentsChromeLayout.onVisibility(view, visible)
     }
 
     @JvmStatic
     fun onOverviewProgress(view: RecentsView<*, *>, progress: Float) {
         controllerFor(view)?.onProgress(progress)
         RecentsHorizontalStyles.onProgress(view, progress)
+        RecentsChromeLayout.onOverviewProgress(view, progress)
     }
 
     @JvmStatic
     fun onLayout(view: RecentsView<*, *>) {
         controllerFor(view)?.onLayout()
         RecentsHorizontalStyles.onLayout(view)
+        RecentsChromeLayout.onLayout(view)
     }
 
     @JvmStatic
     fun onScroll(view: RecentsView<*, *>) {
         RecentsHorizontalStyles.onScroll(view)
+        RecentsChromeLayout.onTasksChanged(view)
     }
 
     @JvmStatic
     fun onTasksChanged(view: RecentsView<*, *>) {
         controllerFor(view)?.onTasksChanged()
+        RecentsChromeLayout.onTasksChanged(view)
     }
 
     @JvmStatic
@@ -125,12 +131,14 @@ object RecentsAltModeOverlay {
         }
         val current = synchronized(controllers) { controllers.values.toList() }
         current.forEach { it.onLockStateChanged() }
+        RecentsChromeLayout.refreshAll()
     }
 
     @JvmStatic
     fun beforeLaunch(view: RecentsView<*, *>?) {
         if (view == null) return
         RecentsHorizontalStyles.resetForLaunch(view)
+        RecentsChromeLayout.reset(view)
         controllerFor(view)?.beforeLaunch()
     }
 
@@ -157,8 +165,8 @@ object RecentsAltModeOverlay {
         private val overlayHost = FrameLayout(hostContext).apply {
             visibility = View.GONE
             alpha = 0f
-            clipChildren = false
-            clipToPadding = false
+            clipChildren = true
+            clipToPadding = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             setBackgroundColor(Color.TRANSPARENT)
         }
@@ -222,6 +230,7 @@ object RecentsAltModeOverlay {
         private var entries: List<RecentsAltEntry> = emptyList()
         private var showOverlay = false
         private var showSearchBar = false
+        private var liveTargetsHidden = false
         private var refreshPosted = false
         private var pendingEntries = true
         private var pendingGeometry = true
@@ -601,7 +610,6 @@ object RecentsAltModeOverlay {
             val latest = prefs.snapshot()
             if (latest != config) config = latest
             val active = windowVisible && progress > 0.001f && !launching
-            val nearSettled = RecentsOverlayActivationPolicy.isNearSettled(progress)
             val searchVisible = active && config.showSearchAndSort
             val overlayActive = active && RecentsOverlayActivationPolicy.shouldShowOverlay(
                 progress = progress,
@@ -609,9 +617,7 @@ object RecentsAltModeOverlay {
                 query = query,
                 sessionSortToggled = sessionSortActive,
             )
-            if (active && nearSettled && !screenshotRequested &&
-                config.viewMode.isOverlayMode
-            ) {
+            if (overlayActive && !screenshotRequested) {
                 screenshotRequested = true
                 runCatching { view.switchToScreenshot {} }
             }
@@ -804,33 +810,17 @@ object RecentsAltModeOverlay {
             overlayActive: Boolean,
         ) {
             val parent = overlayHost.parent as? View ?: return
-            val width = parent.width.takeIf { it > 0 } ?: hostContext.resources.displayMetrics.widthPixels
             val height = parent.height.takeIf { it > 0 } ?: hostContext.resources.displayMetrics.heightPixels
             val insets = runCatching { RecentsIconStrip.insetRect(parent) }.getOrDefault(Rect())
-            val power = powerPrefs.snapshot()
-            val infoEnabled = power.showInfoBar
-            val infoBounds = Rect()
-            val infoVisible = infoEnabled && runCatching {
-                RecentsInfoBar.visibleBounds(actions, parent, infoBounds)
-            }.getOrDefault(false)
-            val infoBottom = when {
-                infoVisible -> infoBounds.bottom
-                infoEnabled -> insets.top + dp(10f) +
-                    dp(RecentsInfoBarPolicy.preferredHeightDp(power.infoBarStyle).toFloat())
-                else -> 0
-            }
-            val baseTop = insets.top + dp(8f)
-            val searchTop = if (infoEnabled) {
-                maxOf(baseTop, infoBottom + dp(6f))
-            } else {
-                baseTop
-            }
-            val searchHeight = dp(44f)
+            val metrics = RecentsChromeLayout.metricsFor(hostContext, actions, parent)
+            RecentsInfoBar.updatePlacement(actions, insets.top)
+            val searchTop = metrics.searchBarTopPx
+            val searchHeight = RecentsChromeGeometry.searchBarHeightPx(density)
             val searchLp = searchBar.layoutParams as? InsettableFrameLayout.LayoutParams
             if (searchLp != null) {
-                val left = insets.left + dp(12f)
-                val right = insets.right + dp(12f)
-                val top = searchTop.toInt()
+                val left = RecentsChromeGeometry.searchBarLeftPx(insets.left, density)
+                val right = RecentsChromeGeometry.searchBarRightMarginPx(insets.right, density)
+                val top = searchTop
                 if (searchLp.leftMargin != left ||
                     searchLp.rightMargin != right ||
                     searchLp.topMargin != top ||
@@ -843,31 +833,8 @@ object RecentsAltModeOverlay {
                     searchBar.layoutParams = searchLp
                 }
             }
-            val contentTop = when {
-                config.showSearchAndSort -> searchTop + searchHeight + dp(8f)
-                infoEnabled -> maxOf(insets.top + dp(8f), infoBottom + dp(8f))
-                else -> insets.top + dp(8f)
-            }
-            val actionButtons = actions.findViewById<View>(R.id.action_buttons) ?: actions
-            val actionLoc = IntArray(2)
-            val parentLoc = IntArray(2)
-            actionButtons.getLocationInWindow(actionLoc)
-            parent.getLocationInWindow(parentLoc)
-            var actionTop = actionLoc[1] - parentLoc[1]
-            if (actionTop <= contentTop.toInt() + dp(40f) || actionTop >= height) {
-                actionTop = height - insets.bottom - dp(120f)
-            }
-            if (power.showIconStrip) {
-                val stripTop = RecentsIconStripPolicy.stripTopPx(height, density, insets.bottom)
-                actionTop = minOf(actionTop, stripTop)
-            }
-            val stripClearance = RecentsIconStripPolicy.overlayCardClearancePx(
-                power.showIconStrip,
-                density,
-            )
-            val contentBottom = (actionTop - dp(8f) - stripClearance)
-                .coerceAtLeast(contentTop + dp(72f))
-                .coerceAtMost(height)
+            val contentTop = metrics.contentTopPx
+            val contentBottom = metrics.contentBottomPx
             val padLeft = insets.left + dp(12f)
             val padTop = contentTop
             val padRight = insets.right + dp(12f)
@@ -989,13 +956,46 @@ object RecentsAltModeOverlay {
                     child.visibility = View.INVISIBLE
                 }
             }
+            if (!liveTargetsHidden) {
+                liveTargetsHidden = true
+                updateLiveTargetsAlpha(view, 0f)
+            }
+        }
+
+        /**
+         * The running task live surface stays behind the Launcher window while
+         * the Recents animation controller is alive, so hiding only the stock
+         * TaskViews would reveal it through the transparent overlay gaps. Hide
+         * the remote target leashes with the stock cards and restore them when
+         * the stock cards return (including before a launch animation).
+         */
+        private fun updateLiveTargetsAlpha(view: RecentsView<*, *>, alpha: Float) {
+            val handles = runCatching { view.remoteTargetHandles }.getOrNull() ?: return
+            var changed = false
+            for (handle in handles) {
+                val params = runCatching { handle.transformParams }.getOrNull() ?: continue
+                if (runCatching { params.targetSet }.getOrNull() == null) continue
+                params.targetAlpha = alpha
+                changed = true
+            }
+            if (changed) {
+                runCatching {
+                    view.redrawLiveTile()
+                    view.postInvalidateOnAnimation()
+                }
+            }
         }
 
         private fun restoreStockCards(forceVisible: Boolean = false) {
             val view = viewRef.get()
             if (view == null) {
                 hiddenStock.clear()
+                liveTargetsHidden = false
                 return
+            }
+            if (liveTargetsHidden) {
+                liveTargetsHidden = false
+                updateLiveTargetsAlpha(view, 1f)
             }
             val cached = hiddenStock.entries.toList()
             if (forceVisible) {
