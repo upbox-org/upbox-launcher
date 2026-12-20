@@ -341,6 +341,92 @@ For the Direct Boot check from [docs/direct-boot.md](../../../docs/direct-boot.m
 the phone locked for 60 seconds, then confirm there is no new `system_app_crash` entry naming
 `app.lawnchair.upbox` or `LawnchairApp` after the last `SYSTEM_BOOT` in `dumpsys dropbox`.
 
+## Device health check and guided install
+
+Two host scripts in [`scripts/`](../../../scripts) wrap the rooted device workflow and both respect
+`ANDROID_SERIAL`.
+
+### Read-only health check
+
+Run [`scripts/device-check.sh`](../../../scripts/device-check.sh) to inspect one authorized device
+without changing it:
+
+```bash
+ANDROID_SERIAL=<serial> ./scripts/device-check.sh
+```
+
+It prints `PASS`, `FAIL`, `SKIP` or `MANUAL` lines and exits 0 only when no check reports `FAIL`:
+
+- device reachable through adb;
+- `ksud` present and reachable through root (on the AOSP emulator without KernelSU-Next this is
+  `SKIP`);
+- `/data/adb/modules/upbox_recents` exists with no `disable` file and no
+  `/data/local/tmp/upbox-recents-off` kill switch;
+- `module.prop` `version=v<versionName>` and `versionCode=<versionCode>` match the installed
+  `app.lawnchair.upbox` package;
+- `dumpsys package app.lawnchair.upbox` reports a `codePath` under `/system_ext` and no
+  `UPDATED_SYSTEM_APP` flag;
+- `cmd overlay lookup android android:string/config_recentsComponentName` returns
+  `app.lawnchair.upbox/com.android.quickstep.RecentsActivity`;
+- `dumpsys package app.lawnchair.upbox` contains `MANAGE_ACTIVITY_TASKS: granted=true`;
+- `/data/adb/modules/upbox_recents/upbox-recents.log` contains `PASS`;
+- `logcat -b crash -d` has no `app.lawnchair.upbox` entry since boot;
+- KernelSU-Next `Umount modules` is OFF for `app.lawnchair.upbox`, read with the documented
+  `ksud profile get app.lawnchair.upbox` command (prints JSON with `non_root.umount_modules`). If
+  that command is unavailable or cannot be parsed, the check prints `MANUAL` with the exact menu
+  path `KernelSU-Next Manager: Superuser > Wobblechair > Custom > Umount modules (OFF)`.
+
+Checks that require `ksud` (module directory, version match, module log and `Umount modules`) print
+`SKIP` on the emulator, where KernelSU-Next is not installed.
+
+### Guided module install, upgrade and rollback
+
+Run [`scripts/device-install.sh`](../../../scripts/device-install.sh) with a module zip:
+
+```bash
+./scripts/device-install.sh out/upbox-recents-ksu-module.zip
+./scripts/device-install.sh out/upbox-recents-ksu-module.zip --rollback out/upbox-recents-old.zip
+```
+
+The script shows its plan and asks `y/N` before changing anything:
+
+1. Backs up `/data/data/app.lawnchair.upbox` (`databases`, `shared_prefs`, `files`) with root tar
+   to `~/wobblechair-backups/<date>/` on the host. The directory also gets `manifest.txt`,
+   `app-data.tar` and `app-data.tar.sha256`. The script refuses any backup path inside the
+   repository.
+2. Removes a stale `/data/local/tmp/upbox-recents-off` kill switch.
+3. If a `/data/app` update shadow is detected (`pm path` under `/data/app/` or
+   `UPDATED_SYSTEM_APP`), asks separately before running
+   `pm uninstall-system-updates app.lawnchair.upbox`.
+4. Pushes the zip to `/data/local/tmp/upbox-recents-install.zip` and runs
+   `ksud module install /data/local/tmp/upbox-recents-install.zip`. On the emulator without
+   KernelSU-Next this step prints `SKIP`.
+5. Reboots and waits for `sys.boot_completed=1`.
+6. Prints the KernelSU-Next profile reset reminder with
+   `adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1` and the
+   `Superuser > Wobblechair > Custom > Umount modules` fix path.
+7. Runs `scripts/device-check.sh` and returns its exit status.
+
+With `--rollback <old.zip>`, `<old.zip>` is installed instead of the positional `<module.zip>`
+through the same steps. After the reboot the script asks separately `y/N` before restoring the
+backup taken during this run; without explicit confirmation the backup is left on the host only.
+
+### Emulator test path
+
+The scripts can be exercised on the dedicated `upbox-recents` AVD:
+
+```bash
+./scripts/emu-recents.sh setup
+ANDROID_SERIAL=emulator-5558 ./scripts/device-check.sh
+printf 'y\n' | ANDROID_SERIAL=emulator-5558 ./scripts/device-install.sh out/upbox-recents-ksu-module.zip
+ANDROID_SERIAL=emulator-5558 ./scripts/device-install.sh out/upbox-recents-ksu-module.zip --rollback out/upbox-recents-ksu-module.zip
+UPBOX_AVD=upbox-recents UPBOX_AVD_PORT=5558 ./scripts/emu.sh stop
+```
+
+On the emulator the backup, kill-switch removal, reboot wait, profile reminder, device check and
+rollback restore confirmation run for real, while ksud-only checks and `ksud module install` print
+`SKIP`. Shadow removal and the physical KernelSU-Next module/profile checks require the Fairphone 6.
+
 ## Update workflow
 
 After building or receiving a new signed Wobblechair APK, rebuild the module from that exact APK and
@@ -445,6 +531,8 @@ guide at <https://kernelsu.org/guide/rescue-from-bootloop.html> for the underlyi
 | [overlay-src/AndroidManifest.xml](overlay-src/AndroidManifest.xml) | Static RRO manifest targeting `android` with priority `9999` and package `xyz.paphonb.quickswitch.overlay`. |
 | [overlay-src/res/values/config.xml](overlay-src/res/values/config.xml) | `config_recentsComponentName` resource value. |
 | [build-module.sh](build-module.sh) | Reproducible module builder, APK `versionName`/`versionCode` derivation into `module.prop` and PASS/FAIL checks. |
+| [scripts/device-check.sh](../../../scripts/device-check.sh) | Read-only host health check with PASS/FAIL/SKIP/MANUAL lines, ksud-only SKIP on the emulator and exit 0 only without FAIL. |
+| [scripts/device-install.sh](../../../scripts/device-install.sh) | Guided host install, upgrade and rollback with host backup, shadow prompt, ksud install, reboot wait, profile reminder and explicit restore confirmation. |
 | [README.md](README.md) | This document. |
 
 The generated `out/upbox-recents-ksu-module.zip` and `out/upbox-recents-overlay.keystore` are

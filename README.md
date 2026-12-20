@@ -13,6 +13,7 @@ Deutsche Version: [README.de.md](README.de.md)
 - [Screenshots](#screenshots)
 - [Installation](#installation)
 - [Recents Provider (Root Required)](#recents-provider-root-required)
+- [Device check and upgrade](#device-check-and-upgrade)
 - [Building Locally](#building-locally)
 - [Documentation](#documentation)
 - [Credits & License](#credits--license)
@@ -106,6 +107,25 @@ Full troubleshooting, update steps and rescue paths (kill switch, KernelSU Safe 
 > - **Recovery:** run `adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1` (opens KernelSU-Next when Home is broken), set **Superuser > Wobblechair > Custom > Umount modules** to OFF, then run `adb shell am force-stop app.lawnchair.upbox`.
 > - Do not install a regular `/data/app` APK over the module copy (creates an updated-system-app shadow); remove it with `adb shell pm uninstall-system-updates app.lawnchair.upbox`, then re-check the profile.
 
+## Device check and upgrade
+
+Two host scripts cover the rooted Fairphone 6 workflow. Both respect `ANDROID_SERIAL` and only touch the selected device.
+
+```bash
+# Read-only health check (PASS/FAIL/SKIP/MANUAL, exit 0 only without FAIL)
+./scripts/device-check.sh
+
+# Guided module install or upgrade, with host backup and optional rollback
+./scripts/device-install.sh out/upbox-recents-ksu-module.zip
+./scripts/device-install.sh out/upbox-recents-ksu-module.zip --rollback out/upbox-recents-old.zip
+```
+
+`device-check.sh` verifies reachability, `ksud`, the `upbox_recents` module directory, absence of the disable file and kill switch, the `module.prop` version and `versionCode` match with the installed package, the `/system_ext` `codePath` without `UPDATED_SYSTEM_APP`, the boot-time Recents overlay lookup, `MANAGE_ACTIVITY_TASKS: granted=true`, a `PASS` line in the module log, a clean crash buffer since boot for `app.lawnchair.upbox`, and the KernelSU-Next `Umount modules` state through the documented `ksud profile get app.lawnchair.upbox` command (falling back to `MANUAL` with the menu path `Superuser > Wobblechair > Custom > Umount modules` when the command is unavailable). Checks that need `ksud` print `SKIP` on the emulator.
+
+`device-install.sh` shows its plan and asks for `y/N`, backs up `/data/data/app.lawnchair.upbox` (`databases`, `shared_prefs`, `files`) with root tar to `~/wobblechair-backups/<date>/` on the host (never inside the repository), removes a stale kill switch, asks before removing a `/data/app` update shadow with `pm uninstall-system-updates`, installs the zip with `ksud module install`, reboots and waits for `sys.boot_completed=1`, prints the KernelSU-Next profile reset reminder with `adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1`, and runs `device-check.sh`. With `--rollback <old.zip>` the older zip is installed instead, and the backup is restored only after a separate explicit `y/N` confirmation.
+
+Details and the emulator test path are in [tools/kernelsu/upbox_recents/README.md](tools/kernelsu/upbox_recents/README.md).
+
 ## Building Locally
 
 Requires JDK 21, Android SDK 37.2 and a signing keystore. See [docs/development.md](docs/development.md) for setup, patch budgets, emulator workflow and keystore backup notes.
@@ -127,6 +147,8 @@ adb install -r out/upbox-<shortsha>.apk
 | `./scripts/mkpatch.sh` | Exports marked changes in `work/` to a patch file. |
 | `./scripts/patch-stats.sh` | Checks patch ranges and changed-line budgets in `patches/BUDGETS`. |
 | `./scripts/emu.sh` | Manages the headless Android 16 emulator for visual and device checks. |
+| `./scripts/device-check.sh` | Read-only host health check for the rooted Wobblechair module and device state. |
+| `./scripts/device-install.sh <module.zip> [--rollback <old.zip>]` | Guided module install or upgrade with host backup, reboot wait, profile reminder and rollback confirmation. |
 | `./tools/kernelsu/upbox_recents/build-module.sh <apk>` | Builds `out/upbox-recents-ksu-module.zip` with APK-derived version metadata. |
 
 ## Documentation

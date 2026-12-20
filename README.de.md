@@ -13,6 +13,7 @@ English version: [README.md](README.md)
 - [Screenshots](#screenshots)
 - [Installation](#installation)
 - [Recents-Anbieter (Root erforderlich)](#recents-anbieter-root-erforderlich)
+- [Geräteprüfung und Upgrade](#geräteprüfung-und-upgrade)
 - [Lokal bauen](#lokal-bauen)
 - [Dokumentation](#dokumentation)
 - [Credits & Lizenz](#credits--lizenz)
@@ -106,6 +107,25 @@ Fehlerbehebung, Update-Ablauf und Rettungswege (Kill-Switch, KernelSU Safe Mode)
 > - **Wiederherstellung:** `adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1` ausführen (öffnet KernelSU-Next, wenn der Startbildschirm defekt ist), **Superuser > Wobblechair > Custom > Module aushängen (Umount modules)** auf OFF stellen und danach `adb shell am force-stop app.lawnchair.upbox` ausführen.
 > - Keine reguläre `/data/app`-APK über die Modul-Kopie installieren (erzeugt einen Updated-System-App-Schatten); mit `adb shell pm uninstall-system-updates app.lawnchair.upbox` entfernen und das Profil danach erneut prüfen.
 
+## Geräteprüfung und Upgrade
+
+Für den Root-Ablauf auf dem Fairphone 6 gibt es zwei Host-Skripte. Beide beachten `ANDROID_SERIAL` und arbeiten nur mit dem ausgewählten Gerät.
+
+```bash
+# Schreibgeschützte Zustandsprüfung (PASS/FAIL/SKIP/MANUAL, Exit 0 nur ohne FAIL)
+./scripts/device-check.sh
+
+# Geführte Modul-Installation oder Aktualisierung mit Host-Backup und optionalem Rollback
+./scripts/device-install.sh out/upbox-recents-ksu-module.zip
+./scripts/device-install.sh out/upbox-recents-ksu-module.zip --rollback out/upbox-recents-old.zip
+```
+
+`device-check.sh` prüft Erreichbarkeit, `ksud`, das Modulverzeichnis `upbox_recents`, das Fehlen von Disable-Datei und Kill-Switch, die Übereinstimmung von `module.prop`-Version und `versionCode` mit dem installierten Paket, den `/system_ext`-`codePath` ohne `UPDATED_SYSTEM_APP`, den Recents-Overlay-Lookup, `MANAGE_ACTIVITY_TASKS: granted=true`, ein `PASS` im Modul-Log, einen Crash-Puffer ohne Eintrag für `app.lawnchair.upbox` seit dem Boot sowie den KernelSU-Next-Status von `Umount modules` über den dokumentierten Befehl `ksud profile get app.lawnchair.upbox` (ohne diesen Befehl `MANUAL` mit dem Menüpfad `Superuser > Wobblechair > Custom > Umount modules`). Prüfungen, die `ksud` benötigen, geben im Emulator `SKIP` aus.
+
+`device-install.sh` zeigt den Ablauf und fragt nach `y/N`, sichert `/data/data/app.lawnchair.upbox` (`databases`, `shared_prefs`, `files`) per Root-tar nach `~/wobblechair-backups/<date>/` auf dem Host (nie im Repository), entfernt einen alten Kill-Switch, fragt vor dem Entfernen eines `/data/app`-Update-Schatten mit `pm uninstall-system-updates`, installiert das ZIP mit `ksud module install`, startet neu, wartet auf `sys.boot_completed=1`, erinnert mit `adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1` an das Zurücksetzen des KernelSU-Next-App-Profils und startet `device-check.sh`. Mit `--rollback <old.zip>` wird stattdessen das ältere ZIP installiert und das Backup nur nach einer separaten ausdrücklichen `y/N`-Bestätigung wiederhergestellt.
+
+Details und der Emulator-Testweg stehen in [tools/kernelsu/upbox_recents/README.md](tools/kernelsu/upbox_recents/README.md).
+
 ## Lokal bauen
 
 Erfordert JDK 21, Android SDK 37.2 und einen Signatur-Keystore. Einrichtung, Patch-Budgets, Emulator-Workflow und Keystore-Backup stehen in [docs/development.md](docs/development.md).
@@ -127,6 +147,8 @@ adb install -r out/upbox-<shortsha>.apk
 | `./scripts/mkpatch.sh` | Exportiert markierte Änderungen aus `work/` in eine Patch-Datei. |
 | `./scripts/patch-stats.sh` | Prüft Patch-Bereiche und Zeilen-Budgets in `patches/BUDGETS`. |
 | `./scripts/emu.sh` | Steuert den Headless-Emulator (Android 16) für Screenshots und Geräteprüfungen. |
+| `./scripts/device-check.sh` | Schreibgeschützte Host-Zustandsprüfung für das gerootete Wobblechair-Modul und den Gerätezustand. |
+| `./scripts/device-install.sh <module.zip> [--rollback <old.zip>]` | Geführte Modul-Installation oder Aktualisierung mit Host-Backup, Neustart-Warten, Profil-Erinnerung und Rollback-Bestätigung. |
 | `./tools/kernelsu/upbox_recents/build-module.sh <apk>` | Baut `out/upbox-recents-ksu-module.zip` mit Versionsdaten direkt aus der APK. |
 
 ## Dokumentation
