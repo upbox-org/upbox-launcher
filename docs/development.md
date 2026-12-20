@@ -17,6 +17,7 @@ overview and license see [README.md](../README.md).
 - [Patch stack](#patch-stack)
 - [Resolving patch conflicts](#resolving-patch-conflicts)
 - [Emulator](#emulator)
+  - [Testing Recents on the emulator](#testing-recents-on-the-emulator)
 - [CI](#ci)
 - [Secrets](#secrets)
 - [Keystore backup](#keystore-backup)
@@ -619,6 +620,23 @@ State (installed APK, work profile, HOME role) survives `stop`/`start` in userda
 - Pinch, two-finger gestures and multi-pointer drag cannot be reproduced reliably via `adb`; check such gestures manually at the end.
 - No audio, no window, no snapshot: every `start` is a cold boot. Above the tab bar the drawer shows a row of recently used apps whose content varies with usage.
 - In `google_apis` images the Pixel Launcher reclaims the HOME role after a cold boot; `install` therefore disables it in the test AVD.
+
+### Testing Recents on the emulator
+
+Recents provider checks use their own AVD `upbox-recents` (AOSP image `system-images;android-36;default;x86_64`, adb root and writable system partitions). The stock `upbox-test`, `upbox-nogms` and `upbox-upgrade` AVDs are not changed. `scripts/emu-recents.sh` does not need KernelSU: it pushes the module contents to the writable emulator partitions and removes them again on reset.
+
+```bash
+./scripts/emu-recents.sh setup
+./scripts/emu-recents.sh verify
+./scripts/emu-recents-smoke.sh
+./scripts/emu-recents.sh reset
+UPBOX_AVD=upbox-recents ./scripts/emu.sh stop
+```
+
+- `setup` builds or reuses `out/upbox-recents-ksu-module.zip`, extracts it to `out/emu-recents/`, starts `upbox-recents` with `-writable-system`, pushes `Wobblechair.apk` to `/system_ext/priv-app/Wobblechair/`, the privapp-permissions and hidden-API XMLs to `/system_ext/etc/`, and `QuickSwitchOverlay.apk` to `/product/overlay/QuickSwitchOverlay/` (owner `0:0`, modes `0755`/`0644`, `restorecon`), enables gesture navigation, sets Wobblechair as HOME and reboots. A `/data/app` update shadow is removed with `pm uninstall-system-updates`. Bluetooth is disabled on this AVD because the AOSP image crashes its Bluetooth stack on boot and would otherwise pollute the crash log check.
+- `verify` prints PASS/FAIL for `config_recentsComponentName`, `MANAGE_ACTIVITY_TASKS: granted=true`, `codePath` under `/system_ext`, Wobblechair as HOME and an empty `logcat -b crash` buffer since boot.
+- `scripts/emu-recents-smoke.sh` checks gesture navigation and the active provider, opens Settings and swipes up to Overview ten times with `input swipe`, saving screenshots `overview-01.png` to `overview-10.png` in `out/emu-recents/`. It fails on a flat single-colour running-app card area or a launcher crash. Then it swipes to Home five times and checks that Overview reopens on the running-task page (`reopen-01.png` to `reopen-05.png`).
+- `reset` removes the pushed files and reboots `upbox-recents` to the stock Recents provider.
 
 ## CI
 
