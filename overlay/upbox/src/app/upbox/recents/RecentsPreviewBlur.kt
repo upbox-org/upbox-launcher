@@ -38,6 +38,9 @@ object RecentsPreviewBlur {
     private val blurredContainers = WeakHashMap<View, Boolean>()
     private val suppressedLiveTiles = WeakHashMap<View, Boolean>()
     private val frostedOverlays = WeakHashMap<View, View>()
+    private val pendingOverlayAdds = WeakHashMap<View, Boolean>()
+    private val pendingIndicatorAdds = WeakHashMap<TaskView, Boolean>()
+    private val indicatorVisibility = WeakHashMap<TaskView, Boolean>()
     private val stateLock = Any()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var listenerRegistered = false
@@ -209,8 +212,7 @@ object RecentsPreviewBlur {
                 hideOverlay(snapshot)
             }
         }
-        taskView.findViewById<ImageView>(R.id.upbox_recents_blur_indicator)?.visibility =
-            View.GONE
+        setTaskIndicator(taskView, false)
     }
 
     private fun applyContainer(container: TaskContainer, blurred: Boolean) {
@@ -253,7 +255,7 @@ object RecentsPreviewBlur {
         blurred: Boolean,
     ) {
         val container = snapshot as? ViewGroup ?: return
-        val overlay = if (blurred) ensureOverlay(container, liveTile) else frostedOverlays[container]
+        val overlay = if (blurred) ensureOverlay(container) else frostedOverlays[container]
         if (overlay == null) return
         val liveTileVisible = liveTile?.visibility == View.VISIBLE
         val snapshotDrawn = thumbnail != null &&
@@ -271,9 +273,14 @@ object RecentsPreviewBlur {
         }
     }
 
-    private fun ensureOverlay(container: ViewGroup, liveTile: View?): View {
-        synchronized(stateLock) { frostedOverlays[container] }?.let { existing ->
+    private fun ensureOverlay(container: ViewGroup): View {
+        val existing = synchronized(stateLock) { frostedOverlays[container] }
+        if (existing != null) {
             if (existing.parent === container) return existing
+            if (existing.parent == null) {
+                scheduleOverlayAdd(container, existing)
+                return existing
+            }
         }
         val overlay = View(container.context).apply {
             visibility = View.GONE
@@ -281,25 +288,48 @@ object RecentsPreviewBlur {
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val anchor = container.findViewById<View>(R.id.task_thumbnail_scrim)
-        val index = if (anchor != null && anchor.parent === container) {
-            container.indexOfChild(anchor)
-        } else {
-            val liveIndex = liveTile
-                ?.takeIf { it.parent === container }
-                ?.let { container.indexOfChild(it) } ?: -1
-            if (liveIndex >= 0) liveIndex + 1 else container.childCount
-        }.coerceIn(0, container.childCount)
-        container.addView(
-            overlay,
-            index,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
         synchronized(stateLock) { frostedOverlays[container] = overlay }
+        scheduleOverlayAdd(container, overlay)
         return overlay
+    }
+
+    /**
+     * Adding a child to the thumbnail container while the TaskView attach callback
+     * is dispatching can shift an active child loop. Defer insertion to the next
+     * main-loop message and only add while the container is still attached.
+     */
+    private fun scheduleOverlayAdd(container: ViewGroup, overlay: View) {
+        val post = synchronized(stateLock) {
+            if (pendingOverlayAdds.containsKey(container)) {
+                false
+            } else {
+                pendingOverlayAdds[container] = true
+                true
+            }
+        }
+        if (!post) return
+        container.post {
+            synchronized(stateLock) { pendingOverlayAdds.remove(container) }
+            if (!container.isAttachedToWindow) return@post
+            if (overlay.parent != null) return@post
+            val anchor = container.findViewById<View>(R.id.task_thumbnail_scrim)
+            val liveTile = container.findViewById<View>(R.id.task_thumbnail_live_tile)
+            val index = when {
+                anchor != null && anchor.parent === container ->
+                    container.indexOfChild(anchor)
+                liveTile != null && liveTile.parent === container ->
+                    container.indexOfChild(liveTile) + 1
+                else -> container.childCount
+            }.coerceIn(0, container.childCount)
+            container.addView(
+                overlay,
+                index,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
     }
 
     private fun hideOverlay(snapshot: View) {
@@ -309,19 +339,38 @@ object RecentsPreviewBlur {
     }
 
     private fun setTaskIndicator(taskView: TaskView, visible: Boolean) {
+        synchronized(stateLock) { indicatorVisibility[taskView] = visible }
         val indicator = taskView.findViewById<ImageView>(R.id.upbox_recents_blur_indicator)
-            ?: if (visible) {
-                createIndicator(taskView.context).also {
-                    taskView.addView(
-                        it,
-                        indicatorLayoutParams(taskView.context),
-                    )
-                }
+        if (indicator != null) {
+            val target = if (visible) View.VISIBLE else View.GONE
+            if (indicator.visibility != target) indicator.visibility = target
+            return
+        }
+        if (!visible) return
+        val post = synchronized(stateLock) {
+            if (pendingIndicatorAdds.containsKey(taskView)) {
+                false
             } else {
-                return
+                pendingIndicatorAdds[taskView] = true
+                true
             }
-        val target = if (visible) View.VISIBLE else View.GONE
-        if (indicator.visibility != target) indicator.visibility = target
+        }
+        if (!post) return
+        taskView.post {
+            synchronized(stateLock) { pendingIndicatorAdds.remove(taskView) }
+            if (!taskView.isAttachedToWindow) return@post
+            if (taskView.findViewById<ImageView>(R.id.upbox_recents_blur_indicator) != null) {
+                return@post
+            }
+            val desired = synchronized(stateLock) { indicatorVisibility[taskView] } ?: false
+            if (!desired) return@post
+            val created = createIndicator(taskView.context)
+            created.visibility = View.VISIBLE
+            taskView.addView(
+                created,
+                indicatorLayoutParams(taskView.context),
+            )
+        }
     }
 
     private fun snapshotView(container: TaskContainer): View? =

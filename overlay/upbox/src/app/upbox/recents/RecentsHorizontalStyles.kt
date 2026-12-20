@@ -119,7 +119,9 @@ object RecentsHorizontalStyles {
 
         private val attachListener = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                bind()
+                // Defer binding until after the attached dispatch finishes so
+                // style/screenshot callbacks cannot mutate the view tree mid-attach.
+                v.post { if (v.isAttachedToWindow) bind() }
             }
 
             override fun onViewDetachedFromWindow(v: View) {
@@ -134,7 +136,7 @@ object RecentsHorizontalStyles {
 
         init {
             view.addOnAttachStateChangeListener(attachListener)
-            if (view.isAttachedToWindow) bind()
+            if (view.isAttachedToWindow) view.post { if (view.isAttachedToWindow) bind() }
         }
 
         private fun bind() {

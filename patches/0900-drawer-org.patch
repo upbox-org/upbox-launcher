@@ -88,7 +88,7 @@ index a48726d198..42b2287fdc 100644
  data class AppDrawerAppListToFolder(val id: Int) : PreferenceRoute
  
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
-index 6c837e6a3a..925c2ed65a 100644
+index 8a0e905d5b..770ef112e5 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 @@ -677,6 +677,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
@@ -170,18 +170,25 @@ index 6c837e6a3a..925c2ed65a 100644
                      Optional<AdapterItem> privateSpaceHeaderItem = mAppsList.getAdapterItems()
                              .stream()
 diff --git a/src/com/android/launcher3/allapps/WorkProfileManager.java b/src/com/android/launcher3/allapps/WorkProfileManager.java
-index aaffb0808e..fceb25bf0f 100644
+index aaffb0808e..5b49fe47e9 100644
 --- a/src/com/android/launcher3/allapps/WorkProfileManager.java
 +++ b/src/com/android/launcher3/allapps/WorkProfileManager.java
-@@ -119,11 +119,17 @@ public class WorkProfileManager extends UserProfileManager
+@@ -119,11 +119,23 @@ public class WorkProfileManager extends UserProfileManager
          if (mWorkUtilityView != null) {
              updateWorkUtilityViews(mAllApps.getCurrentPage());
          }
 -        if (getCurrentState() == STATE_ENABLED) {
-+        // upbox: begin - defer work button inflation until the launcher container is attached
+-            attachWorkUtilityViews();
++        // upbox: begin - defer work button inflation until after attach and layout
 +        if (getCurrentState() == STATE_ENABLED
 +                && UpboxDrawerOrgHooks.canAttachWorkUtility(mAllApps)) {
-             attachWorkUtilityViews();
++            mAllApps.post(() -> {
++                if (mAllApps.isAttachedToWindow()
++                        && getCurrentState() == STATE_ENABLED
++                        && mWorkUtilityView == null) {
++                    attachWorkUtilityViews();
++                }
++            });
          } else if (getCurrentState() == STATE_DISABLED) {
              detachWorkUtilityViews();
          }

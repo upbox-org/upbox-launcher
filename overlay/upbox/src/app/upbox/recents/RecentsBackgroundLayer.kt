@@ -118,7 +118,7 @@ internal class RecentsBackgroundLayer(
         bindHost()
         refreshImageState(prefs.snapshot())
         prefs.addListener(this)
-        scrimView.post { attachImageView() }
+        scrimView.post { if (scrimView.isAttachedToWindow) attachImageView() }
         render()
         refreshHostBlur()
     }

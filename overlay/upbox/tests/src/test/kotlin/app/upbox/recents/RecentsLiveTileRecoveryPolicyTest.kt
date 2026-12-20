@@ -108,7 +108,7 @@ class RecentsLiveTileRecoveryPolicyTest {
     }
 
     @Test
-    fun `deferred reset is dropped while a gesture or running task is active`() {
+    fun `deferred reset is skipped only during an active gesture`() {
         assertFalse(
             RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
                 gestureActive = true,
@@ -117,13 +117,13 @@ class RecentsLiveTileRecoveryPolicyTest {
         )
         assertFalse(
             RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
-                gestureActive = false,
+                gestureActive = true,
                 runningTaskPresent = true,
             ),
         )
-        assertFalse(
+        assertTrue(
             RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
-                gestureActive = true,
+                gestureActive = false,
                 runningTaskPresent = true,
             ),
         )
@@ -136,6 +136,12 @@ class RecentsLiveTileRecoveryPolicyTest {
         assertTrue(
             RecentsLiveTileRecoveryPolicy.shouldCancelDeferredReset(
                 gestureActive = true,
+                runningTaskPresent = true,
+            ),
+        )
+        assertFalse(
+            RecentsLiveTileRecoveryPolicy.shouldCancelDeferredReset(
+                gestureActive = false,
                 runningTaskPresent = true,
             ),
         )
@@ -148,7 +154,7 @@ class RecentsLiveTileRecoveryPolicyTest {
     }
 
     @Test
-    fun `deferred reset keeps live tile state during gesture and clears on real reset`() {
+    fun `deferred reset is applied after swipe to Home and skipped during a gesture`() {
         val liveTile = RunningTaskUiState(
             runningTaskIds = setOf(42),
             showScreenshot = false,
@@ -162,7 +168,7 @@ class RecentsLiveTileRecoveryPolicyTest {
             ),
         )
         assertEquals(
-            liveTile,
+            RunningTaskUiState(runningTaskIds = emptySet(), showScreenshot = true),
             RecentsLiveTileRecoveryPolicy.applyDeferredReset(
                 state = liveTile,
                 gestureActive = false,

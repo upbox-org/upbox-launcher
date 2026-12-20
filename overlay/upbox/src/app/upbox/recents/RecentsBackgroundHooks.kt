@@ -19,7 +19,7 @@ object RecentsBackgroundHooks {
         register(scrimView, layer)
         scrimView.addOnAttachStateChangeListener(layer)
         if (scrimView.isAttachedToWindow) {
-            layer.onViewAttachedToWindow(scrimView)
+            scrimView.post { if (scrimView.isAttachedToWindow) layer.onViewAttachedToWindow(scrimView) }
         }
     }
 

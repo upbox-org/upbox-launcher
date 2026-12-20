@@ -1,5 +1,5 @@
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 198e66aa65..938e67295f 100644
+index 198e66aa65..3a0ec3e140 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -723,6 +723,9 @@ public abstract class RecentsView<
@@ -22,9 +22,9 @@ index 198e66aa65..938e67295f 100644
      }
  
      private void onReset() {
-+        // upbox: begin - guard deferred reset race
++        // upbox: begin - skip deferred reset only while a gesture is active
 +        if (!app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(
-+                isGestureActive(), getRunningTaskView() != null)) {
++                isGestureActive())) {
 +            return;
 +        }
 +        // upbox: end

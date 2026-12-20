@@ -37,26 +37,38 @@ object RecentsLiveTileRecoveryPolicy {
     fun shouldCompleteCanceledAnimation(snapshotsAvailable: Boolean): Boolean = true
 
     /**
-     * A deferred reset must be dropped while a new gesture or running task is active:
-     * clearing runningTaskIds and forcing static screenshot mode before a fresh snapshot
-     * exists renders an empty running-app card.
+     * A deferred reset must be dropped only while a new gesture is active: clearing
+     * runningTaskIds and forcing static screenshot mode mid-gesture would wipe the live
+     * card. After a normal swipe to Home the gesture is no longer active, so the reset
+     * still runs even though a running task view exists.
      */
     @JvmStatic
+    fun shouldApplyDeferredReset(gestureActive: Boolean): Boolean = !gestureActive
+
+    /** Compatibility overload; running task presence alone never blocks the reset. */
+    @JvmStatic
+    @Suppress("UNUSED_PARAMETER")
     fun shouldApplyDeferredReset(
         gestureActive: Boolean,
         runningTaskPresent: Boolean,
-    ): Boolean = !gestureActive && !runningTaskPresent
+    ): Boolean = shouldApplyDeferredReset(gestureActive)
 
     /** Pending reset callbacks are cancelled when showCurrentTask or a gesture starts. */
     @JvmStatic
+    fun shouldCancelDeferredReset(gestureActive: Boolean): Boolean =
+        !shouldApplyDeferredReset(gestureActive)
+
+    /** Compatibility overload; running task presence alone never blocks the reset. */
+    @JvmStatic
+    @Suppress("UNUSED_PARAMETER")
     fun shouldCancelDeferredReset(
         gestureActive: Boolean,
         runningTaskPresent: Boolean,
-    ): Boolean = !shouldApplyDeferredReset(gestureActive, runningTaskPresent)
+    ): Boolean = shouldCancelDeferredReset(gestureActive)
 
     /**
-     * Applies the reset transition to the running-task view model only when it cannot
-     * wipe an active gesture or running task; otherwise the current state is preserved.
+     * Applies the reset transition to the running-task view model only when no gesture
+     * is active; otherwise the current state is preserved.
      */
     @JvmStatic
     fun applyDeferredReset(

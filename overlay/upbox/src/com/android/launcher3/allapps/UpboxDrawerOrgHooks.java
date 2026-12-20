@@ -64,6 +64,7 @@ public final class UpboxDrawerOrgHooks {
         String lastNonWorkTabId = DrawerTabs.ID_ALL;
         String tabsSignature = "";
         List<DrawerTab> tabs = Collections.emptyList();
+        boolean workUtilityAttachPosted = false;
     }
 
     private UpboxDrawerOrgHooks() {
@@ -527,7 +528,34 @@ public final class UpboxDrawerOrgHooks {
             if (!container.isAttachedToWindow()) {
                 return;
             }
-            work.attachWorkUtilityViews();
+            if (state.workUtilityAttachPosted) {
+                return;
+            }
+            state.workUtilityAttachPosted = true;
+            container.post(() -> {
+                state.workUtilityAttachPosted = false;
+                if (!container.isAttachedToWindow()) {
+                    return;
+                }
+                State current = STATES.get(container);
+                if (current == null || !current.dynamic || work.getWorkUtilityView() != null) {
+                    return;
+                }
+                DrawerOrgConfig latest = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+                boolean hasWorkNow = hasWorkProfile(
+                        container, container.getWorkManager().hasWorkApps());
+                List<DrawerTab> tabsNow =
+                        DrawerTabs.INSTANCE.activeTabs(latest.getTabs(), hasWorkNow);
+                DrawerTab selectedNow =
+                        DrawerTabs.INSTANCE.findTab(tabsNow, current.selectedTabId);
+                if (container.isSearching()
+                        || !DrawerTabs.INSTANCE.showsWorkUtility(selectedNow, hasWorkNow)) {
+                    return;
+                }
+                work.attachWorkUtilityViews();
+                syncWorkUtility(container, current, tabsNow, hasWorkNow);
+            });
+            return;
         }
         WorkUtilityView view = work.getWorkUtilityView();
         if (view == null) {

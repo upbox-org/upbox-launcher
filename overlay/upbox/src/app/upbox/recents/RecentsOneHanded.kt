@@ -105,7 +105,9 @@ object RecentsOneHanded {
 
         private val attachListener = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                bind()
+                // Defer binding until after the attached dispatch finishes so
+                // layout/offset updates stay out of the attach child loop.
+                v.post { if (v.isAttachedToWindow) bind() }
             }
 
             override fun onViewDetachedFromWindow(v: View) {
@@ -116,7 +118,7 @@ object RecentsOneHanded {
         init {
             view.addOnAttachStateChangeListener(attachListener)
             if (view.isAttachedToWindow) {
-                bind()
+                view.post { if (view.isAttachedToWindow) bind() }
             }
         }
 
