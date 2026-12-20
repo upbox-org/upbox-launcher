@@ -227,3 +227,19 @@ private fun inactiveReason(state: RecentsProviderState): String = stringResource
         RecentsProviderState.SERVICE_INACTIVE -> R.string.upbox_recents_reason_service_inactive
     },
 )
+
+/** Status card plus inactive explanation for an existing live provider status handle. */
+@Composable
+fun UpboxRecentsStatusSection(handle: RecentsProviderStatusHandle) {
+    UpboxRecentsProviderStatusCard(status = handle.status, onRefresh = { handle.refresh() })
+    if (!handle.active) {
+        UpboxRecentsInactiveNotice()
+    }
+}
+
+@Composable
+fun UpboxRecentsStatusSection(): RecentsProviderStatusHandle {
+    val handle = rememberRecentsProviderStatusHandle()
+    UpboxRecentsStatusSection(handle)
+    return handle
+}

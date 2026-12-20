@@ -441,6 +441,27 @@ public final class UpboxFolderCloseAnimation {
     }
 
     /**
+     * Like {@link #alignIcon} but returns the stock geometry when no custom placement applies.
+     */
+    public static float[] alignIconOrDefault(FolderAnimationData data, FolderIcon folderIcon,
+            View icon, int index, int itemCount, float defaultX, float defaultY,
+            float defaultScale) {
+        float[] aligned = alignIcon(data, folderIcon, icon, index, itemCount, defaultX,
+                defaultY, defaultScale);
+        return aligned != null ? aligned : new float[] {defaultX, defaultY, defaultScale};
+    }
+
+    /**
+     * Like {@link #alignLegacyIcon} but returns the stock geometry for Grid and missing views.
+     */
+    public static float[] alignLegacyIconOrDefault(Folder folder, FolderIcon folderIcon,
+            View icon, int index, int itemCount, float defaultX, float defaultY,
+            float defaultScale) {
+        float[] aligned = alignLegacyIcon(folder, folderIcon, icon, index, itemCount);
+        return aligned != null ? aligned : new float[] {defaultX, defaultY, defaultScale};
+    }
+
+    /**
      * Computes the exact final-frame translation and scale for a fallback FolderAnimationManager
      * content icon. Returns null for Grid or when the icon cannot be resolved.
      */

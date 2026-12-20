@@ -1,56 +1,34 @@
 diff --git a/src/com/android/launcher3/folder/Folder.java b/src/com/android/launcher3/folder/Folder.java
-index 9864a357f9..f19c0a6947 100644
+index 9bce14b452..1b3f339b04 100644
 --- a/src/com/android/launcher3/folder/Folder.java
 +++ b/src/com/android/launcher3/folder/Folder.java
-@@ -1134,7 +1134,12 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+@@ -1127,7 +1127,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
              if (wasAnimated) {
                  mFolderIcon.animateBgShadowAndStroke();
                  if (mFolderIcon.hasDot()) {
 -                    mFolderIcon.animateDotScale(0f, 1f);
-+                    // upbox: begin - badge reveal already happened during the close animation
-+                    if (!com.android.launcher3.folder.UpboxFolderCloseAnimation
-+                            .consumeBadgeCloseReveal(this)) {
-+                        mFolderIcon.animateDotScale(0f, 1f);
-+                    }
-+                    // upbox: end
++                    if (!com.android.launcher3.folder.UpboxFolderCloseAnimation.consumeBadgeCloseReveal(this)) mFolderIcon.animateDotScale(0f, 1f); // upbox: badge reveal already happened during close animation
                  }
                  mFolderIcon.requestFocus();
              }
-@@ -2078,6 +2083,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
-             app.upbox.style.StyleHooks.restoreOpenFolderClip(canvas, upboxClipSave);
-             // upbox: end
+@@ -2060,6 +2060,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+             super.dispatchDraw(canvas);
+             app.upbox.style.StyleHooks.restoreOpenFolderClip(canvas, upboxClipSave); // upbox: restore opened folder clip
          }
-+        // upbox: begin - animated folder badge during open and close
-+        app.upbox.style.StyleHooks.drawFolderAnimationBadge(this, canvas,
-+                mClipPath != null ? mClipPath.getPath() : null);
-+        // upbox: end
++        app.upbox.style.StyleHooks.drawFolderAnimationBadge(this, canvas, mClipPath != null ? mClipPath.getPath() : null); // upbox: animated folder badge during open and close
      }
  
      public FolderPagedView getContent() {
 diff --git a/src/com/android/launcher3/folder/FolderIcon.java b/src/com/android/launcher3/folder/FolderIcon.java
-index 6a5dc8bbd7..63a9f82406 100644
+index 371611d4e8..6b1450e17f 100644
 --- a/src/com/android/launcher3/folder/FolderIcon.java
 +++ b/src/com/android/launcher3/folder/FolderIcon.java
-@@ -724,6 +724,22 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
+@@ -713,6 +713,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
          }
      }
  
-+    // upbox: begin - draw badge during folder open/close animation
-+    public boolean isUpboxCoverMode() {
-+        return mCoverDrawable != null;
-+    }
-+    public void drawUpboxBadge(Canvas canvas, float dotScale, float badgeAlpha) {
-+        float previousScale = mDotScale;
-+        mDotScale = dotScale;
-+        app.upbox.style.StyleHooks.setFolderAnimationBadgeAlpha(badgeAlpha);
-+        try {
-+            drawDot(canvas);
-+        } finally {
-+            app.upbox.style.StyleHooks.setFolderAnimationBadgeAlpha(1f);
-+            mDotScale = previousScale;
-+        }
-+    }
-+    // upbox: end
++    public boolean isUpboxCoverMode() { return mCoverDrawable != null; } // upbox: cover mode check for badge animation
++    public void drawUpboxBadge(Canvas canvas, float dotScale, float badgeAlpha) { float previousScale = mDotScale; mDotScale = dotScale; app.upbox.style.StyleHooks.setFolderAnimationBadgeAlpha(badgeAlpha); try { drawDot(canvas); } finally { app.upbox.style.StyleHooks.setFolderAnimationBadgeAlpha(1f); mDotScale = previousScale; } } // upbox: draw animated folder badge
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
          boolean shouldCenterIcon = mActivity.getDeviceProfile().iconCenterVertically;

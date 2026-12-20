@@ -1,21 +1,21 @@
 diff --git a/build.gradle b/build.gradle
-index 4f9ded1..5f47a2b 100644
+index 986372c785..f2bc15c089 100644
 --- a/build.gradle
 +++ b/build.gradle
-@@ -228,7 +228,7 @@ android {
+@@ -227,7 +227,7 @@ android {
  
          debug {
              applicationIdSuffix ".debug"
--            resValue("string", "derived_app_name", "Lawnchair upbox (Debug)") // upbox: branded name
+-            resValue("string", "derived_app_name", "Lawnchair (Debug)")
 +            resValue("string", "derived_app_name", "@string/upbox_app_name") // upbox: Wobblechair app name
  
              manifestPlaceholders.quickstepMinSdk = "0"
              manifestPlaceholders.quickstepMaxSdk = "100000"
-@@ -237,7 +237,7 @@ android {
+@@ -236,7 +236,7 @@ android {
          }
  
          release {
--            resValue("string", "derived_app_name", "Lawnchair upbox") // upbox: branded name
+-            resValue("string", "derived_app_name", "Lawnchair")
 +            resValue("string", "derived_app_name", "@string/upbox_app_name") // upbox: Wobblechair app name
              minifyEnabled true
              shrinkResources true

@@ -1,18 +1,17 @@
 diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-index d796c966fc..93815cc6b9 100644
+index d796c966fc..d29eb073a4 100644
 --- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
 +++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-@@ -47,7 +47,8 @@ import app.lawnchair.ui.preferences.components.layout.ClickableIcon
- import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+@@ -48,6 +48,8 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
  import app.lawnchair.ui.preferences.navigation.SelectIcon
  import app.lawnchair.ui.util.addIfNotNull
--import app.lawnchair.util.navigationBarsOrDisplayCutoutPadding
+ import app.lawnchair.util.navigationBarsOrDisplayCutoutPadding
 +import app.upbox.drawer.upboxSheetContentPadding // upbox: stable sheet nav padding
 +import app.upbox.drawer.upboxSheetFieldProbe // upbox: debug sheet IME bounds
  import com.android.launcher3.LauncherAppState
  import com.android.launcher3.LauncherState
  import com.android.launcher3.R
-@@ -67,7 +68,7 @@ fun CustomizeDialog(
+@@ -67,7 +69,7 @@ fun CustomizeDialog(
  ) {
      Column(
          modifier = modifier
@@ -21,74 +20,50 @@ index d796c966fc..93815cc6b9 100644
              .fillMaxWidth(),
      ) {
          val iconPainter = rememberDrawablePainter(drawable = icon)
-@@ -110,7 +111,10 @@ fun CustomizeDialog(
+@@ -110,7 +112,7 @@ fun CustomizeDialog(
              onValueChange = onTitleChange,
              modifier = Modifier
                  .fillMaxWidth()
 -                .padding(horizontal = 16.dp),
-+                // upbox: begin - debug sheet IME bounds
-+                .padding(horizontal = 16.dp)
-+                .upboxSheetFieldProbe("label"),
-+                // upbox: end
++                .padding(horizontal = 16.dp).upboxSheetFieldProbe("label"), // upbox: debug sheet IME bounds
              trailingIcon = {
                  if (title != defaultTitle) {
                      ClickableIcon(
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerFoldersPreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerFoldersPreference.kt
-index 73383d728f..4e318f3dec 100644
+index 73383d728f..cbb37e618a 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerFoldersPreference.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerFoldersPreference.kt
-@@ -1,5 +1,6 @@
- package app.lawnchair.ui.preferences.destinations
- 
+@@ -39,6 +39,7 @@ import app.lawnchair.data.folder.FolderEntry
+ import app.lawnchair.data.folder.model.FolderViewModel
+ import app.lawnchair.preferences.getAdapter
+ import app.lawnchair.preferences.preferenceManager
 +import app.upbox.drawer.upboxSheetFieldProbe // upbox: debug sheet IME bounds
- import android.util.Log
- import androidx.compose.foundation.interaction.MutableInteractionSource
- import androidx.compose.foundation.layout.Column
-@@ -264,7 +265,10 @@ fun FolderEditSheet(
+ import app.lawnchair.ui.ModalBottomSheetContent
+ import app.lawnchair.ui.preferences.LocalNavController
+ import app.lawnchair.ui.preferences.components.controls.ClickablePreference
+@@ -264,7 +265,7 @@ fun FolderEditSheet(
                  label = { Text(text = stringResource(id = R.string.label)) },
                  modifier = Modifier
                      .padding(horizontal = 16.dp)
 -                    .fillMaxWidth(),
-+                    // upbox: begin - debug sheet IME bounds
-+                    .fillMaxWidth()
-+                    .upboxSheetFieldProbe("folder_label"),
-+                    // upbox: end
++                    .fillMaxWidth().upboxSheetFieldProbe("folder_label"), // upbox: debug sheet IME bounds
                  singleLine = true,
                  isError = textFieldValue.text.isEmpty(),
              )
 diff --git a/lawnchair/src/app/lawnchair/views/ComposeBottomSheet.kt b/lawnchair/src/app/lawnchair/views/ComposeBottomSheet.kt
-index c3a7096ee3..c327d44d03 100644
+index c3a7096ee3..1dabd10079 100644
 --- a/lawnchair/src/app/lawnchair/views/ComposeBottomSheet.kt
 +++ b/lawnchair/src/app/lawnchair/views/ComposeBottomSheet.kt
-@@ -11,12 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
- import androidx.compose.foundation.layout.Box
- import androidx.compose.foundation.layout.PaddingValues
- import androidx.compose.foundation.layout.Row
--import androidx.compose.foundation.layout.WindowInsets
--import androidx.compose.foundation.layout.WindowInsetsSides
--import androidx.compose.foundation.layout.asPaddingValues
- import androidx.compose.foundation.layout.fillMaxWidth
--import androidx.compose.foundation.layout.ime
--import androidx.compose.foundation.layout.only
- import androidx.compose.foundation.layout.padding
- import androidx.compose.foundation.layout.widthIn
- import androidx.compose.foundation.shape.RoundedCornerShape
-@@ -30,12 +25,12 @@ import androidx.compose.runtime.mutableFloatStateOf
- import androidx.compose.ui.Modifier
- import androidx.compose.ui.graphics.graphicsLayer
- import androidx.compose.ui.platform.ComposeView
--import androidx.compose.ui.platform.LocalDensity
- import androidx.compose.ui.unit.dp
- import app.lawnchair.theme.color.tokens.ColorTokens
+@@ -36,6 +36,8 @@ import app.lawnchair.theme.color.tokens.ColorTokens
  import app.lawnchair.ui.theme.LawnchairTheme
  import app.lawnchair.util.ProvideLifecycleState
--import app.lawnchair.util.minus
+ import app.lawnchair.util.minus
 +import app.upbox.drawer.UpboxSheetScrollableContent // upbox: scrollable sheet
 +import app.upbox.drawer.upboxSheetIme // upbox: sheet IME fit
  import com.android.launcher3.Launcher
  import com.android.launcher3.anim.PendingAnimation
  import com.android.launcher3.util.SystemUiController
-@@ -203,13 +198,6 @@ class ComposeBottomSheet<T>(context: Context) : AbstractSlideInView<T>(context,
+@@ -203,13 +205,6 @@ class ComposeBottomSheet<T>(context: Context) : AbstractSlideInView<T>(context,
          contentPaddings: PaddingValues = PaddingValues(all = 0.dp),
          content: @Composable ComposeBottomSheet<T>.() -> Unit,
      ) {
@@ -102,28 +77,21 @@ index c3a7096ee3..c327d44d03 100644
          SystemUi(setStatusBar = false)
          Row(
              horizontalArrangement = Arrangement.Center,
-@@ -218,7 +206,10 @@ class ComposeBottomSheet<T>(context: Context) : AbstractSlideInView<T>(context,
+@@ -218,7 +213,7 @@ class ComposeBottomSheet<T>(context: Context) : AbstractSlideInView<T>(context,
              Surface(
                  modifier = Modifier
                      .widthIn(max = 640.dp)
 -                    .fillMaxWidth(),
-+                    // upbox: begin - cap the sheet height above the IME
-+                    .fillMaxWidth()
-+                    .upboxSheetIme(contentPaddings) { setImeShift(it) },
-+                    // upbox: end
++                    .fillMaxWidth().upboxSheetIme(contentPaddings) { setImeShift(it) }, // upbox: cap the sheet above the IME
                  shape = backgroundShape,
  
              ) {
-@@ -230,7 +221,11 @@ class ComposeBottomSheet<T>(context: Context) : AbstractSlideInView<T>(context,
+@@ -230,7 +225,7 @@ class ComposeBottomSheet<T>(context: Context) : AbstractSlideInView<T>(context,
                              translationY = hintCloseProgress * -hintCloseDistance,
                          ),
                  ) {
 -                    content(this@ComposeBottomSheet)
-+                    // upbox: begin - scrollable sheet content
-+                    UpboxSheetScrollableContent(contentPaddings) {
-+                        content(this@ComposeBottomSheet)
-+                    }
-+                    // upbox: end
++                    UpboxSheetScrollableContent(contentPaddings) { content(this@ComposeBottomSheet) } // upbox: scrollable sheet content
                  }
              }
          }

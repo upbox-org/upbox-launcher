@@ -1,5 +1,5 @@
 diff --git a/lawnchair/res/xml/device_profiles.xml b/lawnchair/res/xml/device_profiles.xml
-index f5a27bc..4a13065 100644
+index f5a27bce73..4a13065a9e 100644
 --- a/lawnchair/res/xml/device_profiles.xml
 +++ b/lawnchair/res/xml/device_profiles.xml
 @@ -16,6 +16,7 @@
@@ -53,7 +53,7 @@ index f5a27bc..4a13065 100644
 +    <!-- upbox: end -->
  </profiles>
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/components/search/DockSearchPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/components/search/DockSearchPreferences.kt
-index 42481fa..9bcb1a4 100644
+index 42481fa028..9bcb1a4518 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/components/search/DockSearchPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/components/search/DockSearchPreferences.kt
 @@ -238,7 +238,7 @@ private fun HotseatModePreference(
@@ -66,7 +66,7 @@ index 42481fa..9bcb1a4 100644
                  value = mode,
                  label = { stringResource(id = mode.nameResourceId) },
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
-index bb4ef7a..5472b15 100644
+index bb4ef7a815..5472b1585e 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SmartspacePreferences.kt
 @@ -153,7 +153,7 @@ fun SmartspaceProviderPreference(
@@ -79,7 +79,7 @@ index bb4ef7a..5472b15 100644
                  value = mode,
                  label = { stringResource(id = mode.nameResourceId) },
 diff --git a/res/xml/device_profiles.xml b/res/xml/device_profiles.xml
-index 2a26aed..3293522 100644
+index 2a26aed098..3293522d62 100644
 --- a/res/xml/device_profiles.xml
 +++ b/res/xml/device_profiles.xml
 @@ -16,6 +16,7 @@
@@ -142,7 +142,7 @@ index 2a26aed..3293522 100644
 +    <!-- upbox: end -->
  </profiles>
 diff --git a/res/xml/spec_col_count_3_row.xml b/res/xml/spec_col_count_3_row.xml
-index bbde542..d335301 100644
+index bbde54297f..d3353019ed 100644
 --- a/res/xml/spec_col_count_3_row.xml
 +++ b/res/xml/spec_col_count_3_row.xml
 @@ -14,11 +14,12 @@

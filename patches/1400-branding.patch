@@ -26,30 +26,15 @@ index efaca3a83b..74debdb520 100644
  
          <!-- Intent received when a session is committed -->
          <receiver
-diff --git a/build.gradle b/build.gradle
-index 9e3d311ce8..28922a2203 100644
---- a/build.gradle
-+++ b/build.gradle
-@@ -313,6 +313,10 @@ android {
-             kotlin.directories.add('upbox/testsrc')
-         }
- 
-+        // upbox: end
-+        // upbox: begin - localized Wobblechair branding overrides
-+        debug.res.srcDirs += ['upbox/res-branding']
-+        release.res.srcDirs += ['upbox/res-branding']
-         // upbox: end
-         lawn {
-             java.srcDirs = ['src_flags', 'src_shortcuts_overrides', 'lawnchair/src', 'tests/shared']
 diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
-index 929dc726d0..389a0ce202 100644
+index 19a5518360..84273fec8b 100644
 --- a/lawnchair/AndroidManifest.xml
 +++ b/lawnchair/AndroidManifest.xml
-@@ -69,15 +69,17 @@
+@@ -69,12 +69,13 @@
              android:name="preloaded_fonts"
              android:resource="@array/preloaded_fonts" />
  
-+        <!-- upbox: begin - Wobblechair settings icon -->
++        <!-- upbox: begin - Wobblechair settings and shortcut icons -->
          <activity
              android:name="app.lawnchair.ui.preferences.PreferenceActivity"
              android:autoRemoveFromRecents="true"
@@ -60,15 +45,8 @@ index 929dc726d0..389a0ce202 100644
              android:theme="@style/Theme.Lawnchair"
              android:windowSoftInputMode="adjustResize"
              android:enableOnBackInvokedCallback="true">
-+        <!-- upbox: end -->
-             <intent-filter android:priority="1">
-                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
-                 <category android:name="android.intent.category.DEFAULT" />
-@@ -91,12 +93,14 @@
-             </intent-filter>
-         </activity>
+@@ -93,10 +94,11 @@
  
-+        <!-- upbox: begin - Wobblechair shortcut activity icon -->
          <activity
              android:label="@string/lawnchair_actions"
 -            android:icon="@mipmap/ic_launcher_home"
@@ -76,7 +54,7 @@ index 929dc726d0..389a0ce202 100644
              android:name="app.lawnchair.gestures.ui.LawnchairShortcutActivity"
              android:exported="true"
              android:theme="@style/Theme.Lawnchair">
-+        <!-- upbox: end -->
++            <!-- upbox: end -->
              <intent-filter>
                  <action android:name="android.intent.action.CREATE_SHORTCUT" />
                  <category android:name="android.intent.category.DEFAULT" />
@@ -155,7 +133,7 @@ index af38518bd2..ae66609412 100644
          var defaultIconPack = listOf(
              IconPackInfo(
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt b/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
-index 2e7d551f33..2ee2fd5f45 100644
+index 2e7d551f33..7ef7c0bef7 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/about/About.kt
 @@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
@@ -167,89 +145,6 @@ index 2e7d551f33..2ee2fd5f45 100644
      modifier: Modifier = Modifier,
      viewModel: AboutViewModel = viewModel(),
  ) {
-@@ -151,7 +151,7 @@ fun About(
-                             onClick = {},
-                             onLongClick = {
-                                 val commitUrl =
--                                    "https://github.com/LawnchairLauncher/lawnchair/commit/${BuildConfig.COMMIT_HASH}"
-+                                    "https://github.com/upbox-org/upbox-launcher" // upbox: Wobblechair repository
-                                 context.startActivity(Intent(Intent.ACTION_VIEW, commitUrl.toUri()))
-                             },
-                         ),
-@@ -271,4 +271,4 @@ fun About(
-     }
- }
- 
--private const val PRIVACY_POLICY = "https://lawnchair.app/privacy_policy"
-+private const val PRIVACY_POLICY = "https://github.com/upbox-org/upbox-launcher" // upbox: Wobblechair repository
-diff --git a/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt b/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
-index aa567958f2..1db8a4a867 100644
---- a/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
-+++ b/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
-@@ -44,9 +44,7 @@ class AboutViewModel(
-                 },
-                 commitHash = BuildConfig.COMMIT_HASH,
-                 coreTeam = team,
--                supportAndPr = supportAndPr,
--                topLinks = topLinks,
--                bottomLinks = bottomLinks,
-+                supportAndPr = supportAndPr, // upbox: upstream support, community and donation links removed
-             )
-         }
- 
-@@ -184,52 +182,6 @@ class AboutViewModel(
-             ),
-         )
- 
--        private val topLinks = listOf(
--            Link(
--                iconResId = R.drawable.ic_new_releases,
--                labelResId = R.string.news,
--                url = "https://t.me/lawnchairci",
--            ),
--            Link(
--                iconResId = R.drawable.ic_help,
--                labelResId = R.string.support,
--                url = "https://lawnchair.app/support",
--            ),
--            Link(
--                iconResId = R.drawable.ic_github,
--                labelResId = R.string.github,
--                url = "https://github.com/LawnchairLauncher/lawnchair",
--            ),
--            Link(
--                iconResId = R.drawable.ic_translate,
--                labelResId = R.string.translate,
--                url = "https://lawnchair.crowdin.com/lawnchair",
--            ),
--            Link(
--                iconResId = R.drawable.ic_open_collective,
--                labelResId = R.string.donate,
--                url = "https://opencollective.com/lawnchair",
--            ),
--        )
--
--        private val bottomLinks = listOf(
--            Link(
--                iconResId = R.drawable.ic_telegram,
--                labelResId = R.string.telegram,
--                url = "https://t.me/lccommunity",
--            ),
--            Link(
--                iconResId = R.drawable.ic_discord,
--                labelResId = R.string.discord,
--                url = "https://discord.com/invite/3x8qNWxgGZ",
--            ),
--            Link(
--                iconResId = R.drawable.ic_x_twitter,
--                labelResId = R.string.x_twitter,
--                url = "https://x.com/lawnchairapp",
--            ),
--        )
--
-         private val supportAndPr = listOf(
-             TeamMember(
-                 name = "Daniel Souza",
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt
 index 407385c854..105143ec49 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt

@@ -1,5 +1,5 @@
 diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
-index 226ffa5..7503eb3 100644
+index 226ffa5496..7503eb36ac 100644
 --- a/lawnchair/AndroidManifest.xml
 +++ b/lawnchair/AndroidManifest.xml
 @@ -26,6 +26,7 @@
@@ -11,7 +11,7 @@ index 226ffa5..7503eb3 100644
      <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
      <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 diff --git a/lawnchair/src/app/lawnchair/search/algorithms/LawnchairLocalSearchAlgorithm.kt b/lawnchair/src/app/lawnchair/search/algorithms/LawnchairLocalSearchAlgorithm.kt
-index c997869..0415480 100644
+index c997869244..0415480424 100644
 --- a/lawnchair/src/app/lawnchair/search/algorithms/LawnchairLocalSearchAlgorithm.kt
 +++ b/lawnchair/src/app/lawnchair/search/algorithms/LawnchairLocalSearchAlgorithm.kt
 @@ -60,12 +60,12 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
@@ -38,7 +38,7 @@ index c997869..0415480 100644
      }
  }
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/components/search/DrawerSearchPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/components/search/DrawerSearchPreferences.kt
-index efde952..01dc018 100644
+index efde952968..01dc018d12 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/components/search/DrawerSearchPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/components/search/DrawerSearchPreferences.kt
 @@ -213,4 +213,5 @@ private fun LocalSearchSettings(

@@ -1,50 +1,39 @@
 diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
-index 1124b3cc12..ed61f8fcbe 100644
+index c5bf109cdc..8b6e568d1f 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
-@@ -81,7 +81,11 @@ class LawnchairApp : LauncherApplication() {
+@@ -82,7 +82,7 @@ class LawnchairApp : LauncherApplication() {
          registerActivityLifecycleCallbacks(activityHandler)
          // Framework crash workaround on Android 15 and below, see DecorReattachGuard.
          DecorReattachGuard.install(this)
 -        scheduleBaselineProfileInstall()
-+        // upbox: begin - Direct Boot: ProfileInstaller writes into CE filesDir
-+        com.android.launcher3.util.LockedUserState.get(this).runOnUserUnlocked {
-+            scheduleBaselineProfileInstall()
-+        }
-+        // upbox: end
++        com.android.launcher3.util.LockedUserState.get(this).runOnUserUnlocked { scheduleBaselineProfileInstall() } // upbox: Direct Boot defers CE filesDir profile install
      }
  
      /**
 diff --git a/lawnchair/src/app/lawnchair/LawnchairProcessInitializer.kt b/lawnchair/src/app/lawnchair/LawnchairProcessInitializer.kt
-index 570a6c2348..9a8428af01 100644
+index 570a6c2348..02eb3de906 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairProcessInitializer.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairProcessInitializer.kt
-@@ -12,7 +12,11 @@ import com.android.quickstep.QuickstepProcessInitializer
+@@ -12,7 +12,7 @@ import com.android.quickstep.QuickstepProcessInitializer
  class LawnchairProcessInitializer(context: Context) : QuickstepProcessInitializer(context) {
  
      override fun init(context: Context) {
 -        LawnchairBugReporter.INSTANCE.get(context)
-+        // upbox: begin - Direct Boot: bug report logs live in CE cacheDir
-+        com.android.launcher3.util.LockedUserState.get(context).runOnUserUnlocked {
-+            LawnchairBugReporter.INSTANCE.get(context)
-+        }
-+        // upbox: end
++        com.android.launcher3.util.LockedUserState.get(context).runOnUserUnlocked { LawnchairBugReporter.INSTANCE.get(context) } // upbox: Direct Boot defers CE cacheDir bug reporter
          ThemedIconDrawable.COLORS_LOADER = {
              if (Utilities.isDarkTheme(it)) {
                  intArrayOf(
 diff --git a/src/com/android/launcher3/MainProcessInitializer.java b/src/com/android/launcher3/MainProcessInitializer.java
-index e2260eec77..4ce12f58f0 100644
+index e2260eec77..091e584fd3 100644
 --- a/src/com/android/launcher3/MainProcessInitializer.java
 +++ b/src/com/android/launcher3/MainProcessInitializer.java
-@@ -77,7 +77,10 @@ public class MainProcessInitializer implements ResourceBasedOverride {
+@@ -77,7 +77,7 @@ public class MainProcessInitializer implements ResourceBasedOverride {
      }
  
      protected void init(Context context) {
 -        FileLog.setDir(context.getApplicationContext().getFilesDir());
-+        // upbox: begin - Direct Boot: FileLog writes into CE filesDir
-+        LockedUserState.get(context).runOnUserUnlocked(
-+                () -> FileLog.setDir(new java.io.File(context.getApplicationInfo().dataDir, "files")));
-+        // upbox: end
++        com.android.launcher3.util.LockedUserState.get(context).runOnUserUnlocked(() -> FileLog.setDir(new java.io.File(context.getApplicationInfo().dataDir, "files"))); // upbox: Direct Boot defers CE filesDir log setup
  
          if (BitmapCreationCheck.ENABLED) {
              BitmapCreationCheck.startTracking(context);

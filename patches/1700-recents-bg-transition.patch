@@ -1,89 +1,62 @@
 diff --git a/lawnchair/src/app/lawnchair/views/LawnchairScrimView.kt b/lawnchair/src/app/lawnchair/views/LawnchairScrimView.kt
-index 908cfe141b..356e92f911 100644
+index 908cfe141b..be9b70ab9f 100644
 --- a/lawnchair/src/app/lawnchair/views/LawnchairScrimView.kt
 +++ b/lawnchair/src/app/lawnchair/views/LawnchairScrimView.kt
-@@ -21,6 +21,14 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
+@@ -21,6 +21,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
          app.upbox.recents.RecentsBackgroundHooks.bindScrimView(this) // upbox: custom Recents background layer
      }
  
-+    // upbox: begin - custom Recents background opacity from the start of the transition
-+    override fun setBackgroundColor(color: Int) {
-+        super.setBackgroundColor(
-+            app.upbox.recents.RecentsBackgroundHooks.adjustScrimColor(this, color),
-+        )
-+    }
-+
-+    // upbox: end
++    override fun setBackgroundColor(color: Int) { super.setBackgroundColor(app.upbox.recents.RecentsBackgroundHooks.adjustScrimColor(this, color)) } // upbox: custom Recents background opacity from the start of the transition
      override fun updateSysUiColors() {
          val threshold = STATUS_BAR_COLOR_FORCE_UPDATE_THRESHOLD
          val forceChange = visibility == VISIBLE &&
 diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
-index 0fe3499e7a..0213f55d63 100644
+index b5ba578779..5306309613 100644
 --- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
 +++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
-@@ -930,6 +930,14 @@ public abstract class AbsSwipeUpHandler<
+@@ -930,6 +930,7 @@ public abstract class AbsSwipeUpHandler<
      }
  
      private void updateLauncherTransitionProgress() {
-+        // upbox: begin - custom Recents background follows the live swipe gesture from frame 1
-+        if (mContainer != null) {
-+            app.upbox.recents.RecentsBackgroundHooks.onSwipeUpProgress(
-+                    mContainer.getScrimView(), !mWasLauncherAlreadyVisible,
-+                    mGestureState.getEndTarget() == HOME,
-+                    Math.max(mCurrentShift.value, getScaleProgressDueToScroll()));
-+        }
-+        // upbox: end
++        if (mContainer != null) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpProgress(mContainer.getScrimView(), !mWasLauncherAlreadyVisible, mGestureState.getEndTarget() == HOME, Math.max(mCurrentShift.value, getScaleProgressDueToScroll())); // upbox: custom Recents background follows live swipe
          if (mLauncherTransitionController == null
                  || !canCreateNewOrUpdateExistingLauncherTransitionController()) {
              return;
-@@ -1418,7 +1426,12 @@ public abstract class AbsSwipeUpHandler<
+@@ -1416,6 +1417,7 @@ public abstract class AbsSwipeUpHandler<
          // Set the state, but don't notify until the animation completes
          mGestureState.setEndTarget(endTarget, false /* isAtomic */);
          mAnimationFactory.setEndTarget(endTarget);
-+        // upbox: begin - app swipe animation to Home must not keep the Recents background
-+        if (mContainer != null && endTarget == HOME) {
-+            app.upbox.recents.RecentsBackgroundHooks.onSwipeUpEnded(mContainer.getScrimView());
-+        }
++        if (mContainer != null && endTarget == HOME) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpEnded(mContainer.getScrimView()); // upbox: app swipe to Home clears live background
  
-+        // upbox: end
          if (enableScalingRevealHomeAnimation()
                  && mIsTransientTaskbar
-                 && mContainerInterface.getTaskbarController() != null) {
-@@ -2190,6 +2203,11 @@ public abstract class AbsSwipeUpHandler<
+@@ -2188,6 +2190,7 @@ public abstract class AbsSwipeUpHandler<
      }
  
      private void invalidateHandlerWithLauncher() {
-+        // upbox: begin - clear live Recents background state when the gesture settles or cancels
-+        if (mContainer != null) {
-+            app.upbox.recents.RecentsBackgroundHooks.onSwipeUpEnded(mContainer.getScrimView());
-+        }
-+        // upbox: end
++        if (mContainer != null) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpEnded(mContainer.getScrimView()); // upbox: clear live background on settle or cancel
          endLauncherTransitionController();
  
          if (mRecentsView != null) {
 diff --git a/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java b/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java
-index 8c87612d5b..fc4982422c 100644
+index 586414e6c3..62017fd8c7 100644
 --- a/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java
 +++ b/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java
-@@ -219,6 +219,12 @@ public class BaseDepthControllerImpl implements BaseDepthController {
+@@ -219,6 +219,8 @@ public class BaseDepthControllerImpl implements BaseDepthController {
          applyDepthAndBlur(null, /* applyImmediately */ false, /* skipSimilarBlur */ true);
      }
  
-+    // upbox: begin - reapply blur when the live Recents background transition changes
-+    public void refreshDepthAndBlur() {
-+        applyDepthAndBlur();
-+    }
-+
-+    // upbox: end
++    // upbox: reapply blur when the live Recents background transition changes
++    public void refreshDepthAndBlur() { applyDepthAndBlur(); } // upbox: live background blur refresh
      /**
       * Applies depth and blur to the launcher.
       *
-@@ -263,7 +269,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
+@@ -261,7 +263,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
+         } else {
+             blurAmount = depth;
          }
-         // upbox: begin - custom Recents background blur strength in overview only
-         blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(
--                mLauncher, blurAmount);
-+                mLauncher, blurAmount, depth);
-         // upbox: end
+-        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount); // upbox: custom Recents background blur strength in overview only
++        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount, depth); // upbox: custom Recents background blur strength in overview only
  
          int previousBlur = mCurrentBlur;
+         int newBlur = BlurUtils.supportsBlursOnWindows() && mCrossWindowBlursEnabled

@@ -34,6 +34,15 @@ object StoreLinks {
             )?.activityInfo?.packageName
         }
 
+    /** Always lets the overlay own app-market launches. */
+    fun takeOverAppMarket(): Boolean = true
+
+    /** Maps Google Play store links to the equivalent market:// link without a Play fallback. */
+    fun websiteUri(website: String): String {
+        val prefix = "https://play.google.com/store/apps/details?"
+        return if (website.startsWith(prefix)) "market://details?" + website.removePrefix(prefix) else website
+    }
+
     fun canOpenMarket(context: Context, packageName: String = context.packageName): Boolean =
         NoGoogleStore.canOpenMarket(marketHandler(context, packageName))
 

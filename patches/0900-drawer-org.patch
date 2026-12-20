@@ -1,8 +1,8 @@
 diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
-index f93bdde97e..ce7ba63a81 100644
+index 06ce3f61b7..3271d0f7f3 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
-@@ -74,6 +74,7 @@ class LawnchairApp : LauncherApplication() {
+@@ -75,6 +75,7 @@ class LawnchairApp : LauncherApplication() {
          instance = this
          app.upbox.badge.UpboxBadgeController.install(this) // upbox: custom work badge
          app.upbox.style.StyleHooks.install(this) // upbox: folder and badge styling
@@ -11,10 +11,10 @@ index f93bdde97e..ce7ba63a81 100644
          Flowerpot.Manager.getInstance(this)
          registerActivityLifecycleCallbacks(activityHandler)
 diff --git a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
-index 4a18e66528..8094cf9cf6 100644
+index 1bd6cb1482..8768ec01c0 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
-@@ -474,6 +474,7 @@ class LawnchairLauncher : QuickstepLauncher() {
+@@ -473,6 +473,7 @@ class LawnchairLauncher : QuickstepLauncher() {
          super.onResume()
          restartIfPending()
          refreshPredictionContainersFromModel()
@@ -23,72 +23,43 @@ index 4a18e66528..8094cf9cf6 100644
          dragLayer.viewTreeObserver.addOnDrawListener(
              object : ViewTreeObserver.OnDrawListener {
 diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-index 4e621cb9b7..b60c7e8ea9 100644
+index 1843cb95ca..3ede1ec195 100644
 --- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
 +++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-@@ -204,6 +204,9 @@ fun CustomizeAppDialog(
-                     adapter.onChange(newSet)
+@@ -203,6 +203,7 @@ fun CustomizeAppDialog(
                  },
              )
-+            // upbox: begin - app tags in the customize sheet
-+            app.upbox.drawer.ui.UpboxAppTagsSection(componentKey)
-+            // upbox: end
          }
++        app.upbox.drawer.ui.UpboxAppTagsSection(componentKey) // upbox: app tags in the customize sheet
          if (context.launcher.stateManager.state != LauncherState.ALL_APPS) {
              PreferenceGroup(heading = stringResource(R.string.gestures_label)) {
+                 app.upbox.gestures.ui.UpboxItemSwipePreference(componentKey) // upbox: per-item swipe-up picker
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
-index bb2e4be2ed..738bfdc058 100644
+index 760c963058..d34efdafc4 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
-@@ -91,6 +91,13 @@ fun AppDrawerPreferences(
+@@ -90,6 +90,7 @@ fun AppDrawerPreferences(
              )
              SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
-             DrawerSearchBarBottomPreference() // upbox: search bar position, ported from Fugueti
-+            // upbox: begin - drawer organization (tags, custom tabs, mixed list)
-+            NavigationActionPreference(
-+                label = stringResource(id = R.string.upbox_drawer_org_title),
-+                destination = app.lawnchair.ui.preferences.navigation.UpboxDrawerOrg,
-+                subtitle = stringResource(id = R.string.upbox_drawer_org_subtitle),
-+            )
-+            // upbox: end
+             app.upbox.drawer.DrawerSearchBarBottomPreference() // upbox: bottom search bar toggle
++            app.upbox.drawer.ui.UpboxDrawerOrgEntry() // upbox: drawer organization settings entry
              NavigationActionPreference(
                  label = stringResource(R.string.suggestion_pref_screen_title),
                  destination = Predictions,
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-index 6fd2102032..e4b465f713 100644
+index 1056eed9d5..a9bb25fa73 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-@@ -192,6 +192,11 @@ fun PreferenceNavigation(
-         composable<AppDrawerFolder>(
-             deepLinks = getDeepLink(AppDrawerFolder),
-         ) { AppDrawerFoldersPreference() }
-+        // upbox: begin
-+        composable<UpboxDrawerOrg>(
-+            deepLinks = getDeepLink(UpboxDrawerOrg),
-+        ) { app.upbox.drawer.ui.UpboxDrawerOrgPreferences() }
-+        // upbox: end
- 
-         composable<Search>(
-             deepLinks = getDeepLink(Search()),
-diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-index a48726d198..42b2287fdc 100644
---- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-+++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-@@ -202,6 +202,12 @@ data object AppDrawerFolder : PreferenceRoute, PreferenceDeepLink {
-     override val deepLink = "$URI/app-drawer-folder"
- }
- 
-+// upbox: begin
-+@Serializable
-+data object UpboxDrawerOrg : PreferenceRoute, PreferenceDeepLink {
-+    override val deepLink = "$URI/upbox-drawer-org"
-+}
-+// upbox: end
- @Serializable
- data class AppDrawerAppListToFolder(val id: Int) : PreferenceRoute
- 
+@@ -131,6 +131,7 @@ fun PreferenceNavigation(
+         ) { AdvancedIconPreferences() }
+         upboxWorkBadgeRoutes() // upbox: badge settings route
+         upboxStyleRoutes() // upbox: style settings routes
++        upboxDrawerOrgRoutes() // upbox: drawer organization route
+         composable<GeneralIconShape> { backStackEntry ->
+             val route: GeneralIconShape = backStackEntry.toRoute()
+             ShapePreference(currentTab = route.selectedId)
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
-index 8a0e905d5b..770ef112e5 100644
+index 9192341d83..6255c8010e 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 @@ -677,6 +677,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
@@ -107,7 +78,7 @@ index 8a0e905d5b..770ef112e5 100644
      }
  
      /**
-@@ -1292,6 +1294,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1270,6 +1272,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
          if (mHasPrivateApps) {
              mPrivateProfileManager.reset();
          }
@@ -115,105 +86,60 @@ index 8a0e905d5b..770ef112e5 100644
  
          mActivityContext.getStatsLogManager().logger()
                  .withCardinality(mAllAppsStore.getApps().length)
-@@ -1519,15 +1522,21 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
- 
-     private void setDeviceManagementResources() {
-         if (mActivityContext.getStringCache() != null) {
-+            // upbox: begin - custom/mixed tab strips may not contain the stock tab ids
-             Button personalTab = findViewById(R.id.tab_personal);
--            personalTab.setText(R.string.all_apps_personal_tab);
--            personalTab.setAllCaps(false);
--            FontManager.INSTANCE.get(getContext()).setCustomFont(personalTab, R.id.font_button);
-+            if (personalTab != null) {
-+                personalTab.setText(R.string.all_apps_personal_tab);
-+                personalTab.setAllCaps(false);
-+                FontManager.INSTANCE.get(getContext()).setCustomFont(personalTab, R.id.font_button);
-+            }
- 
-             Button workTab = findViewById(R.id.tab_work);
--            workTab.setText(R.string.all_apps_work_tab);
--            workTab.setAllCaps(false);
--            FontManager.INSTANCE.get(getContext()).setCustomFont(workTab, R.id.font_button);
-+            if (workTab != null) {
-+                workTab.setText(R.string.all_apps_work_tab);
-+                workTab.setAllCaps(false);
-+                FontManager.INSTANCE.get(getContext()).setCustomFont(workTab, R.id.font_button);
-+            }
-+            // upbox: end
-         }
+@@ -1489,6 +1492,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      }
  
-@@ -1535,7 +1544,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+     private void setDeviceManagementResources() {
++        if (UpboxDrawerSearchHooks.configureDeviceManagementTabs(this)) return; // upbox: configure tab labels manually
+         if (mActivityContext.getStringCache() != null) {
+             Button personalTab = findViewById(R.id.tab_personal);
+             personalTab.setText(R.string.all_apps_personal_tab);
+@@ -1506,7 +1510,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
       * Returns true if the container has work apps.
       */
      public boolean shouldShowTabs() {
 -        return mHasWorkApps;
-+        // upbox: begin - show the tab bar only for two or more effective tabs
-+        return UpboxDrawerOrgHooks.shouldShowTabs(this, mHasWorkApps);
-+        // upbox: end
++        return UpboxDrawerOrgHooks.shouldShowTabs(this, mHasWorkApps); // upbox: show tab bar for two or more effective tabs
      }
  
      // Used by tests only
-@@ -1920,8 +1931,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
+@@ -1891,7 +1895,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
          void applyPadding() {
              if (mRecyclerView != null) {
                  int bottomOffset = 0;
 -                if (isWork() && mWorkManager.getWorkUtilityView() != null) {
-+                // upbox: begin - work FAB also reserves space in mixed/custom lists
-+                boolean upboxWorkUtility = isWork()
-+                        || UpboxDrawerOrgHooks.usesWorkUtility(
-+                                ActivityAllAppsContainerView.this, this);
-+                if (upboxWorkUtility && mWorkManager.getWorkUtilityView() != null) {
++                if (UpboxDrawerSearchHooks.needsWorkUtilityPadding(ActivityAllAppsContainerView.this, this, isWork()) && mWorkManager.getWorkUtilityView() != null) { // upbox: work FAB space in mixed/custom lists
                      bottomOffset = mInsets.bottom + mWorkManager.getWorkUtilityView().getHeight();
-+                // upbox: end
                  } else if (isMain() && mPrivateProfileManager != null) {
                      Optional<AdapterItem> privateSpaceHeaderItem = mAppsList.getAdapterItems()
-                             .stream()
 diff --git a/src/com/android/launcher3/allapps/WorkProfileManager.java b/src/com/android/launcher3/allapps/WorkProfileManager.java
-index aaffb0808e..5b49fe47e9 100644
+index aaffb0808e..020924e472 100644
 --- a/src/com/android/launcher3/allapps/WorkProfileManager.java
 +++ b/src/com/android/launcher3/allapps/WorkProfileManager.java
-@@ -119,11 +119,23 @@ public class WorkProfileManager extends UserProfileManager
+@@ -119,11 +119,12 @@ public class WorkProfileManager extends UserProfileManager
          if (mWorkUtilityView != null) {
              updateWorkUtilityViews(mAllApps.getCurrentPage());
          }
 -        if (getCurrentState() == STATE_ENABLED) {
 -            attachWorkUtilityViews();
-+        // upbox: begin - defer work button inflation until after attach and layout
-+        if (getCurrentState() == STATE_ENABLED
-+                && UpboxDrawerOrgHooks.canAttachWorkUtility(mAllApps)) {
-+            mAllApps.post(() -> {
-+                if (mAllApps.isAttachedToWindow()
-+                        && getCurrentState() == STATE_ENABLED
-+                        && mWorkUtilityView == null) {
-+                    attachWorkUtilityViews();
-+                }
-+            });
++        if (getCurrentState() == STATE_ENABLED && UpboxDrawerOrgHooks.canAttachWorkUtility(mAllApps)) { // upbox: defer work button inflation
++            UpboxDrawerOrgHooks.scheduleWorkUtilityAttach(mAllApps, () -> getCurrentState() == STATE_ENABLED, () -> mWorkUtilityView == null, this::attachWorkUtilityViews); // upbox: attach after layout
          } else if (getCurrentState() == STATE_DISABLED) {
              detachWorkUtilityViews();
          }
-+        // upbox: end
-+        // upbox: begin - keep the work button reachable in mixed/custom lists
-+        UpboxDrawerOrgHooks.onWorkStateChanged(mAllApps);
-+        // upbox: end
++        UpboxDrawerOrgHooks.onWorkStateChanged(mAllApps); // upbox: keep work button reachable in mixed/custom lists
      }
  
      /**
 diff --git a/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java b/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
-index 534157f75f..5fd98d8703 100644
+index 534157f75f..a800df0caa 100644
 --- a/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
 +++ b/src/com/android/launcher3/workprofile/PersonalWorkSlidingTabStrip.java
-@@ -74,6 +74,13 @@ public class PersonalWorkSlidingTabStrip extends LinearLayout implements PageInd
+@@ -74,6 +74,7 @@ public class PersonalWorkSlidingTabStrip extends LinearLayout implements PageInd
       * Highlights tab with index pos
       */
      public void updateTabTextColor(int pos) {
-+        // upbox: begin - custom tab strips keep the selected tab, not the pager page index
-+        int upboxPos = com.android.launcher3.allapps.UpboxDrawerOrgHooks.tabIndexForSelection(
-+                this, pos);
-+        if (upboxPos >= 0) {
-+            pos = upboxPos;
-+        }
-+        // upbox: end
++        pos = com.android.launcher3.allapps.UpboxDrawerOrgHooks.tabIndexOrCurrent(this, pos); // upbox: custom tab strip selection index
          for (int i = 0; i < getChildCount(); i++) {
              Button tab = (Button) getChildAt(i);
              tab.setSelected(i == pos);

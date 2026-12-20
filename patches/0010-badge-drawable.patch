@@ -1,144 +1,97 @@
 diff --git a/platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UserBadgeDrawable.java b/platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UserBadgeDrawable.java
-index 07e12ef..7d0ba85 100644
+index 07e12ef..74534d5 100644
 --- a/platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UserBadgeDrawable.java
 +++ b/platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UserBadgeDrawable.java
-@@ -60,6 +60,9 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -60,6 +60,7 @@ public class UserBadgeDrawable extends DrawableWrapper {
      private final int mBaseColor;
      private final int mBgColor;
      private boolean mShouldDrawBackground = true;
-+    // upbox: begin
-+    private boolean mTintEnabled = true;
-+    // upbox: end
++    private boolean mTintEnabled = true; // upbox: untinted own image keeps its colors
      @Nullable private Path mShape;
  
      private Matrix mShapeMatrix = new Matrix();
-@@ -78,6 +81,27 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -78,6 +79,8 @@ public class UserBadgeDrawable extends DrawableWrapper {
                      Matrix.ScaleToFit.CENTER);
              mShape.transform(mShapeMatrix);
          }
-+        // upbox: begin
-+        UpboxBadgeOverride.Badge upboxBadge = UpboxBadgeOverride.getBadge();
-+        if (upboxBadge != null && upboxBadge.appliesTo(context, badgeRes)) {
-+            Drawable upboxForeground = upboxBadge.getForeground(context);
-+            if (upboxForeground != null) {
-+                mIsThemed = isThemed;
-+                mBgColor = upboxBadge.getBackgroundColor(context);
-+                mShouldDrawBackground = upboxBadge.shouldDrawBackground(context);
-+                Integer upboxTint = upboxBadge.getForegroundTint(context);
-+                mTintEnabled = upboxTint != null;
-+                mBaseColor = upboxTint != null ? upboxTint : Color.WHITE;
-+                setDrawable(upboxForeground);
-+                if (upboxTint != null) {
-+                    setTint(upboxTint);
-+                } else {
-+                    setTintList(null);
-+                }
-+                return;
-+            }
-+        }
-+        // upbox: end
++        UpboxBadgeOverride.Override upboxBadge = UpboxBadgeOverride.resolve(context, badgeRes); // upbox: custom badge override
++        if (upboxBadge != null) { mIsThemed = isThemed; mBgColor = upboxBadge.backgroundColor; mBaseColor = upboxBadge.baseColor; mShouldDrawBackground = upboxBadge.drawBackground; mTintEnabled = upboxBadge.tintEnabled; setDrawable(upboxBadge.foreground); if (upboxBadge.tint != null) setTint(upboxBadge.tint); else setTintList(null); return; } // upbox: apply custom badge
          mIsThemed = isThemed;
          if (isThemed) {
              mutate();
-@@ -90,14 +114,17 @@ public class UserBadgeDrawable extends DrawableWrapper {
-         setTint(mBaseColor);
+@@ -91,12 +94,13 @@ public class UserBadgeDrawable extends DrawableWrapper {
      }
  
-+    // upbox: begin
      private UserBadgeDrawable(Drawable base, int bgColor, int baseColor,
 -            boolean shouldDrawBackground) {
-+            boolean shouldDrawBackground, boolean tintEnabled) {
++            boolean shouldDrawBackground, boolean tintEnabled) { // upbox: tint state
          super(base);
          mIsThemed = false;
          mBgColor = bgColor;
          mBaseColor = baseColor;
          mShouldDrawBackground = shouldDrawBackground;
-+        mTintEnabled = tintEnabled;
++        mTintEnabled = tintEnabled; // upbox: tint state
      }
-+    // upbox: end
  
      @Override
-     public void draw(@NonNull Canvas canvas) {
-@@ -132,7 +159,13 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -132,7 +136,7 @@ public class UserBadgeDrawable extends DrawableWrapper {
      @Override
      public void setColorFilter(@Nullable ColorFilter filter) {
          if (filter == null) {
 -            super.setTint(mBaseColor);
-+            // upbox: begin - an untinted own image keeps its colors
-+            if (mTintEnabled) {
-+                super.setTint(mBaseColor);
-+            } else {
-+                super.setTintList(null);
-+            }
-+            // upbox: end
++            if (mTintEnabled) super.setTint(mBaseColor); else super.setTintList(null); // upbox: keep untinted own image colors
          } else if (filter instanceof ColorMatrixColorFilter cf) {
              ColorMatrix cm = new ColorMatrix();
              cf.getColorMatrix(cm);
-@@ -163,8 +196,11 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -163,8 +167,7 @@ public class UserBadgeDrawable extends DrawableWrapper {
  
      @Override
      public ConstantState getConstantState() {
-+        // upbox: begin
-         return new MyConstantState(
+-        return new MyConstantState(
 -                getDrawable().getConstantState(), mBgColor, mBaseColor, mShouldDrawBackground);
-+                getDrawable().getConstantState(), mBgColor, mBaseColor, mShouldDrawBackground,
-+                mTintEnabled);
-+        // upbox: end
++        return new MyConstantState(getDrawable().getConstantState(), mBgColor, mBaseColor, mShouldDrawBackground, mTintEnabled); // upbox: keep tint state
      }
  
      private static class MyConstantState extends ConstantState {
-@@ -173,14 +209,18 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -173,13 +176,15 @@ public class UserBadgeDrawable extends DrawableWrapper {
          private final int mBgColor;
          private final int mBaseColor;
          private final boolean mShouldDrawBackground;
-+        // upbox: begin
-+        private final boolean mTintEnabled;
++        private final boolean mTintEnabled; // upbox: tint state
  
          MyConstantState(ConstantState base, int bgColor, int baseColor,
 -                boolean shouldDrawBackground) {
-+                boolean shouldDrawBackground, boolean tintEnabled) {
++                boolean shouldDrawBackground, boolean tintEnabled) { // upbox: tint state
              mBase = base;
              mBgColor = bgColor;
              mBaseColor = baseColor;
              mShouldDrawBackground = shouldDrawBackground;
-+            mTintEnabled = tintEnabled;
++            mTintEnabled = tintEnabled; // upbox: tint state
          }
-+        // upbox: end
  
          @Override
-         public int getChangingConfigurations() {
-@@ -190,22 +230,31 @@ public class UserBadgeDrawable extends DrawableWrapper {
-         @Override
+@@ -191,21 +196,21 @@ public class UserBadgeDrawable extends DrawableWrapper {
          @NonNull
          public Drawable newDrawable() {
-+            // upbox: begin
              return new UserBadgeDrawable(
 -                    mBase.newDrawable(), mBgColor, mBaseColor, mShouldDrawBackground);
-+                    mBase.newDrawable(), mBgColor, mBaseColor, mShouldDrawBackground,
-+                    mTintEnabled);
-+            // upbox: end
++                    mBase.newDrawable(), mBgColor, mBaseColor, mShouldDrawBackground, mTintEnabled); // upbox: tint state
          }
  
          @Override
          @NonNull
          public Drawable newDrawable(Resources res) {
-+            // upbox: begin
              return new UserBadgeDrawable(
 -                    mBase.newDrawable(res), mBgColor, mBaseColor, mShouldDrawBackground);
-+                    mBase.newDrawable(res), mBgColor, mBaseColor, mShouldDrawBackground,
-+                    mTintEnabled);
-+            // upbox: end
++                    mBase.newDrawable(res), mBgColor, mBaseColor, mShouldDrawBackground, mTintEnabled); // upbox: tint state
          }
  
          @Override
          @NonNull
          public Drawable newDrawable(Resources res, Theme theme) {
-+            // upbox: begin
              return new UserBadgeDrawable(
 -                    mBase.newDrawable(res, theme), mBgColor, mBaseColor, mShouldDrawBackground);
-+                    mBase.newDrawable(res, theme), mBgColor, mBaseColor, mShouldDrawBackground,
-+                    mTintEnabled);
-+            // upbox: end
++                    mBase.newDrawable(res, theme), mBgColor, mBaseColor, mShouldDrawBackground, mTintEnabled); // upbox: tint state
          }
      }
  }

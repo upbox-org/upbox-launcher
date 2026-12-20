@@ -23,12 +23,19 @@ import app.upbox.backup.model.BackupArchive
 import app.upbox.backup.model.BackupFormat
 import app.upbox.backup.model.ProfileMapper
 import app.upbox.backup.model.ProfileMapping
+import com.android.launcher3.ConstantItem
+import com.android.launcher3.EncryptionType
+import com.android.launcher3.InvariantDeviceProfile
+import com.android.launcher3.LauncherFiles
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.model.DeviceGridState
 import com.android.launcher3.model.ModelDbController
+import com.android.launcher3.provider.RestoreDbTask
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +45,73 @@ import kotlinx.coroutines.withContext
 object UpboxBackupHooks {
     private const val TAG = "UpboxBackup"
     private const val RESTORED_DB_OWNER_FILE_NAME = "restored.db.owner"
+    private const val EMPTY_DATABASE_CREATED = "EMPTY_DATABASE_CREATED"
+    private val pendingRestores = Collections.newSetFromMap(IdentityHashMap<ModelDbController, Boolean>())
+
+    /** Always lets the overlay handle backup restores. */
+    fun handlesRestore(): Boolean = true
+
+    /** Opens the backup's grid database and makes grid state and DB_FILE agree. */
+    @JvmStatic
+    fun prepareRestoredDbToOpen(
+        context: Context,
+        idp: InvariantDeviceProfile,
+        prefs: LauncherPrefs,
+        currentDbFile: String,
+    ): String {
+        if (!hasRestoredDbToTake(context)) return currentDbFile
+        val dbFile = idp.dbFile
+        DeviceGridState(idp).writeToPrefs(context, true)
+        prefs.putSync(LauncherPrefs.DB_FILE.to(dbFile))
+        return dbFile
+    }
+
+    private fun emptyDbCreatedKey(dbName: String): ConstantItem<Boolean> {
+        val key = if (dbName == LauncherFiles.LAUNCHER_DB) {
+            EMPTY_DATABASE_CREATED
+        } else {
+            "$EMPTY_DATABASE_CREATED@$dbName"
+        }
+        return LauncherPrefs.backedUpItem(key, false, EncryptionType.ENCRYPTED)
+    }
+
+    /** Moves a staged restored database in place and records the pending restore. */
+    @JvmStatic
+    fun onDatabaseOpened(
+        context: Context,
+        controller: ModelDbController,
+        dbFile: String,
+        prefs: LauncherPrefs,
+    ) {
+        if (renameRestoredDb(context, dbFile)) {
+            prefs.removeSync(emptyDbCreatedKey(dbFile))
+            synchronized(pendingRestores) { pendingRestores.add(controller) }
+        }
+    }
+
+    /** Runs RestoreDbTask when the database currently being opened came from a backup. */
+    @JvmStatic
+    fun finishPendingRestore(context: Context, controller: ModelDbController) {
+        val pending = synchronized(pendingRestores) { pendingRestores.remove(controller) }
+        if (pending) {
+            RestoreDbTask.performRestore(context, controller)
+        }
+    }
+
+    /** Deletes other grid databases except the active grid and the open one. */
+    @JvmStatic
+    fun cleanUpDatabases(context: Context, openDbName: String?) {
+        val dbName = InvariantDeviceProfile.INSTANCE.get(context).dbFile
+        val dbFile = context.getDatabasePath(dbName)
+        dbFile?.parentFile?.listFiles()?.forEach { file ->
+            val name = file.name
+            if (name.startsWith("launcher") && !name.startsWith(dbName) &&
+                (openDbName == null || !name.startsWith(openDbName))
+            ) {
+                file.delete()
+            }
+        }
+    }
 
     suspend fun restore(context: Context, uri: Uri, info: BackupInfo, selectedContents: Int) {
         val contents = selectedContents and info.contents

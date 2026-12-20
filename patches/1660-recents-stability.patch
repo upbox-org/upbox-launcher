@@ -27,10 +27,10 @@ index ebde1765be..361004e05b 100644
      val wallpaperScrolling = BoolPref("pref_wallpaperScrolling", true)
      val infiniteScrolling = BoolPref("pref_infiniteScrolling", false)
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-index e45efa2f83..3ce44d813d 100644
+index b649102581..544a64cb22 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-@@ -135,13 +135,13 @@ fun QuickstepPreferences(
+@@ -119,13 +119,13 @@ fun QuickstepPreferences(
                      label = stringResource(id = R.string.window_corner_radius_label),
                      adapter = prefs.windowCornerRadius.getAdapter(),
                      step = 0,
@@ -47,7 +47,7 @@ index e45efa2f83..3ce44d813d 100644
                  heading = stringResource(id = R.string.taskbar_label),
              ) {
 diff --git a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
-index 034f99a7b7..6c79803402 100644
+index e0c347e21e..47198239d6 100644
 --- a/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
 +++ b/lawnchair/src/app/lawnchair/util/LawnchairUtils.kt
 @@ -142,7 +142,7 @@ fun getPrefsIfUnlocked(context: Context): PreferenceManager? {
@@ -92,10 +92,10 @@ index b7acd29795..9fe96a8908 100644
  
      /**
 diff --git a/quickstep/src/com/android/quickstep/SystemUiProxy.kt b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
-index b1ddf8c369..5ea40f085a 100644
+index 768be8f141..d4f2d1d95c 100644
 --- a/quickstep/src/com/android/quickstep/SystemUiProxy.kt
 +++ b/quickstep/src/com/android/quickstep/SystemUiProxy.kt
-@@ -517,10 +517,8 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
+@@ -517,10 +517,7 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
          }
      }
  
@@ -103,8 +103,7 @@ index b1ddf8c369..5ea40f085a 100644
 -        executeWithErrorLog({ "Failed call takeScreenshot" }) {
 -            systemUiProxy?.takeScreenshot(request)
 -        }
-+    fun takeScreenshot(request: ScreenshotRequest): Boolean = // upbox: report failure to caller
-+        systemUiProxy?.let { runCatching { it.takeScreenshot(request) }.onFailure { e -> Log.w(TAG, "Failed call takeScreenshot", e) }.isSuccess } ?: false // upbox: report failure to caller
++    fun takeScreenshot(request: ScreenshotRequest): Boolean = systemUiProxy?.let { runCatching { it.takeScreenshot(request) }.onFailure { e -> Log.w(TAG, "Failed call takeScreenshot", e) }.isSuccess } ?: false // upbox: report failure to caller
  
      fun expandNotificationPanel() =
          executeWithErrorLog({ "Failed call expandNotificationPanel" }) {
@@ -167,7 +166,7 @@ index 285c7624ae..1f54128492 100644
      }
  
 diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
-index 996514438a..d6a528cce6 100644
+index 49feb2a49e..4ebda091c2 100644
 --- a/src/com/android/launcher3/DeviceProfile.java
 +++ b/src/com/android/launcher3/DeviceProfile.java
 @@ -400,7 +400,7 @@ public class DeviceProfile {

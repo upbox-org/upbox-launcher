@@ -1,5 +1,5 @@
 diff --git a/lawnchair/src/app/lawnchair/LawnchairApp.kt b/lawnchair/src/app/lawnchair/LawnchairApp.kt
-index 8aa0a0d..416b603 100644
+index 8aa0a0de86..416b603ec8 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairApp.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairApp.kt
 @@ -73,6 +73,7 @@ class LawnchairApp : LauncherApplication() {
@@ -11,75 +11,26 @@ index 8aa0a0d..416b603 100644
          Flowerpot.Manager.getInstance(this)
          registerActivityLifecycleCallbacks(activityHandler)
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/AdvancedIconPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/AdvancedIconPreferences.kt
-index 2684499..193ec5b 100644
+index 2684499b01..a33742dd75 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/AdvancedIconPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/AdvancedIconPreferences.kt
-@@ -23,12 +23,14 @@ import app.lawnchair.preferences.getAdapter
- import app.lawnchair.preferences.not
- import app.lawnchair.preferences.preferenceManager
- import app.lawnchair.preferences2.preferenceManager2
-+import app.lawnchair.ui.preferences.components.NavigationActionPreference // upbox: badge settings entry
- import app.lawnchair.ui.preferences.components.controls.SliderPreference
- import app.lawnchair.ui.preferences.components.controls.SwitchPreference
- import app.lawnchair.ui.preferences.components.controls.WarningPreference
- import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
- import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
- import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
-+import app.lawnchair.ui.preferences.navigation.GeneralWorkBadge // upbox: badge settings route
- import com.android.launcher3.R
- 
- @Composable
-@@ -58,6 +60,12 @@ fun AdvancedIconPreferences(
+@@ -58,6 +58,7 @@ fun AdvancedIconPreferences(
                  adapter = prefs.shadowBGIcons.getAdapter(),
                  label = stringResource(id = R.string.shadow_bg_icons_label),
              )
-+            // upbox: begin
-+            NavigationActionPreference(
-+                label = stringResource(id = R.string.upbox_badge_title),
-+                destination = GeneralWorkBadge,
-+            )
-+            // upbox: end
++            app.upbox.badge.WorkBadgeEntry() // upbox: badge settings entry
          }
  
          PreferenceGroup(
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-index 155a980..1f0ab9d 100644
+index 155a9800cc..14209f4aa1 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceNavigation.kt
-@@ -57,6 +57,7 @@ import app.lawnchair.ui.preferences.destinations.SmartspacePreferences
- import app.lawnchair.ui.preferences.destinations.icons.AdvancedIconPreferences
- import app.lawnchair.ui.preferences.destinations.icons.IconPackPreferences
- import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsPreferences
-+import app.upbox.badge.WorkBadgePreferences // upbox: badge settings screen
- import com.android.launcher3.util.ComponentKey
- import soup.compose.material.motion.animation.materialSharedAxisXIn
- import soup.compose.material.motion.animation.materialSharedAxisXOut
-@@ -129,6 +130,11 @@ fun PreferenceNavigation(
+@@ -129,6 +129,7 @@ fun PreferenceNavigation(
          composable<GeneralAdvancedIcons>(
              deepLinks = getDeepLink(GeneralAdvancedIcons),
          ) { AdvancedIconPreferences() }
-+        // upbox: begin
-+        composable<GeneralWorkBadge>(
-+            deepLinks = getDeepLink(GeneralWorkBadge),
-+        ) { WorkBadgePreferences() }
-+        // upbox: end
++        upboxWorkBadgeRoutes() // upbox: badge settings route
          composable<GeneralIconShape> { backStackEntry ->
              val route: GeneralIconShape = backStackEntry.toRoute()
              ShapePreference(currentTab = route.selectedId)
-diff --git a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-index 35f39d3..25d9035 100644
---- a/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-+++ b/lawnchair/src/app/lawnchair/ui/preferences/navigation/PreferenceRoutes.kt
-@@ -135,6 +135,12 @@ data object GeneralAdvancedIcons : PreferenceRoute, PreferenceDeepLink {
-     override val deepLink = "$URI/general-advanced-icons"
- }
- 
-+// upbox: begin
-+@Serializable
-+data object GeneralWorkBadge : PreferenceRoute, PreferenceDeepLink {
-+    override val deepLink = "$URI/general-work-badge"
-+}
-+// upbox: end
- @Serializable
- data class GeneralIconShape(val selectedId: ShapeRoute = ShapeRoute.APP_SHAPE) : PreferenceRoute
- 

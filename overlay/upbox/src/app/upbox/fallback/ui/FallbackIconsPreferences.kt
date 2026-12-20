@@ -481,3 +481,12 @@ private fun IconPreviewColumn(
         )
     }
 }
+
+/** Entry row shown in Advanced icon settings. */
+@Composable
+fun FallbackIconsEntry() {
+    NavigationActionPreference(
+        label = stringResource(id = R.string.upbox_fallback_title),
+        destination = app.lawnchair.ui.preferences.navigation.GeneralFallbackIcons,
+    )
+}

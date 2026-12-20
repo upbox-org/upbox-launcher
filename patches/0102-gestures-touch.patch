@@ -1,55 +1,31 @@
 diff --git a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
-index eb3e381..4a18e66 100644
+index eb3e3810dc..1bd6cb1482 100644
 --- a/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
 +++ b/lawnchair/src/app/lawnchair/LawnchairLauncher.kt
-@@ -36,7 +36,6 @@ import app.lawnchair.compat.LawnchairQuickstepCompat
- import app.lawnchair.data.AppDatabase
- import app.lawnchair.data.wallpaper.service.WallpaperService
- import app.lawnchair.gestures.GestureController
--import app.lawnchair.gestures.VerticalSwipeTouchController
- import app.lawnchair.gestures.config.GestureHandlerConfig
- import app.lawnchair.gestures.ui.LawnchairShortcutActivity
- import app.lawnchair.nexuslauncher.OverlayCallbackImpl
-@@ -309,8 +308,10 @@ class LawnchairLauncher : QuickstepLauncher() {
+@@ -309,7 +309,7 @@ class LawnchairLauncher : QuickstepLauncher() {
      }
  
      override fun createTouchControllers(): Array<TouchController> {
 -        val verticalSwipeController = VerticalSwipeTouchController(this, gestureController)
--        return arrayOf<TouchController>(verticalSwipeController) + super.createTouchControllers()
-+        // upbox: begin - the Upbox gesture engine replaces upstream's VerticalSwipeTouchController
-+        val gestureTouchController = app.upbox.gestures.UpboxGestureTouchController(this)
-+        return arrayOf<TouchController>(gestureTouchController) + super.createTouchControllers()
-+        // upbox: end
++        val verticalSwipeController = app.upbox.gestures.UpboxGestureTouchController(this) // upbox: overlay gesture engine
+         return arrayOf<TouchController>(verticalSwipeController) + super.createTouchControllers()
      }
  
-     override fun handleHomeTap() {
 diff --git a/src/com/android/launcher3/touch/WorkspaceTouchListener.java b/src/com/android/launcher3/touch/WorkspaceTouchListener.java
-index cc231cd..a32ecd5 100644
+index cc231cd7c2..9f5fa3a184 100644
 --- a/src/com/android/launcher3/touch/WorkspaceTouchListener.java
 +++ b/src/com/android/launcher3/touch/WorkspaceTouchListener.java
-@@ -54,7 +54,6 @@ import com.android.launcher3.testing.TestLogging;
- import com.android.launcher3.testing.shared.TestProtocol;
- import com.android.launcher3.util.TouchUtil;
- 
--import app.lawnchair.LawnchairLauncher;
- 
- /**
-  * Helper class to handle touch on empty space in workspace and show options popup on long press
-@@ -101,6 +100,9 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
+@@ -101,6 +101,7 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
          int action = ev.getActionMasked();
          if (action == ACTION_DOWN) {
              mDoubleTapPending = false;
-+            // upbox: begin - record that this touch started on empty workspace
-+            app.upbox.gestures.UpboxGestureHooks.noteEmptySpaceDown(mLauncher, ev.getEventTime());
-+            // upbox: end
++            app.upbox.gestures.UpboxGestureHooks.noteEmptySpaceDown(mLauncher, ev.getEventTime()); // upbox: note empty workspace touch
          }
  
          mGestureDetector.onTouchEvent(ev);
-@@ -259,10 +261,8 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
- 
+@@ -260,9 +261,6 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
      @Override
      public boolean onDoubleTap(MotionEvent event) {
-+        // upbox: double taps are recognized and run by UpboxGestureTouchController
          mDoubleTapPending = true;
 -        Context context = mWorkspace.getContext();
 -        LawnchairLauncher launcher = Launcher.fromContext(context);

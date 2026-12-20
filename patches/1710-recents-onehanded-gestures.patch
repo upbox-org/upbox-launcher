@@ -1,23 +1,15 @@
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-index e8bbfdce3b..14390ae95c 100644
+index 5b5a5ae2f7..c929636f86 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-@@ -27,6 +27,7 @@ import app.lawnchair.ui.util.preview.PreferenceGroupPreviewContainer
- import app.lawnchair.ui.util.preview.PreviewLawnchair
- import app.lawnchair.util.isOnePlusStock
- import app.upbox.recents.ui.UpboxRecentsBackgroundControls // upbox: custom Recents background
-+import app.upbox.recents.ui.UpboxRecentsErgonomicsControls // upbox: one-handed and swipe-down Recents controls
- import app.upbox.recents.ui.UpboxRecentsPowerControls // upbox: optional Recents info bar
- import app.upbox.recents.ui.UpboxRecentsInactiveNotice // upbox: Recents provider gate
- import app.upbox.recents.ui.UpboxRecentsProviderStatusCard // upbox: Recents provider status
-@@ -115,6 +116,7 @@ fun QuickstepPreferences(
-             // upbox: begin - custom Recents background blur and image controls
-             UpboxRecentsBackgroundControls(recentsActive = recentsActive)
-             UpboxRecentsPowerControls(recentsActive = recentsActive)
-+            UpboxRecentsErgonomicsControls(recentsActive = recentsActive)
-             // upbox: end
+@@ -99,6 +99,7 @@ fun QuickstepPreferences(
+             }
+             app.upbox.recents.ui.UpboxRecentsBackgroundControls(recentsActive = recentsActive) // upbox: custom Recents background controls
+             app.upbox.recents.ui.UpboxRecentsPowerControls(recentsActive = recentsActive) // upbox: optional Recents info bar
++            app.upbox.recents.ui.UpboxRecentsErgonomicsControls(recentsActive = recentsActive) // upbox: one-handed and swipe-down Recents controls
          }
  
+         QuickActionsPreferences(
 diff --git a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewLaunchTouchController.kt b/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewLaunchTouchController.kt
 index 6225c47835..6da1bca44d 100644
 --- a/quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/TaskViewLaunchTouchController.kt
@@ -60,7 +52,7 @@ index d9b0366a40..f2c6c3f2f8 100644
      }
  
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index c7e6a0f386..f5ac5d4f9f 100644
+index 37527df4c8..142a0d75cd 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -1244,6 +1244,7 @@ public abstract class RecentsView<
@@ -71,7 +63,7 @@ index c7e6a0f386..f5ac5d4f9f 100644
      }
  
      public void init(OverviewActionsView actionsView, SplitSelectStateController splitController,
-@@ -4698,6 +4699,7 @@ public abstract class RecentsView<
+@@ -4676,6 +4677,7 @@ public abstract class RecentsView<
          mEmptyIcon.setAlpha(alphaInt);
          mActionsView.getContentAlpha().updateValue(mContentAlpha);
          app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, mContentAlpha); // upbox: fade info bar with Overview progress
@@ -79,7 +71,7 @@ index c7e6a0f386..f5ac5d4f9f 100644
  
          if (alpha > 0) {
              setVisibility(VISIBLE);
-@@ -4882,6 +4884,7 @@ public abstract class RecentsView<
+@@ -4860,6 +4862,7 @@ public abstract class RecentsView<
                          .setScroll(getScrollOffset()));
          setImportantForAccessibility(isModal() ? IMPORTANT_FOR_ACCESSIBILITY_NO
                  : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -88,41 +80,26 @@ index c7e6a0f386..f5ac5d4f9f 100644
  
      private void updatePivots() {
 diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
-index 692c4bde11..ecd983de1e 100644
+index 6aa72cef91..3d7c64c017 100644
 --- a/quickstep/src/com/android/quickstep/views/TaskView.kt
 +++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
-@@ -481,6 +481,23 @@ constructor(
+@@ -481,6 +481,10 @@ constructor(
              applyTranslationX()
          }
  
-+    // upbox: begin - vertical offsets for One-handed reach and swipe-down card pull
-+    var upboxOneHandedOffsetY = 0f
-+        set(value) {
-+            if (field != value) {
-+                field = value
-+                applyTranslationY()
-+            }
-+        }
-+    var upboxSwipeDownPullY = 0f
-+        set(value) {
-+            if (field != value) {
-+                field = value
-+                applyTranslationY()
-+            }
-+        }
-+
-+    // upbox: end
++    var upboxOneHandedOffsetY = 0f // upbox: vertical offset for one-handed reach
++        set(value) { if (field != value) { field = value; applyTranslationY() } } // upbox: one-handed offset change
++    var upboxSwipeDownPullY = 0f // upbox: vertical offset for swipe-down card pull
++        set(value) { if (field != value) { field = value; applyTranslationY() } } // upbox: swipe-down pull change
      private val taskViewAlpha = MultiValueAlpha(this, Alpha.entries.size)
      protected var stableAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.Stable)
      var attachAlpha by MultiPropertyDelegate(taskViewAlpha, Alpha.Attach)
-@@ -1881,7 +1898,9 @@ constructor(
+@@ -1877,7 +1881,7 @@ constructor(
                  taskOffsetTranslationY +
                  taskResistanceTranslationY +
                  splitSelectTranslationY +
 -                persistentTranslationY
-+                persistentTranslationY + // upbox: extra vertical card offsets
-+                upboxOneHandedOffsetY + // upbox: one-handed card offset
-+                upboxSwipeDownPullY // upbox: swipe-down card pull
++                persistentTranslationY + upboxOneHandedOffsetY + upboxSwipeDownPullY // upbox: extra vertical card offsets
      }
  
      private fun onGridProgressChanged() {

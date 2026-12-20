@@ -1,5 +1,5 @@
 diff --git a/lawnchair/res/values/config.xml b/lawnchair/res/values/config.xml
-index 8e0ddbf..2ac6b00 100644
+index 8e0ddbf297..2ac6b00df3 100644
 --- a/lawnchair/res/values/config.xml
 +++ b/lawnchair/res/values/config.xml
 @@ -62,7 +62,7 @@
@@ -20,8 +20,28 @@ index 8e0ddbf..2ac6b00 100644
  
      <!-- which overlay to use by default -->
      <string name="config_default_overlay" translatable="false">none</string>
+diff --git a/lawnchair/src/app/lawnchair/backup/LawnchairBackup.kt b/lawnchair/src/app/lawnchair/backup/LawnchairBackup.kt
+index a868a5466e..a99fbf3155 100644
+--- a/lawnchair/src/app/lawnchair/backup/LawnchairBackup.kt
++++ b/lawnchair/src/app/lawnchair/backup/LawnchairBackup.kt
+@@ -161,6 +161,7 @@ class LawnchairBackup(
+                 .setPreviewDarkText(wallpaperSupportsDarkText)
+                 .build()
+ 
++            app.upbox.backup.BackupStore.prepareForBackup(context, launcherDbFile(context, forRestore = false)) // upbox: flush preferences and fold WAL files
+             val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
+             withContext(Dispatchers.IO) {
+                 pfd.use {
+@@ -186,6 +187,7 @@ class LawnchairBackup(
+                             out.putNextEntry(ZipEntry(it.key))
+                             it.value.inputStream().use { input -> input.copyTo(out) }
+                         }
++                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) app.upbox.backup.BackupStore.writeExtraFiles(context, out) // upbox: custom fonts, wallpapers and custom app icons
+                     }
+                 }
+             }
 diff --git a/lawnchair/src/app/lawnchair/preferences2/PreferenceManager2.kt b/lawnchair/src/app/lawnchair/preferences2/PreferenceManager2.kt
-index 26b62ee..be181d5 100644
+index 26b62ee532..be181d5724 100644
 --- a/lawnchair/src/app/lawnchair/preferences2/PreferenceManager2.kt
 +++ b/lawnchair/src/app/lawnchair/preferences2/PreferenceManager2.kt
 @@ -320,9 +320,9 @@ class PreferenceManager2 @Inject constructor(
@@ -50,10 +70,27 @@ index 26b62ee..be181d5 100644
          parse = { WebSearchProvider.fromString(it) },
          save = { it.toString() },
 diff --git a/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt b/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
-index 0b39582..a870a08 100644
+index 0b39582dec..34ec6dd868 100644
 --- a/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
 +++ b/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
-@@ -167,7 +167,7 @@ sealed class QsbSearchProvider(
+@@ -72,7 +72,7 @@ sealed class QsbSearchProvider(
+         error("supportVoiceIntent is false but createVoiceIntent() was called for $name")
+     }
+ 
+-    fun createWebsiteIntent() = Intent(Intent.ACTION_VIEW, Uri.parse(website))
++    fun createWebsiteIntent() = Intent(Intent.ACTION_VIEW, Uri.parse(app.upbox.nogoogle.StoreLinks.websiteUri(website))) // upbox: market:// only without Play Store fallback
+         .addFlags(INTENT_FLAGS)
+ 
+     open fun handleCreateVoiceIntent(): Intent = Intent(Intent.ACTION_VOICE_COMMAND)
+@@ -92,6 +92,7 @@ sealed class QsbSearchProvider(
+      * Should only be used for [QsbSearchProviderType]s that are downloadable.
+      */
+     fun launchOnAppMarket(context: Context) {
++        if (app.upbox.nogoogle.StoreLinks.takeOverAppMarket()) { app.upbox.nogoogle.StoreLinks.openMarket(context, packageName); return } // upbox: market:// only, handled by any installed store
+         try {
+             context.startActivity(
+                 Intent(
+@@ -167,7 +168,7 @@ sealed class QsbSearchProvider(
                  LawnQsbLayout.resolveIntent(context, defaultProvider.createSearchIntent())
  
              // Return the default value from config.xml if the value is valid
@@ -63,52 +100,41 @@ index 0b39582..a870a08 100644
                      (defaultProvider == AppSearch && defaultProviderId == AppSearch.id)
                  ) {
 diff --git a/lawnchair/src/app/lawnchair/search/algorithms/LawnchairASISearchAlgorithm.kt b/lawnchair/src/app/lawnchair/search/algorithms/LawnchairASISearchAlgorithm.kt
-index bd9be57..3bc5322 100644
+index bd9be574bd..840d8b7586 100644
 --- a/lawnchair/src/app/lawnchair/search/algorithms/LawnchairASISearchAlgorithm.kt
 +++ b/lawnchair/src/app/lawnchair/search/algorithms/LawnchairASISearchAlgorithm.kt
-@@ -94,8 +94,8 @@ class LawnchairASISearchAlgorithm(context: Context) :
+@@ -94,8 +94,7 @@ class LawnchairASISearchAlgorithm(context: Context) :
                  extras.putString("settings_source", "superpacks_settings_source")
              }
              val searchContext = SearchContext(resultTypes, 200, extras)
 -            val searchSession = context.requireSystemService<SearchUiManager>()
 -                .createSearchSession(searchContext)
-+            val searchManager = context.getSystemService(SearchUiManager::class.java) ?: return@execute // upbox: guard missing ASI service
-+            val searchSession = runCatching { searchManager.createSearchSession(searchContext) }.getOrNull() ?: return@execute // upbox: guard ASI failure
++            val searchSession = app.upbox.nogoogle.AsiSearchGuard.createSession(context, searchContext) ?: return@execute // upbox: guard missing or failing ASI service
              Executors.MAIN_EXECUTOR.post { this.searchSession = searchSession }
          }
      }
-@@ -127,6 +127,7 @@ class LawnchairASISearchAlgorithm(context: Context) :
+@@ -127,6 +126,7 @@ class LawnchairASISearchAlgorithm(context: Context) :
          fun checkSearchCompatibility(context: Context) {
              if (LawnchairQuickstepCompat.ATLEAST_U) return
              Executors.UI_HELPER_EXECUTOR.execute {
-+                runCatching { // upbox: catch missing or failing ASI service
++                if (app.upbox.nogoogle.AsiSearchGuard.takeOverCompatibility()) { app.upbox.nogoogle.AsiSearchGuard.checkCompatibility(context); return@execute } // upbox: guarded ASI compatibility check
                  val searchContext = SearchContext(1 or 2, 200, Bundle())
                  val searchManager = context.requireSystemService<SearchUiManager>()
                  val searchSession: SearchSession = searchManager.createSearchSession(searchContext)
-@@ -145,6 +146,9 @@ class LawnchairASISearchAlgorithm(context: Context) :
-                     },
-                     300,
-                 )
-+                }.onFailure { // upbox: mark ASI unavailable
-+                    Executors.MAIN_EXECUTOR.execute { PreferenceManager.getInstance(context).deviceSearch.set(false) } // upbox: no ASI service
-+                } // upbox: end runCatching
-             }
-         }
- 
 diff --git a/lawnchair/src/app/lawnchair/search/algorithms/LawnchairSearchAlgorithm.kt b/lawnchair/src/app/lawnchair/search/algorithms/LawnchairSearchAlgorithm.kt
-index 1212437..95e2319 100644
+index 1212437cc0..72fa59e9b5 100644
 --- a/lawnchair/src/app/lawnchair/search/algorithms/LawnchairSearchAlgorithm.kt
 +++ b/lawnchair/src/app/lawnchair/search/algorithms/LawnchairSearchAlgorithm.kt
 @@ -227,6 +227,7 @@ sealed class LawnchairSearchAlgorithm(
          fun isASISearchEnabled(context: Context): Boolean {
              if (!Utilities.ATLEAST_S) return false
              if (!LawnchairApp.isRecentsEnabled) return false
-+            if (context.getSystemService(android.app.search.SearchUiManager::class.java) == null) return false // upbox: hide ASI search without the system service
++            if (!app.upbox.nogoogle.AsiSearchGuard.isServiceAvailable(context)) return false // upbox: hide ASI search without the system service
  
              if (!ranCompatibilityCheck) {
                  ranCompatibilityCheck = true
 diff --git a/lawnchair/src/app/lawnchair/search/algorithms/engine/provider/web/CustomWebSearchProvider.kt b/lawnchair/src/app/lawnchair/search/algorithms/engine/provider/web/CustomWebSearchProvider.kt
-index 52dea4e..0f88b17 100644
+index 52dea4e704..0f88b1701a 100644
 --- a/lawnchair/src/app/lawnchair/search/algorithms/engine/provider/web/CustomWebSearchProvider.kt
 +++ b/lawnchair/src/app/lawnchair/search/algorithms/engine/provider/web/CustomWebSearchProvider.kt
 @@ -85,7 +85,7 @@ object CustomWebSearchProvider : WebSearchProvider {
@@ -121,7 +147,7 @@ index 52dea4e..0f88b17 100644
          val encodedQuery = Uri.encode(query)
          return searchUrlTemplate.replace("%s", encodedQuery)
 diff --git a/lawnchair/src/app/lawnchair/search/algorithms/engine/provider/web/WebSearchProvider.kt b/lawnchair/src/app/lawnchair/search/algorithms/engine/provider/web/WebSearchProvider.kt
-index 9e54bc9..acfd134 100644
+index 9e54bc933c..acfd134644 100644
 --- a/lawnchair/src/app/lawnchair/search/algorithms/engine/provider/web/WebSearchProvider.kt
 +++ b/lawnchair/src/app/lawnchair/search/algorithms/engine/provider/web/WebSearchProvider.kt
 @@ -49,6 +49,7 @@ interface WebSearchProvider {
@@ -148,3 +174,16 @@ index 9e54bc9..acfd134 100644
          }
      }
  }
+diff --git a/src/com/android/launcher3/model/ModelDbController.java b/src/com/android/launcher3/model/ModelDbController.java
+index 7dd0464baa..19056d6886 100644
+--- a/src/com/android/launcher3/model/ModelDbController.java
++++ b/src/com/android/launcher3/model/ModelDbController.java
+@@ -627,7 +627,7 @@ public class ModelDbController {
+         createDbIfNotExists();
+ 
+         if (!(mContext instanceof PreviewContext)) {
+-            LawnchairAppKt.getLawnchairApp(mContext).cleanUpDatabases();
++            app.upbox.backup.UpboxBackupHooks.cleanUpDatabases(mContext, mOpenHelper.getDatabaseName()); // upbox: never delete the open database
+         }
+ 
+         if (mPrefs.get(getEmptyDbCreatedKey())) {

@@ -71,6 +71,9 @@ object UpboxFontsource {
         ): Boolean = size > MAX_MEMORY_FONTS
     }
 
+    /** The Fontsource loader replaces the GMS font provider for this fork. */
+    fun replacesGmsFonts(): Boolean = true
+
     /** Typeface that is already in memory; never touches disk or network. */
     fun cachedTypeface(context: Context, family: String, variant: String): Typeface? {
         val key = key(family, variant)

@@ -1,113 +1,5 @@
-diff --git a/lawnchair/src/app/lawnchair/qsb/providers/Firefox.kt b/lawnchair/src/app/lawnchair/qsb/providers/Firefox.kt
-index 0cbaa99..b8877f9 100644
---- a/lawnchair/src/app/lawnchair/qsb/providers/Firefox.kt
-+++ b/lawnchair/src/app/lawnchair/qsb/providers/Firefox.kt
-@@ -13,7 +13,7 @@ data object Firefox : QsbSearchProvider(
-     packageName = "org.mozilla.firefox",
-     action = "org.mozilla.fenix.OPEN_TAB",
-     className = "org.mozilla.fenix.IntentReceiverActivity",
--    website = "https://play.google.com/store/apps/details?id=org.mozilla.firefox",
-+    website = "market://details?id=org.mozilla.firefox", // upbox: store link via market://
-     type = QsbSearchProviderType.APP,
-     supportVoiceIntent = false,
- ) {
-diff --git a/lawnchair/src/app/lawnchair/qsb/providers/FirefoxBeta.kt b/lawnchair/src/app/lawnchair/qsb/providers/FirefoxBeta.kt
-index 97073dc..d6ea042 100644
---- a/lawnchair/src/app/lawnchair/qsb/providers/FirefoxBeta.kt
-+++ b/lawnchair/src/app/lawnchair/qsb/providers/FirefoxBeta.kt
-@@ -13,7 +13,7 @@ data object FirefoxBeta : QsbSearchProvider(
-     packageName = "org.mozilla.firefox_beta",
-     action = "org.mozilla.fenix.OPEN_TAB",
-     className = "org.mozilla.fenix.IntentReceiverActivity",
--    website = "https://play.google.com/store/apps/details?id=org.mozilla.firefox_beta",
-+    website = "market://details?id=org.mozilla.firefox_beta", // upbox: store link via market://
-     type = QsbSearchProviderType.APP,
-     supportVoiceIntent = false,
- ) {
-diff --git a/lawnchair/src/app/lawnchair/qsb/providers/FirefoxNightly.kt b/lawnchair/src/app/lawnchair/qsb/providers/FirefoxNightly.kt
-index 97f00b6..dbf934f 100644
---- a/lawnchair/src/app/lawnchair/qsb/providers/FirefoxNightly.kt
-+++ b/lawnchair/src/app/lawnchair/qsb/providers/FirefoxNightly.kt
-@@ -13,7 +13,7 @@ data object FirefoxNightly : QsbSearchProvider(
-     packageName = "org.mozilla.fenix",
-     action = "org.mozilla.fenix.OPEN_TAB",
-     className = "org.mozilla.fenix.IntentReceiverActivity",
--    website = "https://play.google.com/store/apps/details?id=org.mozilla.fenix",
-+    website = "market://details?id=org.mozilla.fenix", // upbox: store link via market://
-     type = QsbSearchProviderType.APP,
-     supportVoiceIntent = false,
- ) {
-diff --git a/lawnchair/src/app/lawnchair/qsb/providers/PixelSearch.kt b/lawnchair/src/app/lawnchair/qsb/providers/PixelSearch.kt
-index 7df7281..e6fef5a 100644
---- a/lawnchair/src/app/lawnchair/qsb/providers/PixelSearch.kt
-+++ b/lawnchair/src/app/lawnchair/qsb/providers/PixelSearch.kt
-@@ -11,7 +11,7 @@ data object PixelSearch : QsbSearchProvider(
-     icon = R.drawable.ic_super_g_color,
-     themingMethod = ThemingMethod.THEME_BY_LAYER_ID,
-     packageName = "rk.android.app.pixelsearch",
--    website = "https://play.google.com/store/apps/details?id=rk.android.app.pixelsearch",
-+    website = "market://details?id=rk.android.app.pixelsearch", // upbox: store link via market://
-     type = QsbSearchProviderType.APP,
-     supportVoiceIntent = true,
- ) {
-diff --git a/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt b/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
-index a870a08..3c3d952 100644
---- a/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
-+++ b/lawnchair/src/app/lawnchair/qsb/providers/QsbSearchProvider.kt
-@@ -86,35 +86,13 @@ sealed class QsbSearchProvider(
-     fun isDownloaded(context: Context) = context.packageManager.isPackageInstalled(packageName)
- 
-     /**
--     * Launches the search provider's page on an app market.
--     * If no app market is installed, it tries to launch the provider's page on Google Play Store.
-+     * Launches the search provider's page on any installed app market. upbox: market:// only.
-+     * upbox: hidden by the preferences UI if no app handles market://details.
-      *
-      * Should only be used for [QsbSearchProviderType]s that are downloadable.
-      */
--    fun launchOnAppMarket(context: Context) {
--        try {
--            context.startActivity(
--                Intent(
--                    Intent.ACTION_VIEW,
--                    Uri.parse("market://details?id=$packageName"),
--                ),
--            )
--        } catch (_: ActivityNotFoundException) {
--            try {
--                context.startActivity(
--                    Intent(
--                        Intent.ACTION_VIEW,
--                        Uri.parse("https://play.google.com/store/apps/details?id=$packageName"),
--                    ),
--                )
--            } catch (_: Exception) {
--                Toast.makeText(
--                    context,
--                    context.getString(R.string.error_no_market_or_browser_installed),
--                    Toast.LENGTH_SHORT,
--                ).show()
--            }
--        }
-+    fun launchOnAppMarket(context: Context) { // upbox: market:// only, handled by any installed store
-+        app.upbox.nogoogle.StoreLinks.openMarket(context, packageName) // upbox: no Play Store website fallback
-     }
- 
-     companion object {
-diff --git a/lawnchair/src/app/lawnchair/qsb/providers/Sesame.kt b/lawnchair/src/app/lawnchair/qsb/providers/Sesame.kt
-index ca8a5e4..043bc06 100644
---- a/lawnchair/src/app/lawnchair/qsb/providers/Sesame.kt
-+++ b/lawnchair/src/app/lawnchair/qsb/providers/Sesame.kt
-@@ -10,6 +10,6 @@ data object Sesame : QsbSearchProvider(
-     themingMethod = ThemingMethod.TINT,
-     packageName = "ninja.sesame.app.edge",
-     className = "ninja.sesame.app.edge.omni.OmniActivity",
--    website = "https://play.google.com/store/apps/details?id=ninja.sesame.app.edge",
-+    website = "market://details?id=ninja.sesame.app.edge", // upbox: store link via market://
-     type = QsbSearchProviderType.APP,
- )
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SearchProviderPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SearchProviderPreferences.kt
-index b357c21..d717f94 100644
+index b357c21b56..d717f94150 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/SearchProviderPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/SearchProviderPreferences.kt
 @@ -43,6 +43,7 @@ fun SearchProviderPreferences(
@@ -138,26 +30,18 @@ index b357c21..d717f94 100644
                      }
                      Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/IconPackPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/IconPackPreferences.kt
-index 4c65bc2..771eea3 100644
+index 4c65bc29d3..1d6e151e7c 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/IconPackPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/icons/IconPackPreferences.kt
-@@ -133,6 +133,7 @@ fun IconPackGrid(
-     modifier: Modifier = Modifier,
- ) {
-     val context = LocalContext.current
-+    val canOpenMarket = app.upbox.nogoogle.StoreLinks.canOpenMarket(context) // upbox: hide store entry without market:// handler
-     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(context)
-     val preferenceInteractor = LocalPreferenceInteractor.current
- 
-@@ -176,6 +177,7 @@ fun IconPackGrid(
+@@ -176,6 +176,7 @@ fun IconPackGrid(
                          adapter.onChange(item.packageName)
                      }
                  }
-+                if (canOpenMarket) { // upbox: hide "Get more icons" without a store
++                if (app.upbox.nogoogle.StoreLinks.canOpenUri(context, "market://search?q=icon+pack&c=apps")) { // upbox: hide store entry without handler for its market URI
                  item {
                      val toastMessage = stringResource(R.string.error_no_market_or_browser_installed)
                      IconPackItem(
-@@ -204,7 +206,7 @@ fun IconPackGrid(
+@@ -204,7 +205,7 @@ fun IconPackGrid(
                                      context.startActivity(
                                          Intent(
                                              Intent.ACTION_VIEW,
@@ -166,7 +50,7 @@ index 4c65bc2..771eea3 100644
                                          ),
                                      )
                                  } catch (_: Exception) {
-@@ -214,6 +216,7 @@ fun IconPackGrid(
+@@ -214,6 +215,7 @@ fun IconPackGrid(
                          },
                      )
                  }

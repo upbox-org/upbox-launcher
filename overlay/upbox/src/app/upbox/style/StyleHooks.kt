@@ -37,6 +37,7 @@ import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.graphics.ShapeDelegate
+import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.DotRenderer
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
@@ -65,6 +66,29 @@ object StyleHooks {
     @JvmStatic
     fun folderPreviewColor(context: Context): Int? =
         StyleRepository.config(context).folder.iconBackgroundColor
+
+    @JvmStatic
+    fun folderPreviewColorOrStock(context: Context, stock: Int): Int =
+        folderPreviewColor(context) ?: stock
+
+    @JvmStatic
+    fun folderShapeOrStock(context: Context): ShapeDelegate =
+        folderShape(context) ?: ThemeManager.INSTANCE.get(context).folderShape
+
+    @JvmStatic
+    fun bubbleTextVisible(view: BubbleTextView, visible: Boolean): Boolean {
+        if (!visible) return false
+        val tag = if (view.parent is FolderIcon) (view.parent as android.view.View).tag else view.tag
+        return !hideDockLabel(view.context, tag as? ItemInfo)
+    }
+
+    @JvmStatic
+    fun drawOpenFolder(folder: Folder, canvas: Canvas, background: android.graphics.drawable.Drawable): Int {
+        val save = clipOpenFolder(folder, canvas)
+        if (!drawOpenFolderBackground(folder, canvas)) background.draw(canvas)
+        drawOpenFolderBorder(folder, canvas)
+        return save
+    }
 
     @JvmStatic
     fun openFolderBackgroundColor(context: Context): Int? =

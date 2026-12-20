@@ -108,6 +108,11 @@ object RecentsBackgroundHooks {
         layerFor(scrimView)?.onSwipeUpEnded()
     }
 
+    /** Applies the custom blur strength from the first frame of a Recents entry. */
+    @JvmStatic
+    fun adjustOverviewBlur(launcher: Launcher, baseBlurAmount: Float): Float =
+        adjustOverviewBlur(launcher, baseBlurAmount, 0f)
+
     /**
      * Applies the custom blur strength, including 0%, from the first frame of a Recents
      * entry. Home, app drawer and folder blur keep their stock amount.

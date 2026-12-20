@@ -1,8 +1,8 @@
 diff --git a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
-index 06003faa23..d3bff1086e 100644
+index 1edd602732..d9f3734a1f 100644
 --- a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
 +++ b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
-@@ -101,6 +101,7 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
+@@ -95,6 +95,7 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
          lockedAction.setText(if (isLocked) R.string.action_unlock else R.string.action_lock)
          val iconRes = if (isLocked) R.drawable.ic_unlocked_recents else R.drawable.ic_locked_recents
          lockedAction.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
@@ -11,7 +11,7 @@ index 06003faa23..d3bff1086e 100644
  
      override fun setClearAllClickListener(clearAllClickListener: OnClickListener?) {
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index f5ac5d4f9f..8e9d7fff8d 100644
+index 142a0d75cd..2889f79e49 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -1245,6 +1245,7 @@ public abstract class RecentsView<
@@ -46,15 +46,15 @@ index f5ac5d4f9f..8e9d7fff8d 100644
          updateEmptyMessage();
          traceEnd(Trace.TRACE_TAG_APP);
      }
-@@ -4699,6 +4703,7 @@ public abstract class RecentsView<
-         mEmptyIcon.setAlpha(alphaInt);
+@@ -4678,6 +4682,7 @@ public abstract class RecentsView<
          mActionsView.getContentAlpha().updateValue(mContentAlpha);
          app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, mContentAlpha); // upbox: fade info bar with Overview progress
-+        app.upbox.recents.RecentsIconStrip.onOverviewProgress(this, mContentAlpha); // upbox: fade icon strip and lift actions with Overview progress
          app.upbox.recents.RecentsOneHanded.onOverviewProgress(this, mContentAlpha); // upbox: one-handed card offset
++        app.upbox.recents.RecentsIconStrip.onOverviewProgress(this, mContentAlpha); // upbox: fade icon strip and lift actions with Overview progress
  
          if (alpha > 0) {
-@@ -4885,6 +4890,7 @@ public abstract class RecentsView<
+             setVisibility(VISIBLE);
+@@ -4863,6 +4868,7 @@ public abstract class RecentsView<
          setImportantForAccessibility(isModal() ? IMPORTANT_FOR_ACCESSIBILITY_NO
                  : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
          app.upbox.recents.RecentsOneHanded.onLayout(this); // upbox: one-handed card offset
@@ -62,7 +62,7 @@ index f5ac5d4f9f..8e9d7fff8d 100644
      }
  
      private void updatePivots() {
-@@ -5905,6 +5911,7 @@ public abstract class RecentsView<
+@@ -5883,6 +5889,7 @@ public abstract class RecentsView<
          loadVisibleTaskData(TaskView.FLAG_UPDATE_ALL);
          updateEnabledOverlays();
          mActionsView.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false); // upbox: clear scroll gate on settle

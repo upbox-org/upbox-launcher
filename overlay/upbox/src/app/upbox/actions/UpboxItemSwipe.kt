@@ -95,6 +95,23 @@ object UpboxItemSwipe {
     }
 
     @JvmStatic
+    private var lastHintRevision = -1L
+
+    data class SwipeOverride(val value: GestureHandlerConfig?)
+
+    /** Returns an explicit reset value that overrides an upstream per-app gesture, if stored. */
+    @JvmStatic
+    fun resolveOverride(
+        context: Context,
+        componentKey: ComponentKey,
+        gestureType: GestureType,
+    ): SwipeOverride? {
+        if (gestureType != GestureType.SWIPE_UP) return null
+        val stored = read(context, componentKey) ?: return null
+        return SwipeOverride(stored.takeUnless { it is GestureHandlerConfig.NoOp })
+    }
+
+    @JvmStatic
     fun hasSwipeUpAction(context: Context, componentKey: ComponentKey): Boolean {
         val stored = read(context, componentKey)
         if (stored != null) return stored !is GestureHandlerConfig.NoOp

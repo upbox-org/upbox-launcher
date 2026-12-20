@@ -1,5 +1,5 @@
 diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
-index 75e363c..226ffa5 100644
+index 75e363c86c..226ffa5496 100644
 --- a/lawnchair/AndroidManifest.xml
 +++ b/lawnchair/AndroidManifest.xml
 @@ -60,7 +60,9 @@

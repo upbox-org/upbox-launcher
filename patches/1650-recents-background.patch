@@ -1,22 +1,12 @@
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-index ea59797ec1..e45efa2f83 100644
+index 23856cbc3e..b649102581 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-@@ -26,6 +26,7 @@ import app.lawnchair.ui.theme.LawnchairTheme
- import app.lawnchair.ui.util.preview.PreferenceGroupPreviewContainer
- import app.lawnchair.ui.util.preview.PreviewLawnchair
- import app.lawnchair.util.isOnePlusStock
-+import app.upbox.recents.ui.UpboxRecentsBackgroundControls // upbox: custom Recents background
- import app.upbox.recents.ui.UpboxRecentsInactiveNotice // upbox: Recents provider gate
- import app.upbox.recents.ui.UpboxRecentsProviderStatusCard // upbox: Recents provider status
- import app.upbox.recents.ui.rememberRecentsProviderStatusHandle // upbox: Recents provider status
-@@ -107,6 +108,9 @@ fun QuickstepPreferences(
+@@ -94,6 +94,7 @@ fun QuickstepPreferences(
                      enabled = recentsActive, // upbox: gate customization
                  )
              }
-+            // upbox: begin - custom Recents background blur and image controls
-+            UpboxRecentsBackgroundControls(recentsActive = recentsActive)
-+            // upbox: end
++            app.upbox.recents.ui.UpboxRecentsBackgroundControls(recentsActive = recentsActive) // upbox: custom Recents background controls
          }
  
          QuickActionsPreferences(
@@ -33,17 +23,14 @@ index 10987a53b1..908cfe141b 100644
  
      override fun updateSysUiColors() {
 diff --git a/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java b/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java
-index da608283b2..8c87612d5b 100644
+index da608283b2..586414e6c3 100644
 --- a/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java
 +++ b/quickstep/src/com/android/quickstep/util/BaseDepthControllerImpl.java
-@@ -261,6 +261,10 @@ public class BaseDepthControllerImpl implements BaseDepthController {
+@@ -261,6 +261,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
          } else {
              blurAmount = depth;
          }
-+        // upbox: begin - custom Recents background blur strength in overview only
-+        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(
-+                mLauncher, blurAmount);
-+        // upbox: end
++        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount); // upbox: custom Recents background blur strength in overview only
  
          int previousBlur = mCurrentBlur;
          int newBlur = BlurUtils.supportsBlursOnWindows() && mCrossWindowBlursEnabled

@@ -1,6 +1,6 @@
 diff --git a/res/values/font_certs.xml b/res/values/font_certs.xml
 deleted file mode 100644
-index d2226ac..0000000
+index d2226ac01c..0000000000
 --- a/res/values/font_certs.xml
 +++ /dev/null
 @@ -1,17 +0,0 @@

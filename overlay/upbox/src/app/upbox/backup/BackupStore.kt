@@ -75,6 +75,14 @@ object BackupStore {
             .map { "$FILES_PREFIX$dir/${it.name}" to it }
     }.toMap()
 
+    /** Writes the extra backed up files directly into the backup zip stream. */
+    fun writeExtraFiles(context: Context, out: java.util.zip.ZipOutputStream) {
+        extraFiles(context).forEach { (name, file) ->
+            out.putNextEntry(java.util.zip.ZipEntry(name))
+            file.inputStream().use { input -> input.copyTo(out) }
+        }
+    }
+
     // endregion
 
     // region restore

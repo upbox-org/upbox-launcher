@@ -716,3 +716,13 @@ private fun AppPickerDialog(
 }
 
 
+
+/** Entry row shown in App drawer settings. */
+@Composable
+fun UpboxDrawerOrgEntry() {
+    app.lawnchair.ui.preferences.components.NavigationActionPreference(
+        label = stringResource(id = R.string.upbox_drawer_org_title),
+        subtitle = stringResource(id = R.string.upbox_drawer_org_subtitle),
+        destination = app.lawnchair.ui.preferences.navigation.UpboxDrawerOrg,
+    )
+}

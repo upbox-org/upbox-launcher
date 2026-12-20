@@ -690,3 +690,12 @@ private fun ColorSwatch(
         )
     }
 }
+
+/** Entry row shown in Advanced icon settings. */
+@Composable
+fun WorkBadgeEntry() {
+    app.lawnchair.ui.preferences.components.NavigationActionPreference(
+        label = stringResource(id = com.android.launcher3.R.string.upbox_badge_title),
+        destination = app.lawnchair.ui.preferences.navigation.GeneralWorkBadge,
+    )
+}

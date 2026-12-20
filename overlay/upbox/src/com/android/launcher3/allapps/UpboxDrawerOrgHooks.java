@@ -46,6 +46,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 public final class UpboxDrawerOrgHooks {
@@ -284,6 +285,19 @@ public final class UpboxDrawerOrgHooks {
         return container.isAttachedToWindow();
     }
 
+    /** Runs [attach] after the container is attached while [enabled] and [noView] still hold. */
+    public static void scheduleWorkUtilityAttach(
+            ActivityAllAppsContainerView<?> container,
+            BooleanSupplier enabled,
+            BooleanSupplier noView,
+            Runnable attach) {
+        container.post(() -> {
+            if (container.isAttachedToWindow() && enabled.getAsBoolean() && noView.getAsBoolean()) {
+                attach.run();
+            }
+        });
+    }
+
     /** True when the mixed/custom list shows work apps and needs bottom padding for the button. */
     public static boolean usesWorkUtility(
             ActivityAllAppsContainerView<?> container,
@@ -504,6 +518,15 @@ public final class UpboxDrawerOrgHooks {
             }
         }
         return fallback;
+    }
+
+    /** Resolves the tab id selection index, keeping [fallback] when the strip is stock. */
+    public static int tabIndexOrCurrent(View strip, int fallback) {
+        if (!(strip instanceof android.view.ViewGroup)) {
+            return fallback;
+        }
+        int index = tabIndexForSelection(strip, fallback);
+        return index >= 0 ? index : fallback;
     }
 
     private static void syncWorkUtility(

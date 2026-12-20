@@ -1,0 +1,21 @@
+// upbox: Android project configuration that used to live in build.gradle patches.
+android {
+    defaultConfig {
+        applicationIdSuffix ".upbox"
+    }
+    sourceSets {
+        main {
+            res.srcDirs = ['res', 'upbox/res']
+            java.srcDirs = [
+                'src', 'src_plugins', 'compose/facade/core', 'compose/facade/enabled',
+                'compose/features', 'upbox/src',
+            ]
+            kotlin.directories.addAll(
+                'src', 'src_plugins', 'compose/facade/core', 'compose/facade/enabled',
+                'compose/features', 'upbox/src',
+            )
+        }
+        debug.res.srcDirs += ['upbox/res-branding']
+        release.res.srcDirs += ['upbox/res-branding']
+    }
+}

@@ -55,6 +55,47 @@ public final class UpboxBadgeOverride {
 
     private static volatile Badge sBadge;
 
+    /** Resolved custom badge values for one drawable construction. */
+    public static final class Override {
+        public final Drawable foreground;
+        @Nullable public final Integer tint;
+        @ColorInt public final int backgroundColor;
+        public final boolean drawBackground;
+        @ColorInt public final int baseColor;
+        public final boolean tintEnabled;
+
+        Override(Drawable foreground, @Nullable Integer tint, int backgroundColor,
+                boolean drawBackground, int baseColor, boolean tintEnabled) {
+            this.foreground = foreground;
+            this.tint = tint;
+            this.backgroundColor = backgroundColor;
+            this.drawBackground = drawBackground;
+            this.baseColor = baseColor;
+            this.tintEnabled = tintEnabled;
+        }
+    }
+
+    /** Returns the registered badge override when it applies to this badge resource. */
+    @Nullable
+    public static Override resolve(Context context, int badgeRes) {
+        Badge badge = sBadge;
+        if (badge == null || !badge.appliesTo(context, badgeRes)) {
+            return null;
+        }
+        Drawable foreground = badge.getForeground(context);
+        if (foreground == null) {
+            return null;
+        }
+        Integer tint = badge.getForegroundTint(context);
+        return new Override(
+                foreground,
+                tint,
+                badge.getBackgroundColor(context),
+                badge.shouldDrawBackground(context),
+                tint != null ? tint : android.graphics.Color.WHITE,
+                tint != null);
+    }
+
     public static void setBadge(@Nullable Badge badge) {
         sBadge = badge;
     }

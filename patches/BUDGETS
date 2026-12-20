@@ -1,47 +1,28 @@
 # Patch stack ranges and changed-line budgets.
+# Rule: agents must STOP and report instead of raising a budget. Only Dennis raises budgets.
 # Format: <first> <last> <topic> <max changed lines>
-0001 0009 build 15
-0010 0099 badge 100
-0100 0199 gestures 450
-# drawer raised 250 -> 310: single-tab drawer hides the tab bar and keeps the floating rows aligned
-# without the hidden tabs, including bottom search-bar header visibility and pinned-row geometry
-0200 0299 drawer 310
-0300 0399 fonts 120
-0400 0499 popup 60
-0500 0599 backup 200
-0600 0699 nogoogle 150
-# styling raised 120 -> 200 -> 260 -> 310 -> 350 -> 420: per-folder preview overrides, live
-# relayout, animation hooks, stack/first-app hidden preview skipping, per-item open/close
-# animation anchors, the consolidated folder style (hidden duplicate Folders rows, app-icon-only
-# shape screen, opened shape background/clip/border hooks), the folder close animation fix (exact
-# preview target alignment, early hidden-item fade, preview z-order, Stack backdrop handoff and
-# the animated folder notification badge reveal/fade during open and close for Grid, Stack and
-# First app only), and the folder shape/text fix (morphing reveal clip for all opened shapes,
-# shape-aware oval/circle padding and opened-folder contrast text hooks)
-0700 0799 styling 420
-0800 0899 actions 120
-0900 0999 drawerorg 200
-1000 1099 search 150
-1100 1199 fallbackicons 80
-1200 1299 data 150
-# branding raised 40 -> 120: hook for localized Wobblechair branding resource overrides,
-# independent About screen, removal of upstream About links and remaining brand strings (above 120 STOP)
-1400 1499 branding 120
+0001 0009 build 10
+0010 0099 badge 30
+0100 0199 gestures 60
+# drawer: bottom search bar hooks, floating header alignment and single-tab transition.
+0200 0299 drawer 80
+0300 0399 fonts 70
+0400 0499 popup 30
+0500 0599 backup 20
+0600 0699 nogoogle 100
+# styling: folder shape, override, animation, badge and opened shape/text hooks.
+0700 0799 styling 150
+0800 0899 actions 20
+0900 0999 drawerorg 20
+1000 1099 search 10
+1100 1199 fallbackicons 10
+1200 1299 data 20
+# branding: localized Wobblechair branding overrides and independent About screen.
+1400 1499 branding 40
 # 1500-1599: Direct Boot guards for CE dependent init.
-1500 1599 directboot 60
+1500 1599 directboot 20
 
-# 1600-1699: Recents provider fixes for Android 16 QPR (36.1) on Fairphone 6.
-# raised 120 -> 160 -> 240 -> 280: live Recents provider status/diagnostics, always-visible
-# Recents entry, disabled-state gating, per-button action gating and stuck-flag
-# recovery, 4-button fit, phone taskbar clearance, Recents card corner radius
-# mapping and the full Wobblechair About subtitle; raised for pre-release fixes
-# (live 0..150 px corner radius without relaunch, phone taskbar home/drawer
-# isolation, and Screenshot/Share readiness Toast feedback); raised 280 -> 340
-# for the 0.3.0-dev Recents upgrade (symmetric action row, optional RAM and
-# app-count pill, card-header App info/Force stop popup, long-press actions on
-# the four Recents buttons and long-press setting subtitles) (above 340 STOP).
-1600 1699 recents 340
-# 1700-1799: 0.3.0-dev Recents UI background transition, one-handed/swipe-down gesture, icon quick strip,
-# modes/search/sort, per-app preview blur hooks, live-tile recovery/preview blur/background render fixes
-# and deferred-reset guard/snapshot reload/background live-leash/recycle fixes (above 280 STOP).
-1700 1799 recentsui 280
+# 1600-1699: Recents provider fixes for Android 16 QPR (36.1) and 0.3.0-dev Recents tools.
+1600 1699 recents 170
+# 1700-1799: 0.3.0-dev Recents UI, gestures, strips, styles, blur and live-tile recovery.
+1700 1799 recentsui 90

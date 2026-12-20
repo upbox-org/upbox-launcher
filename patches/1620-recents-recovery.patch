@@ -1,45 +1,36 @@
 diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
-index 34a10294b4..0fe3499e7a 100644
+index 34a10294b4..b5ba578779 100644
 --- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
 +++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
-@@ -1048,6 +1048,9 @@ public abstract class AbsSwipeUpHandler<
+@@ -1048,6 +1048,7 @@ public abstract class AbsSwipeUpHandler<
      public void onRecentsAnimationCanceled(HashMap<Integer, ThumbnailData> thumbnailDatas) {
          if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logAbsSwipeUpHandlerOnRecentsAnimationCanceled();
          mContextInitListener.unregister("AbsSwipeUpHandler.onRecentsAnimationCanceled");
-+        // upbox: begin - drop queued gesture work after cancelled/failed transition
-+        mRecentsAnimationStartCallbacks.clear();
-+        // upbox: end
++        mRecentsAnimationStartCallbacks.clear(); // upbox: drop queued gesture work after cancelled transition
          mStateCallback.setStateOnUiThread(STATE_GESTURE_CANCELLED | STATE_HANDLER_INVALIDATED);
          // Defer clearing the controller and the targets until after we've updated the state
          mRecentsAnimationController = null;
 diff --git a/quickstep/src/com/android/quickstep/InputConsumerUtils.kt b/quickstep/src/com/android/quickstep/InputConsumerUtils.kt
-index 26500640aa..abee056c23 100644
+index 26500640aa..1a7374eb73 100644
 --- a/quickstep/src/com/android/quickstep/InputConsumerUtils.kt
 +++ b/quickstep/src/com/android/quickstep/InputConsumerUtils.kt
-@@ -550,13 +550,16 @@ object InputConsumerUtils {
+@@ -550,13 +550,8 @@ object InputConsumerUtils {
          val previousGestureAnimatedToLauncher =
              (previousGestureState.isRunningAnimationToLauncher ||
                  deviceState.isPredictiveBackToHomeInProgress)
 -        // with shell-transitions, home is resumed during recents animation, so
 -        // explicitly check against recents animation too.
 -        // Home is always running and isn't resumed when home shows behind desktop.
-+        // upbox: begin - recover visible home when Launcher resumed flag is stale after aborted transition
-         val launcherResumedThroughShellTransition =
+-        val launcherResumedThroughShellTransition =
 -            containerInterface.isResumed() &&
 -                !previousGestureState.isRecentsAnimationRunning &&
 -                !DesktopState.fromContext(context).shouldShowHomeBehindDesktop
-+            app.upbox.recents.model.RecentsRecoveryPolicy.shouldUseOverviewForHome(
-+                runningTask?.isHomeTask == true,
-+                containerInterface.getCreatedContainer() != null,
-+                containerInterface.isResumed(),
-+                previousGestureState.isRecentsAnimationRunning,
-+                DesktopState.fromContext(context).shouldShowHomeBehindDesktop,
-+            )
-+        // upbox: end
++        // upbox: recover visible home when Launcher resumed flag is stale after aborted transition
++        val launcherResumedThroughShellTransition = app.upbox.recents.model.RecentsRecoveryPolicy.shouldUseOverviewForHome(runningTask?.isHomeTask == true, containerInterface.getCreatedContainer() != null, containerInterface.isResumed(), previousGestureState.isRecentsAnimationRunning, DesktopState.fromContext(context).shouldShowHomeBehindDesktop) // upbox: overview for stale home resume
  
          // If a task fragment within Launcher is resumed
          val launcherChildActivityResumed =
-@@ -610,7 +613,7 @@ object InputConsumerUtils {
+@@ -610,7 +605,7 @@ object InputConsumerUtils {
                                  "%sprevious gesture is still animating to launcher"
                              else "%spredictive back animation is still in progress")
                          else if (launcherResumedThroughShellTransition)
@@ -49,10 +40,10 @@ index 26500640aa..abee056c23 100644
                          SUBSTRING_PREFIX,
                      )
 diff --git a/quickstep/src/com/android/quickstep/TaskAnimationManager.java b/quickstep/src/com/android/quickstep/TaskAnimationManager.java
-index 5f711eb0de..42e9cb7872 100644
+index 5f711eb0de..63d3979bda 100644
 --- a/quickstep/src/com/android/quickstep/TaskAnimationManager.java
 +++ b/quickstep/src/com/android/quickstep/TaskAnimationManager.java
-@@ -190,12 +190,14 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
+@@ -190,12 +190,12 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
          mCallbacks = newCallbacks;
          mLauncherDestroyCallbackSet = false;
          final Runnable recentsAnimationStartTimeoutCallback = () -> {
@@ -63,22 +54,15 @@ index 5f711eb0de..42e9cb7872 100644
                      + RECENTS_ANIMATION_START_TIMEOUT_MS + "ms");
              if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logRecentsAnimationStartTimedOut();
 -            cleanUpRecentsAnimation(newCallbacks);
-+            // upbox: begin - notify listeners so failed onAnimationStart cleans up handler and TIS
-+            newCallbacks.notifyAnimationCanceled();
-+            // upbox: end
++            newCallbacks.notifyAnimationCanceled(); // upbox: notify listeners so failed start cleans up handler
          };
          mCallbacks.addListener(new RecentsAnimationCallbacks.RecentsAnimationListener() {
              @Override
-@@ -379,6 +381,12 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
+@@ -379,6 +379,7 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
              MAIN_EXECUTOR.getHandler().postDelayed(
                      recentsAnimationStartTimeoutCallback, RECENTS_ANIMATION_START_TIMEOUT_MS);
          }
-+        // upbox: begin - cancel pending callbacks when recents start fails immediately
-+        if (app.upbox.recents.model.RecentsRecoveryPolicy.shouldAbortPendingStart(
-+                mRecentsAnimationStartPending, mCallbacks == newCallbacks)) {
-+            newCallbacks.notifyAnimationCanceled();
-+        }
-+        // upbox: end
++        if (app.upbox.recents.model.RecentsRecoveryPolicy.shouldAbortPendingStart(mRecentsAnimationStartPending, mCallbacks == newCallbacks)) newCallbacks.notifyAnimationCanceled(); // upbox: cancel pending callbacks on immediate failure
          if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logSettingRecentsAnimationStartPending(
                  mRecentsAnimationStartPending);
          gestureState.setState(STATE_RECENTS_ANIMATION_INITIALIZED);

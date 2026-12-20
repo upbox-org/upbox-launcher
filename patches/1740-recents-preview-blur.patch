@@ -1,36 +1,28 @@
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-index 4b639a1052..895ac51a31 100644
+index 12e809600d..6054260383 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/QuickstepPreferences.kt
-@@ -29,6 +29,7 @@ import app.lawnchair.util.isOnePlusStock
- import app.upbox.recents.ui.UpboxRecentsBackgroundControls // upbox: custom Recents background
- import app.upbox.recents.ui.UpboxRecentsErgonomicsControls // upbox: one-handed and swipe-down Recents controls
- import app.upbox.recents.ui.UpboxRecentsPowerControls // upbox: optional Recents info bar
-+import app.upbox.recents.ui.UpboxRecentsPreviewBlurControls // upbox: per-app preview blur controls
- import app.upbox.recents.ui.UpboxRecentsInactiveNotice // upbox: Recents provider gate
- import app.upbox.recents.ui.UpboxRecentsLayoutControls // upbox: layout styles, miniature grid and search/sort controls
- import app.upbox.recents.ui.UpboxRecentsProviderStatusCard // upbox: Recents provider status
-@@ -118,6 +119,7 @@ fun QuickstepPreferences(
-             UpboxRecentsBackgroundControls(recentsActive = recentsActive)
-             UpboxRecentsPowerControls(recentsActive = recentsActive)
-             UpboxRecentsErgonomicsControls(recentsActive = recentsActive)
-+            UpboxRecentsPreviewBlurControls(recentsActive = recentsActive) // upbox: per-app preview blur
-             // upbox: end
+@@ -100,6 +100,7 @@ fun QuickstepPreferences(
+             app.upbox.recents.ui.UpboxRecentsBackgroundControls(recentsActive = recentsActive) // upbox: custom Recents background controls
+             app.upbox.recents.ui.UpboxRecentsPowerControls(recentsActive = recentsActive) // upbox: optional Recents info bar
+             app.upbox.recents.ui.UpboxRecentsErgonomicsControls(recentsActive = recentsActive) // upbox: one-handed and swipe-down Recents controls
++            app.upbox.recents.ui.UpboxRecentsPreviewBlurControls(recentsActive = recentsActive) // upbox: per-app preview blur controls
          }
  
+         app.upbox.recents.ui.UpboxRecentsLayoutControls(recentsActive = recentsActive) // upbox: Layout & views controls
 diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
-index d8841187e8..f6827bca66 100644
+index a65c5c6e96..24e9c377d4 100644
 --- a/quickstep/src/com/android/quickstep/views/TaskView.kt
 +++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
-@@ -760,6 +760,7 @@ constructor(
+@@ -730,6 +730,7 @@ constructor(
+         borderEnabled = false
          hoverBorderVisible = false
          taskViewId = UNBOUND_TASK_VIEW_ID
-         // TODO(b/390583187): Clean the components UI State when TaskView is recycled.
 +        app.upbox.recents.RecentsPreviewBlur.clear(this) // upbox: clear per-app preview blur on recycle
+         // TODO(b/390583187): Clean the components UI State when TaskView is recycled.
          taskContainers.forEach { it.destroy() }
      }
- 
-@@ -1083,6 +1084,7 @@ constructor(
+@@ -1050,6 +1051,7 @@ constructor(
                  }
              }
              setOrientationState(orientedState)

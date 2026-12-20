@@ -22,6 +22,9 @@ import com.android.quickstep.util.LayoutUtils
 
 /** Shared Recents action-button layout and per-button enablement helpers. */
 object RecentsActionButtons {
+    @JvmStatic
+    fun alwaysBindOverlay(): Boolean = true
+
     private val SECONDARY_ACTION_IDS = setOf(
         R.id.action_screenshot,
         R.id.action_share,
@@ -198,3 +201,5 @@ object RecentsActionButtons {
         }
     }
 }
+
+// Upbox: upstream TaskOverlayFactoryImpl binds callbacks and lock state unconditionally.

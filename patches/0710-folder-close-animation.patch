@@ -1,69 +1,50 @@
 diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
-index d3d0aa9bcd..e08e7ee733 100644
+index 654fd0f218..b623a48ace 100644
 --- a/src/com/android/launcher3/BubbleTextView.java
 +++ b/src/com/android/launcher3/BubbleTextView.java
-@@ -925,6 +925,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+@@ -925,6 +925,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
  
      @Override
      public void onDraw(Canvas canvas) {
-+        // upbox: begin - folder animation preview backdrop behind the icon
-+        app.upbox.style.StyleHooks.drawFolderAnimationBackdrop(this, canvas);
-+        // upbox: end
++        app.upbox.style.StyleHooks.drawFolderAnimationBackdrop(this, canvas); // upbox: folder animation preview backdrop
          super.onDraw(canvas);
          drawDotIfNecessary(canvas);
          drawRunningAppIndicatorIfNecessary(canvas);
 diff --git a/src/com/android/launcher3/ShortcutAndWidgetContainer.java b/src/com/android/launcher3/ShortcutAndWidgetContainer.java
-index 1bf80c4172..af9a684036 100644
+index 1bf80c4172..aa65543365 100644
 --- a/src/com/android/launcher3/ShortcutAndWidgetContainer.java
 +++ b/src/com/android/launcher3/ShortcutAndWidgetContainer.java
-@@ -215,6 +215,18 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
+@@ -215,6 +215,10 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
          return mInvertIfRtl && Utilities.isRtl(getResources());
      }
  
 +    // upbox: begin - folder preview z-order during open/close animations
-+    public void setUpboxDrawingOrderEnabled(boolean enabled) {
-+        setChildrenDrawingOrderEnabled(enabled);
-+    }
-+    public boolean isUpboxDrawingOrderEnabled() {
-+        return isChildrenDrawingOrderEnabled();
-+    }
-+    @Override
-+    protected int getChildDrawingOrder(int childCount, int i) {
-+        return app.upbox.style.StyleHooks.folderChildDrawingOrder(this, childCount, i);
-+    }
++    public void setUpboxDrawingOrderEnabled(boolean enabled) { setChildrenDrawingOrderEnabled(enabled); } public boolean isUpboxDrawingOrderEnabled() { return isChildrenDrawingOrderEnabled(); } // upbox: drawing order state
++    @Override protected int getChildDrawingOrder(int childCount, int i) { return app.upbox.style.StyleHooks.folderChildDrawingOrder(this, childCount, i); } // upbox: preview z-order
 +    // upbox: end
      @Override
      protected void onLayout(boolean changed, int l, int t, int r, int b) {
          Trace.beginSection("ShortcutAndWidgetConteiner#onLayout");
 diff --git a/src/com/android/launcher3/folder/FolderAnimationManager.java b/src/com/android/launcher3/folder/FolderAnimationManager.java
-index 41e06cff21..3c4d06c824 100644
+index 7aed03c561..7559ccafe7 100644
 --- a/src/com/android/launcher3/folder/FolderAnimationManager.java
 +++ b/src/com/android/launcher3/folder/FolderAnimationManager.java
-@@ -419,8 +419,21 @@ public class FolderAnimationManager implements FolderAnimationCreator {
+@@ -413,8 +413,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
              final int previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop + v.getPivotY() * (iconScale - folderScale)) // upbox: pivot-center scale anchor
                      / folderScale);
  
 -            final float xDistance = previewPosX - vLp.x;
 -            final float yDistance = previewPosY - vLp.y;
 +            // upbox: begin - exact preview target, fade, z-order and backdrops
-+            float[] upboxAligned = UpboxFolderCloseAnimation.alignLegacyIcon(
-+                    mFolder, mFolderIcon, v, i, numItemsInPreview);
-+            final float xDistance = upboxAligned != null
-+                    ? upboxAligned[0] : previewPosX - vLp.x;
-+            final float yDistance = upboxAligned != null
-+                    ? upboxAligned[1] : previewPosY - vLp.y;
-+            final float upboxScale = upboxAligned != null ? upboxAligned[2] : initialScale;
-+            if (upboxAligned != null && mIsOpening) {
-+                v.setScaleX(upboxScale);
-+                v.setScaleY(upboxScale);
-+            }
-+            UpboxFolderCloseAnimation.addLegacyIconAnimators(
-+                    mContext, animatorSet, mFolder, v, i, numItemsInPreview, mIsOpening);
++            float[] upboxAligned = UpboxFolderCloseAnimation.alignLegacyIconOrDefault(mFolder, mFolderIcon, v, i, numItemsInPreview, previewPosX - vLp.x, previewPosY - vLp.y, initialScale);
++            final float xDistance = upboxAligned[0]; final float yDistance = upboxAligned[1]; final float upboxScale = upboxAligned[2];
++            if (mIsOpening) { v.setScaleX(upboxScale); v.setScaleY(upboxScale); }
++            UpboxFolderCloseAnimation.addLegacyIconAnimators(mContext, animatorSet, mFolder, v, i, numItemsInPreview, mIsOpening);
 +            // upbox: end
  
              Animator translationX = getAnimator(v, View.TRANSLATION_X, xDistance, 0f);
              translationX.setInterpolator(previewItemInterpolator);
-@@ -430,7 +443,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
+@@ -424,7 +428,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
              translationY.setInterpolator(previewItemInterpolator);
              play(animatorSet, translationY);
  
@@ -72,7 +53,7 @@ index 41e06cff21..3c4d06c824 100644
              scaleAnimator.setInterpolator(previewItemInterpolator);
              play(animatorSet, scaleAnimator);
  
-@@ -456,8 +469,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
+@@ -450,8 +454,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                      if (mIsOpening) {
                          v.setTranslationX(xDistance);
                          v.setTranslationY(yDistance);
@@ -96,49 +77,16 @@ index 9b1451f2ef..116875eaef 100644
                  if (iconView instanceof BubbleTextView) {
                      mViewCache.recycleView(R.layout.folder_application, iconView);
 diff --git a/src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt b/src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt
-index 66a781bdb5..5a9dd5523a 100644
+index 66a781bdb5..7c4363f95b 100644
 --- a/src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt
 +++ b/src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt
-@@ -475,7 +475,11 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
+@@ -475,7 +475,8 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                      property = BubbleTextView.TEXT_ALPHA_PROPERTY,
                      view = titleText,
                  )
 -                if (!itemsInPreview.contains(icon)) {
-+                // upbox: begin - custom preview fade, z-order and backdrops
-+                val upboxAlphaHandled = UpboxFolderCloseAnimation.addIconAnimators(
-+                    context, animatorSet, iconData)
-+                // upbox: end
++                val upboxAlphaHandled = UpboxFolderCloseAnimation.addIconAnimators(context, animatorSet, iconData) // upbox: custom preview fade, z-order and backdrops
 +                if (!upboxAlphaHandled && !itemsInPreview.contains(icon)) { // upbox: custom alpha handled
                      playSpringAnimation(
                          context = context,
                          animatorSet = animatorSet,
-diff --git a/src/com/android/launcher3/folder/IconAnimationData.kt b/src/com/android/launcher3/folder/IconAnimationData.kt
-index 877d2c69ce..dcd7441d0c 100644
---- a/src/com/android/launcher3/folder/IconAnimationData.kt
-+++ b/src/com/android/launcher3/folder/IconAnimationData.kt
-@@ -115,17 +115,22 @@ data class IconAnimationData(
-                 val xDistance = (iconPositionX - iconLayoutParams.x).toFloat()
-                 val yDistance = (iconPositionY - iconLayoutParams.y).toFloat()
- 
-+                // upbox: begin - exact final preview target alignment
-+                val upboxAligned = UpboxFolderCloseAnimation.alignIcon(
-+                    folderAnimationData, folderIcon, currentIcon, i, numItemsOnPage,
-+                    xDistance, yDistance, initialIconScale)
-                 iconDataList.add(
-                     IconAnimationData(
-                         icon = currentIcon,
-                         iconDelay = iconDelay,
-                         itemsInPreview = itemsInPreview,
--                        xDistance = xDistance,
--                        yDistance = yDistance,
--                        initialIconScale = initialIconScale,
-+                        xDistance = upboxAligned?.get(0) ?: xDistance,
-+                        yDistance = upboxAligned?.get(1) ?: yDistance,
-+                        initialIconScale = upboxAligned?.get(2) ?: initialIconScale,
-                         isOpening = isOpening,
-                     )
-                 )
-+                // upbox: end
-                 if (isOpening) {
-                     iconDelay += ICON_DELAY_INCREMENT
-                 } else {

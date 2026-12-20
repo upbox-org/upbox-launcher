@@ -1,5 +1,5 @@
 diff --git a/build.gradle b/build.gradle
-index c0a2f89..5ba80ab 100644
+index cc6d423571..cb6a321263 100644
 --- a/build.gradle
 +++ b/build.gradle
 @@ -141,7 +141,7 @@ final def devReleaseName = ciBuild ? "Dev.(#${ciRunNumber})" : "Dev.(${buildComm
@@ -18,5 +18,5 @@ index c0a2f89..5ba80ab 100644
 -        versionCode 16_00_02_01_00
 +        versionCode Integer.parseInt(System.getenv("UPBOX_VERSION_CODE") ?: { throw new GradleException("UPBOX_VERSION_CODE is not set; build with scripts/build.sh") }()) // upbox: Wobblechair version code
          versionName "${versionDisplayName}"
-         applicationIdSuffix ".upbox" // upbox: install alongside official Lawnchair
          buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${versionDisplayName}\""
+         buildConfigField "String", "MAJOR_VERSION", "\"${majorVersion}\""

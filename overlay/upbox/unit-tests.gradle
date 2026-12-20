@@ -1,4 +1,20 @@
 // upbox: ported from Fugueti Launcher (fugueti/launcher) c08f34d1e1c0f4b29f6aa41b438b6c5f230b6005.
+android {
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+    sourceSets {
+        test {
+            java.srcDirs += ['upbox/testsrc']
+            kotlin.directories.add('upbox/testsrc')
+        }
+    }
+}
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
+    testImplementation 'androidx.test:core:1.7.0'
+}
 // The Refine plugin rewrites every jar on the classpath, which breaks the signature of the signed
 // jars Robolectric loads (Conscrypt, BouncyCastle). Unit tests get the pristine jars instead.
 // Set after evaluation (AGP fills the classpath late) and without task actions, so it also works
