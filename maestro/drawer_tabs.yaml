@@ -1,0 +1,98 @@
+appId: app.lawnchair.upbox
+---
+- launchApp
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- assertVisible: "Settings|Einstellungen"
+- tapOn: "App drawer|App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Drawer organization|Drawer-Organisation"
+    direction: DOWN
+- tapOn: "Drawer organization|Drawer-Organisation"
+- waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
+- runFlow:
+    when:
+      visible:
+        checked: true
+        rightOf: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+        above: "App tags|App-Tags"
+    commands:
+      - tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+      - waitForAnimationToEnd
+- tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+- waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
+- pressKey: back
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 92%
+    end: 50%, 12%
+    duration: 6000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/apps_list_view"
+- assertNotVisible:
+    id: ".*:id/tab_personal"
+- assertNotVisible:
+    id: ".*:id/tab_work"
+- takeScreenshot: drawer_tabs_mixed_on
+- tapOn:
+    id: ".*:id/input"
+- inputText: "Upbox Dummy 101"
+- waitForAnimationToEnd
+- assertVisible: "Upbox Dummy 101"
+- takeScreenshot: drawer_tabs_mixed_work_app
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- tapOn: "App drawer|App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Drawer organization|Drawer-Organisation"
+    direction: DOWN
+- tapOn: "Drawer organization|Drawer-Organisation"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        checked: true
+        rightOf: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+        above: "App tags|App-Tags"
+    commands:
+      - tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+      - waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
+- pressKey: back
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 92%
+    end: 50%, 12%
+    duration: 6000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/apps_list_view"
+- assertVisible:
+    id: ".*:id/tab_personal"
+- assertVisible:
+    id: ".*:id/tab_work"
+- takeScreenshot: drawer_tabs_off_restored
+- pressKey: home
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/workspace"

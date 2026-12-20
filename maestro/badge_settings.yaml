@@ -1,0 +1,64 @@
+appId: app.lawnchair.upbox
+---
+- launchApp
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- assertVisible: "Settings|Einstellungen"
+- tapOn: "General|Allgemein"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Notification badges|Benachrichtigungs-Badges"
+    direction: DOWN
+- tapOn: "Notification badges|Benachrichtigungs-Badges"
+- waitForAnimationToEnd
+- assertVisible: "Preview|Vorschau"
+- assertVisible: "Badge content|Badge-Inhalt"
+- tapOn: "Badge content|Badge-Inhalt"
+- waitForAnimationToEnd
+- tapOn: "Number|Zahl"
+- waitForAnimationToEnd
+- assertVisible: "Number|Zahl"
+- tapOn: "Badge shape|Badge-Form"
+- waitForAnimationToEnd
+- tapOn: "Rounded square|Abgerundetes Quadrat"
+- waitForAnimationToEnd
+- assertVisible: "Rounded square|Abgerundetes Quadrat"
+- scrollUntilVisible:
+    element:
+      text: "Badge border|Badge-Rahmen"
+    direction: DOWN
+- runFlow:
+    when:
+      visible: "^On .*|^An .*"
+    commands:
+      - tapOn: "Badge border|Badge-Rahmen"
+      - waitForAnimationToEnd
+- tapOn: "Badge border|Badge-Rahmen"
+- waitForAnimationToEnd
+- assertVisible: "^On .*|^An .*"
+- takeScreenshot: badge_settings_custom
+- tapOn: "Badge border|Badge-Rahmen"
+- waitForAnimationToEnd
+- assertVisible: "^Off .*no border around badges.*|^Aus .*kein Rahmen um Badges.*"
+- scrollUntilVisible:
+    element:
+      text: "Reset notification badge style to stock|Benachrichtigungs-Badge-Stil auf Original zurücksetzen"
+    direction: DOWN
+- tapOn: "Reset notification badge style to stock|Benachrichtigungs-Badge-Stil auf Original zurücksetzen"
+- waitForAnimationToEnd
+- assertVisible: "Restore stock notification badge styling\\?|Original-Stil der Benachrichtigungs-Badges wiederherstellen\\?"
+- tapOn: "OK"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Badge content|Badge-Inhalt"
+    direction: UP
+- assertVisible: "Dot only|Nur Punkt"
+- assertVisible: "Circle \\(stock\\)|Kreis \\(Original\\)"
+- takeScreenshot: badge_settings_reset

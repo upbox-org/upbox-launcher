@@ -1,0 +1,30 @@
+appId: app.lawnchair.upbox
+---
+- launchApp
+- pressKey: home
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/workspace"
+- assertVisible:
+    id: ".*:id/hotseat"
+- takeScreenshot: home_scroll_start
+- swipe:
+    start: 85%, 45%
+    end: 15%, 45%
+    duration: 500
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/workspace"
+- assertVisible:
+    id: ".*:id/folder_icon_name"
+- takeScreenshot: home_scroll_left
+- swipe:
+    start: 15%, 45%
+    end: 85%, 45%
+    duration: 500
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/workspace"
+- assertNotVisible:
+    id: ".*:id/folder_content"
+- takeScreenshot: home_scroll_right

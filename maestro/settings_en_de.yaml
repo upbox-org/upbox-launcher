@@ -1,0 +1,263 @@
+appId: app.lawnchair.upbox
+---
+- launchApp:
+    appId: com.android.settings
+- pressKey: back
+- pressKey: back
+- pressKey: back
+- launchApp:
+    appId: com.android.settings
+- waitForAnimationToEnd
+- tapOn:
+    text: "Search Settings"
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: ".*open_search_view_clear_button"
+    commands:
+      - tapOn:
+          id: ".*open_search_view_clear_button"
+- tapOn:
+    id: ".*open_search_view_edit_text"
+- eraseText: 100
+- inputText: "App languages"
+- waitForAnimationToEnd
+- tapOn:
+    id: "android:id/title"
+    text: "App languages"
+- waitForAnimationToEnd
+- tapOn: "App languages"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Wobblechair"
+    direction: DOWN
+- tapOn: "Wobblechair"
+- waitForAnimationToEnd
+- tapOn: "System default"
+- waitForAnimationToEnd
+- launchApp
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- assertVisible: "Settings"
+- assertVisible: "General"
+- takeScreenshot: settings_en_de_dashboard_en
+- tapOn: "General"
+- waitForAnimationToEnd
+- assertVisible: "Home screen rotation"
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "Home screen"
+- waitForAnimationToEnd
+- assertVisible: "Infinite scrolling"
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "At a Glance"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Cancel"
+    commands:
+      - tapOn: "Cancel"
+- assertVisible: "At a Glance"
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "Dock"
+- waitForAnimationToEnd
+- assertVisible: "Show dock"
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "App drawer"
+- waitForAnimationToEnd
+- assertVisible: "Layout"
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "Search bar"
+- waitForAnimationToEnd
+- assertVisible: "Search provider"
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "Folders"
+- waitForAnimationToEnd
+- assertVisible: "Folder style"
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "Gestures"
+- waitForAnimationToEnd
+- assertVisible: "One finger"
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "Recents screen"
+- waitForAnimationToEnd
+- assertVisible: "Recents provider status"
+- pressKey: back
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Backup and restore"
+    direction: DOWN
+- tapOn: "Backup and restore"
+- waitForAnimationToEnd
+- assertVisible: "Backup and restore"
+- pressKey: back
+- waitForAnimationToEnd
+- launchApp:
+    appId: com.android.settings
+- pressKey: back
+- pressKey: back
+- pressKey: back
+- launchApp:
+    appId: com.android.settings
+- waitForAnimationToEnd
+- tapOn:
+    text: "Search Settings"
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: ".*open_search_view_clear_button"
+    commands:
+      - tapOn:
+          id: ".*open_search_view_clear_button"
+- tapOn:
+    id: ".*open_search_view_edit_text"
+- eraseText: 100
+- inputText: "App languages"
+- waitForAnimationToEnd
+- tapOn:
+    id: "android:id/title"
+    text: "App languages"
+- waitForAnimationToEnd
+- tapOn: "App languages"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Wobblechair"
+    direction: DOWN
+- tapOn: "Wobblechair"
+- waitForAnimationToEnd
+- tapOn:
+    id: ".*:id/locale_search_menu"
+- tapOn: "Type language name"
+- inputText: "Deutsch"
+- waitForAnimationToEnd
+- tapOn:
+    id: ".*:id/locale"
+    text: "Deutsch"
+- waitForAnimationToEnd
+- tapOn:
+    id: ".*:id/locale"
+    text: "Deutschland"
+- waitForAnimationToEnd
+- launchApp
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
+- tapOn: "Home-Einstellungen"
+- waitForAnimationToEnd
+- assertVisible: "Einstellungen"
+- assertVisible: "Allgemein"
+- assertVisible: "Startbildschirm"
+- assertVisible: "App-Übersicht"
+- assertVisible: "Zuletzt verwendet"
+- takeScreenshot: settings_en_de_dashboard_de
+- tapOn: "Allgemein"
+- waitForAnimationToEnd
+- assertVisible: "Startbildschirm-Drehung"
+- takeScreenshot: settings_en_de_general_de
+- pressKey: back
+- waitForAnimationToEnd
+- tapOn: "App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Drawer-Organisation"
+    direction: DOWN
+- assertVisible: "Drawer-Organisation"
+- takeScreenshot: settings_en_de_drawer_de
+- pressKey: back
+- waitForAnimationToEnd
+- launchApp:
+    appId: com.android.settings
+- pressKey: back
+- pressKey: back
+- pressKey: back
+- launchApp:
+    appId: com.android.settings
+- waitForAnimationToEnd
+- tapOn:
+    text: "Search Settings"
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: ".*open_search_view_clear_button"
+    commands:
+      - tapOn:
+          id: ".*open_search_view_clear_button"
+- tapOn:
+    id: ".*open_search_view_edit_text"
+- eraseText: 100
+- inputText: "App languages"
+- waitForAnimationToEnd
+- tapOn:
+    id: "android:id/title"
+    text: "App languages"
+- waitForAnimationToEnd
+- tapOn: "App languages"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Wobblechair"
+    direction: DOWN
+- tapOn: "Wobblechair"
+- waitForAnimationToEnd
+- tapOn: "System default"
+- waitForAnimationToEnd
+- launchApp
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
+- tapOn: "Home settings"
+- waitForAnimationToEnd
+- assertVisible: "Settings"
+- assertVisible: "General"
+- takeScreenshot: settings_en_de_en_restored

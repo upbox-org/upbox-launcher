@@ -1,0 +1,44 @@
+appId: app.lawnchair.upbox
+---
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Recents provider status"
+    direction: UP
+- assertVisible: "Recents provider status"
+- scrollUntilVisible:
+    element:
+      text: "App icon quick strip"
+    direction: DOWN
+    centerElement: true
+- runFlow:
+    when:
+      visible:
+        checked: true
+        rightOf: "App icon quick strip"
+        above: "One-handed reach"
+    commands:
+      - tapOn: "App icon quick strip"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        checked: false
+        rightOf: "App icon quick strip"
+        above: "One-handed reach"
+    commands:
+      - tapOn: "App icon quick strip"
+      - waitForAnimationToEnd
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_icon_strip_overview

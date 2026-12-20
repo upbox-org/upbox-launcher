@@ -1,0 +1,80 @@
+appId: app.lawnchair.upbox
+---
+- launchApp
+- pressKey: home
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/folder_icon_name"
+- longPressOn:
+    id: ".*:id/folder_icon_name"
+- waitForAnimationToEnd
+- tapOn: "Customize folder|Ordner anpassen"
+- waitForAnimationToEnd
+- tapOn: "Grid|Raster"
+- waitForAnimationToEnd
+- tapOn: "OK"
+- waitForAnimationToEnd
+- tapOn:
+    id: ".*:id/folder_icon_name"
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/folder_content"
+- takeScreenshot: folder_open_close_grid_open
+- pressKey: back
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: ".*:id/folder_content"
+- assertVisible:
+    id: ".*:id/folder_icon_name"
+- takeScreenshot: folder_open_close_grid_closed
+- longPressOn:
+    id: ".*:id/folder_icon_name"
+- waitForAnimationToEnd
+- tapOn: "Customize folder|Ordner anpassen"
+- waitForAnimationToEnd
+- tapOn: "Stack|Stapel"
+- waitForAnimationToEnd
+- tapOn: "OK"
+- waitForAnimationToEnd
+- tapOn:
+    id: ".*:id/folder_icon_name"
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/folder_content"
+- takeScreenshot: folder_open_close_stack_open
+- pressKey: back
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: ".*:id/folder_content"
+- takeScreenshot: folder_open_close_stack_closed
+- longPressOn:
+    id: ".*:id/folder_icon_name"
+- waitForAnimationToEnd
+- tapOn: "Customize folder|Ordner anpassen"
+- waitForAnimationToEnd
+- tapOn: "First app only|Nur erste App"
+- waitForAnimationToEnd
+- tapOn: "OK"
+- waitForAnimationToEnd
+- tapOn:
+    id: ".*:id/folder_icon_name"
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/folder_content"
+- takeScreenshot: folder_open_close_first_app_open
+- pressKey: back
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: ".*:id/folder_content"
+- takeScreenshot: folder_open_close_first_app_closed
+- longPressOn:
+    id: ".*:id/folder_icon_name"
+- waitForAnimationToEnd
+- tapOn: "Customize folder|Ordner anpassen"
+- waitForAnimationToEnd
+- tapOn: "Use global preview|Globale Vorschau verwenden"
+- waitForAnimationToEnd
+- tapOn: "OK"
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/folder_icon_name"

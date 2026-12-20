@@ -18,6 +18,7 @@ overview and license see [README.md](../README.md).
 - [Resolving patch conflicts](#resolving-patch-conflicts)
 - [Emulator](#emulator)
   - [Testing Recents on the emulator](#testing-recents-on-the-emulator)
+  - [Maestro UI tests](#maestro-ui-tests)
 - [CI](#ci)
 - [Secrets](#secrets)
 - [Keystore backup](#keystore-backup)
@@ -32,7 +33,8 @@ This repo does not contain launcher source code of its own. `upstream.lock` pins
 | --- | --- |
 | `overlay/` | New files only: `upbox/src` (launcher code), `upbox/res` (resources), `upbox/res-branding` (localized Wobblechair branding overrides), `upbox/tests` (JVM tests), `upbox/third_party` (origin and license of Pixelarticons) and the bridge `platform_frameworks_libs_systemui/iconloaderlib/src/com/android/launcher3/icons/UpboxBadgeOverride.java` in the iconloaderlib submodule. |
 | `patches/` | Ordered patch stack `NNNN-topic.patch`, applied in filename order. Every changed line carries `upbox:` or sits inside a marked block. `patches/BUDGETS` limits number ranges and changed-line budgets. A patch may touch files in the `platform_frameworks_libs_systemui` submodule; it is applied there with `git apply -pN --3way` and stored as its own commit. |
-| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `test-release-version.sh`, `emu.sh` and shared helpers. |
+| `scripts/` | `apply.sh`, `update.sh`, `mkpatch.sh`, `patch-stats.sh`, `build.sh`, `test.sh`, `test-release-version.sh`, `emu.sh`, `emu-recents.sh` and shared helpers. |
+| `maestro/` | Maestro UI flows for home, drawer, folders, settings, badges and Recents, driven by `scripts/ui-test.sh`. |
 | `.github/workflows/` | Release build and weekly upstream check. |
 | `VERSION` | Next version without leading `v` (strict SemVer); may end in `-dev` on `dev`; a release tag `v<VERSION>` requires no `-dev`. |
 | `work/` | Throwaway checkout of the locked commit (gitignored). Never committed. |
@@ -636,6 +638,37 @@ UPBOX_AVD=upbox-recents ./scripts/emu.sh stop
 - `verify` prints PASS/FAIL for `config_recentsComponentName`, `MANAGE_ACTIVITY_TASKS: granted=true`, `codePath` under `/system_ext`, Wobblechair as HOME and an empty `logcat -b crash` buffer since boot.
 - `scripts/emu-recents-smoke.sh` checks gesture navigation and the active provider, opens Settings and swipes up to Overview ten times with `input swipe`, saving screenshots `overview-01.png` to `overview-10.png` in `out/emu-recents/`. It fails on a flat single-colour running-app card area or a launcher crash. Then it swipes to Home five times and checks that Overview reopens on the running-task page (`reopen-01.png` to `reopen-05.png`). It detects integrated Overview in `LawnchairLauncher` through `uiautomator` resource ids (`overview_panel`, `workspace`) and retries one ignored Overview swipe while Settings is still in the foreground. Finally it rewrites the launcher SharedPreferences for each info bar style (minimal, icons pill, bar meter, mini dashboard), the search and sort bar, the icon strip, all chrome combined, every non-standard layout style and a final Standard reset, saving a real swipe capture and Home cycle for each scenario as `out/emu-recents/scenario-*.png`.
 - `reset` removes the pushed files and reboots `upbox-recents` to the stock Recents provider.
+
+### Maestro UI tests
+
+Maestro CLI 2.14.0 is installed for user `dennis` outside the repository under `~/.maestro` (`~/.maestro/bin/maestro`). It runs with the installed OpenJDK 21.0.12.1 (Temurin), which satisfies Maestro's Java 17 or newer requirement. CLI analytics and telemetry are disabled with Maestro's documented opt-out `MAESTRO_CLI_NO_ANALYTICS=1` (see `https://docs.maestro.dev/maestro-cli/environment-variables`): the variable is exported in `~/.bashrc` and `~/.zshrc` and set again by `scripts/ui-test.sh`, which also sets `MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true`. `~/.maestro/analytics.json` records `"enabled": false`.
+
+```bash
+./scripts/ui-test.sh                    # upbox-test, all stock flows
+./scripts/ui-test.sh drawer_tabs        # one stock flow
+./scripts/ui-test.sh --recents          # upbox-recents, all Recents flows
+./scripts/ui-test.sh --recents recents_layouts
+```
+
+Without options the script boots `upbox-test` through `scripts/emu.sh`, installs `out/upbox-<upstream short sha>.apk` (or the newest `out/upbox-*.apk` when that file is absent) and runs the stock flows. With `--recents` it selects the same APK, rebuilds `out/upbox-recents-ksu-module.zip` when its embedded APK differs, runs `scripts/emu-recents.sh setup` and `verify`, and checks that `pm path app.lawnchair.upbox` points under `/system_ext/priv-app/Wobblechair/` (never `/data/app`). It prints `PASS` or `FAIL` for every flow, keeps going after a failure, exits nonzero if any flow failed and stops the emulator on exit, including failures. The script is not wired into `scripts/test.sh` because a full run takes several minutes.
+
+Output goes to `out/maestro/`: per-flow JUnit XML in `junit-<flow>.xml`, Maestro logs in `logs/<flow>.log`, raw Maestro artifacts in `artifacts/<flow>/` and normalized screenshot copies in `screens/<flow>/`. The stock flows expect the prepared `upbox-test` state with dummy apps (`./scripts/emu.sh dummyapps 100 --work 20`, work profile and the existing home-screen folder for `folder_open_close`) and the English system language. The Recents flows use the dummy apps `org.upbox.dummy.p001` to `p003` on the dedicated `upbox-recents` AVD.
+
+| Flow | What it exercises |
+| --- | --- |
+| `home_scroll` | Home screen horizontal swipes with workspace and hotseat assertions. |
+| `drawer_open_scroll_search` | Drawer open gesture, list scroll to `Upbox Dummy 077` and search for `Upbox Dummy 042` with the search bar at the top and at the bottom. Screenshot checks require a visible search pill in both positions. |
+| `drawer_tabs` | Mixed personal/work list toggled on and off, tab bar visibility and a work app search. |
+| `folder_open_close` | Folder long-press menu, preview styles Grid, Stack and First app only, opening and closing the folder for each style and restoring the global preview. |
+| `settings_en_de` | App locale switch through the system App language picker, the main settings pages in English, the dashboard, General and App drawer pages in German and returning to System default English. |
+| `badge_settings` | Notification badge content (Number), shape (Rounded square), border on/off and reset to stock. |
+| `recents_swipe_up` | Ten app-to-Overview swipes from dummy apps, checking Overview visibility on each swipe. A screenshot check rejects a flat blank running-app card. |
+| `recents_home_return` | Overview, swipe home, relaunch the app and reopen Overview on the running-task page, with a blank-card screenshot check. |
+| `recents_layouts` | Carousel, Card fan, Compact stack, Vertical stack and Miniature grid on Overview, then Standard restores the stock cards. |
+| `recents_icon_strip` | Enables the App icon quick strip and checks from the UI hierarchy that its bounds sit in the lower half above the navigation bar and not at y=0. |
+| `recents_search_ime` | Enables the search and sort bar, taps the search field and requires the IME to be visible (`mInputShown=true`). |
+
+A flow that fails a UI assertion, a screenshot check or an emulator state check is reported as `FAIL` with its screenshot path; flows are not weakened to hide app bugs.
 
 ## CI
 

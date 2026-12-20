@@ -1,0 +1,132 @@
+appId: app.lawnchair.upbox
+---
+- launchApp
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- assertVisible: "Settings|Einstellungen"
+- tapOn: "App drawer|App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Search bar at the bottom|Suchleiste unten"
+    direction: DOWN
+    centerElement: true
+- runFlow:
+    when:
+      visible:
+        checked: true
+        rightOf: "Search bar at the bottom|Suchleiste unten"
+        above: "Privacy screen for hidden apps|Sichtschutz für versteckte Apps"
+    commands:
+      - tapOn: "Search bar at the bottom|Suchleiste unten"
+      - waitForAnimationToEnd
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 92%
+    end: 50%, 12%
+    duration: 6000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/apps_list_view"
+- takeScreenshot: drawer_open_scroll_search_top_drawer
+- scrollUntilVisible:
+    element:
+      text: "Upbox Dummy 077"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: drawer_open_scroll_search_top_scrolled
+- tapOn:
+    id: ".*:id/input"
+- inputText: "Upbox Dummy 042"
+- waitForAnimationToEnd
+- assertVisible: "Upbox Dummy 042"
+- takeScreenshot: drawer_open_scroll_search_top_results
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- tapOn: "App drawer|App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Search bar at the bottom|Suchleiste unten"
+    direction: DOWN
+    centerElement: true
+- runFlow:
+    when:
+      visible:
+        checked: false
+        rightOf: "Search bar at the bottom|Suchleiste unten"
+        above: "Privacy screen for hidden apps|Sichtschutz für versteckte Apps"
+    commands:
+      - tapOn: "Search bar at the bottom|Suchleiste unten"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible:
+        checked: true
+        rightOf: "Search bar at the bottom|Suchleiste unten"
+        above: "Privacy screen for hidden apps|Sichtschutz für versteckte Apps"
+    commands:
+      - tapOn: "Search bar at the bottom|Suchleiste unten"
+      - waitForAnimationToEnd
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 92%
+    end: 50%, 12%
+    duration: 6000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/apps_list_view"
+- takeScreenshot: drawer_open_scroll_search_bottom_drawer
+- scrollUntilVisible:
+    element:
+      text: "Upbox Dummy 077"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: drawer_open_scroll_search_bottom_scrolled
+- tapOn:
+    id: ".*:id/input"
+- inputText: "Upbox Dummy 042"
+- waitForAnimationToEnd
+- assertVisible: "Upbox Dummy 042"
+- takeScreenshot: drawer_open_scroll_search_bottom_results
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- tapOn: "App drawer|App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Search bar at the bottom|Suchleiste unten"
+    direction: DOWN
+    centerElement: true
+- runFlow:
+    when:
+      visible:
+        checked: true
+        rightOf: "Search bar at the bottom|Suchleiste unten"
+        above: "Privacy screen for hidden apps|Sichtschutz für versteckte Apps"
+    commands:
+      - tapOn: "Search bar at the bottom|Suchleiste unten"
+      - waitForAnimationToEnd
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/workspace"

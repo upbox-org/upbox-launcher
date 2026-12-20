@@ -1,0 +1,173 @@
+appId: app.lawnchair.upbox
+---
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Recents provider status"
+    direction: UP
+- assertVisible: "Recents provider status"
+- scrollUntilVisible:
+    element:
+      text: "Layout style"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Layout style"
+- waitForAnimationToEnd
+- tapOn: "Carousel"
+- waitForAnimationToEnd
+- assertVisible: "Carousel"
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_layouts_carousel
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Recents provider status"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      text: "Layout style"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Layout style"
+- waitForAnimationToEnd
+- tapOn: "Card fan"
+- waitForAnimationToEnd
+- assertVisible: "Card fan"
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_layouts_card_fan
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Recents provider status"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      text: "Layout style"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Layout style"
+- waitForAnimationToEnd
+- tapOn: "Compact stack"
+- waitForAnimationToEnd
+- assertVisible: "Compact stack"
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_layouts_compact_stack
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Recents provider status"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      text: "Layout style"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Layout style"
+- waitForAnimationToEnd
+- tapOn: "Vertical stack"
+- waitForAnimationToEnd
+- assertVisible: "Vertical stack"
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_layouts_vertical_stack
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Recents provider status"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      text: "Layout style"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Layout style"
+- waitForAnimationToEnd
+- tapOn: "Miniature grid"
+- waitForAnimationToEnd
+- assertVisible: "Miniature grid"
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_layouts_mini_grid
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Recents provider status"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      text: "Layout style"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Layout style"
+- waitForAnimationToEnd
+- tapOn: "Standard"
+- waitForAnimationToEnd
+- assertVisible: "Standard"
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_layouts_standard_restored

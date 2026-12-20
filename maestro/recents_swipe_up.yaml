@@ -1,0 +1,132 @@
+appId: app.lawnchair.upbox
+---
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_01
+- launchApp:
+    appId: org.upbox.dummy.p002
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_02
+- launchApp:
+    appId: org.upbox.dummy.p003
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_03
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_04
+- launchApp:
+    appId: org.upbox.dummy.p002
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_05
+- launchApp:
+    appId: org.upbox.dummy.p003
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_06
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_07
+- launchApp:
+    appId: org.upbox.dummy.p002
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_08
+- launchApp:
+    appId: org.upbox.dummy.p003
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_09
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- takeScreenshot: recents_swipe_up_10
