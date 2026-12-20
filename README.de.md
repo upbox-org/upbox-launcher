@@ -6,6 +6,17 @@ Ein Großteil des Codes ist KI-generiert; Änderungen werden vor einem Release g
 
 English version: [README.md](README.md)
 
+## Inhalt
+
+- [Überblick](#überblick)
+- [Funktionen](#funktionen)
+- [Screenshots](#screenshots)
+- [Installation](#installation)
+- [Recents-Anbieter (Root erforderlich)](#recents-anbieter-root-erforderlich)
+- [Lokal bauen](#lokal-bauen)
+- [Dokumentation](#dokumentation)
+- [Credits & Lizenz](#credits--lizenz)
+
 ## Überblick
 
 Wobblechair erweitert Lawnchair, ohne den Upstream-Quellbaum direkt umzuschreiben: `upstream.lock` pinnt den Basis-Commit, neue Funktionen liegen in `overlay/` und `patches/` enthält nur kleine, markierte `upbox:`-Hooks, damit Upstream-Updates überschaubar bleiben.
@@ -81,13 +92,19 @@ Wobblechair bringt unter [`tools/kernelsu/upbox_recents`](tools/kernelsu/upbox_r
 
 2. **Installieren und neu starten:** Ein eventuell altes `quickswitch`-Modul entfernen, das Modul-ZIP im KernelSU-Next-Manager (oder per `ksud module install`) installieren und neu starten.
 3. **Modul-Aushängen deaktivieren:** Im KernelSU-Next-Manager das benutzerdefinierte App-Profil für `app.lawnchair.upbox` öffnen, **Module aushängen (Umount modules)** deaktivieren und bei Bedarf noch einmal neu starten, falls Wobblechair noch nicht als aktiv gemeldet wird.
-4. **`/data/app/`-Update-Schatten entfernen (beim Wechsel von einer normalen APK-Installation):** `adb shell pm path app.lawnchair.upbox` prüfen. Die Ausgabe muss auf `/system_ext/priv-app/Wobblechair/Wobblechair.apk` zeigen. Zeigt sie auf `/data/app/...`, zuerst ein Backup anlegen, `adb shell su -c 'pm uninstall-system-updates app.lawnchair.upbox'` ausführen und neu starten.
+4. **`/data/app/`-Update-Schatten entfernen (beim Wechsel von einer normalen APK-Installation):** `adb shell pm path app.lawnchair.upbox` prüfen. Die Ausgabe muss auf `/system_ext/priv-app/Wobblechair/Wobblechair.apk` zeigen. Zeigt sie auf `/data/app/...`, zuerst ein Backup anlegen, `adb shell "su -c 'pm uninstall-system-updates app.lawnchair.upbox'"` ausführen und neu starten.
 5. **Prüfen:**
    - **KernelSU-Next:** Die Modulbeschreibung zeigt `[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted`; über **Action** lässt sich der Live-Status abrufen.
    - **Wobblechair:** Unter **Einstellungen > Zuletzt verwendet** meldet die Statuskarte **Aktiv** und schaltet alle Recents-Optionen frei.
    - **Host (ADB):** `./tools/kernelsu/upbox_recents/verify-device.sh [pfad/zu/wobblechair.apk]` ausführen.
 
 Fehlerbehebung, Update-Ablauf und Rettungswege (Kill-Switch, KernelSU Safe Mode) sind in [tools/kernelsu/upbox_recents/README.md](tools/kernelsu/upbox_recents/README.md) beschrieben.
+
+> **Warnung: KernelSU-Next setzt das App-Profil zurück.** Nach `pm uninstall`, `pm uninstall-system-updates`, einem Downgrade oder einer Neuinstallation setzt KernelSU-Next das App-Profil von `app.lawnchair.upbox` zurück und schaltet **Module aushängen (Umount modules)** wieder ein.
+>
+> - **Symptom:** Endlosschleife beim Start mit `NullPointerException ... Resources.getConfiguration()` in `ConfigurationController.updateLocaleListFromAppContext`, weil `/system_ext/priv-app/Wobblechair` für den Prozess nicht eingebunden ist.
+> - **Wiederherstellung:** `adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1` ausführen (öffnet KernelSU-Next, wenn der Startbildschirm defekt ist), **Superuser > Wobblechair > Custom > Module aushängen (Umount modules)** auf OFF stellen und danach `adb shell am force-stop app.lawnchair.upbox` ausführen.
+> - Keine reguläre `/data/app`-APK über die Modul-Kopie installieren (erzeugt einen Updated-System-App-Schatten); mit `adb shell pm uninstall-system-updates app.lawnchair.upbox` entfernen und das Profil danach erneut prüfen.
 
 ## Lokal bauen
 

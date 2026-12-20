@@ -24,6 +24,8 @@ case ${1:-} in
         ;;
 esac
 
+python3 "$ROOT_DIR/scripts/check-docs.py"
+
 "$ROOT_DIR/scripts/test-release-version.sh"
 
 [[ -d $WORK_DIR/upbox/tests ]] ||

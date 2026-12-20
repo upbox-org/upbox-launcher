@@ -193,12 +193,14 @@ Follow these steps on the host and device in order.
    ```bash
    adb push out/upbox-recents-ksu-module.zip /data/local/tmp/upbox-recents-ksu-module.zip
 
-   adb shell su -c 'ksud module list'
-   adb shell su -c 'ksud module uninstall quickswitch'
-   adb shell su -c 'ksud module uninstall upbox_recents_overlay'
-   adb shell su -c 'rm -f /data/resource-cache/overlays.list'
-   adb shell su -c 'find /data/resource-cache -name "*QuickSwitchOverlay*" -exec rm -rf {} +'
-   adb shell su -c 'ksud module install /data/local/tmp/upbox-recents-ksu-module.zip'
+   adb shell "su -c 'ksud module list'"
+   adb shell "su -c 'ksud module uninstall quickswitch'"
+   adb shell "su -c 'ksud module uninstall upbox_recents_overlay'"
+   adb shell "su -c 'rm -f /data/resource-cache/overlays.list'"
+   adb shell su <<'EOF'
+   find /data/resource-cache -name "*QuickSwitchOverlay*" -exec rm -rf {} +
+   EOF
+   adb shell "su -c 'ksud module install /data/local/tmp/upbox-recents-ksu-module.zip'"
    adb shell su -c reboot
    ```
 
@@ -221,6 +223,12 @@ Follow these steps on the host and device in order.
    adb shell rm -f /data/local/tmp/upbox-recents-ksu-module.zip
    ```
 
+> **Warning: KernelSU-Next resets the app profile.** After `pm uninstall`, `pm uninstall-system-updates`, a downgrade or a reinstall, KernelSU-Next resets the `app.lawnchair.upbox` app profile and turns **Umount modules** back on.
+>
+> - **Symptom:** startup crash loop with `NullPointerException ... Resources.getConfiguration()` in `ConfigurationController.updateLocaleListFromAppContext`, because `/system_ext/priv-app/Wobblechair` is unmounted for the process.
+> - **Recovery:** run `adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1` (opens KernelSU-Next when Home is broken), set **Superuser > Wobblechair > Custom > Umount modules** to OFF, then run `adb shell am force-stop app.lawnchair.upbox`.
+> - Do not install a regular `/data/app` APK over the module copy (creates an updated-system-app shadow); remove it with `adb shell pm uninstall-system-updates app.lawnchair.upbox`, then re-check the profile.
+
 ## KernelSU-Next custom profile
 
 In KernelSU-Next Manager open the app profile for `app.lawnchair.upbox` and set `Umount modules` to
@@ -239,7 +247,7 @@ same `versionCode` shadows `/system_ext/priv-app/Wobblechair/Wobblechair.apk` as
 2. Remove the update shadow manually and reboot:
 
    ```bash
-   adb shell su -c 'pm uninstall-system-updates app.lawnchair.upbox'
+   adb shell "su -c 'pm uninstall-system-updates app.lawnchair.upbox'"
    adb shell su -c reboot
    ```
 
@@ -301,7 +309,7 @@ adb shell cmd overlay lookup android android:string/config_recentsComponentName
 #       component or an error.
 
 # 3. Privileged task permission.
-adb shell dumpsys package app.lawnchair.upbox | grep MANAGE_ACTIVITY_TASKS
+adb shell dumpsys package app.lawnchair.upbox | grep 'MANAGE_ACTIVITY_TASKS: granted'
 # PASS: the output line contains granted=true.
 # FAIL: granted=false or no line.
 
@@ -344,7 +352,7 @@ reinstall it:
 ./tools/kernelsu/upbox_recents/build-module.sh out/upbox-<shortsha>.apk
 
 adb push out/upbox-recents-ksu-module.zip /data/local/tmp/upbox-recents-ksu-module.zip
-adb shell su -c 'ksud module install /data/local/tmp/upbox-recents-ksu-module.zip'
+adb shell "su -c 'ksud module install /data/local/tmp/upbox-recents-ksu-module.zip'"
 adb shell su -c reboot
 ```
 
@@ -368,41 +376,42 @@ All rescue paths take effect at boot and need a reboot unless noted.
 This disables the whole module, including the system_ext priv-app copy, XMLs and post-fs-data script:
 
 ```bash
-adb shell su -c 'ksud module disable upbox_recents'
+adb shell "su -c 'ksud module disable upbox_recents'"
 # Equivalent without ksud:
-adb shell su -c 'touch /data/adb/modules/upbox_recents/disable'
+adb shell "su -c 'touch /data/adb/modules/upbox_recents/disable'"
 adb shell su -c reboot
 ```
 
 Re-enable later:
 
 ```bash
-adb shell su -c 'ksud module enable upbox_recents'
-# Or: adb shell su -c 'rm /data/adb/modules/upbox_recents/disable'
+adb shell "su -c 'ksud module enable upbox_recents'"
+# Or: adb shell "su -c 'rm /data/adb/modules/upbox_recents/disable'"
 adb shell su -c reboot
 ```
 
 ### 2. Kill switch
 
-The kill switch skips only the tmpfs overlay bind mount in `post-fs-data.sh`. The framework then
-uses the stock Recents component; the systemless priv-app and XMLs remain mounted until the module
-is disabled or removed:
+The kill switch `/data/local/tmp/upbox-recents-off` only skips the overlay bind mount in
+`post-fs-data.sh`: the systemless priv-app copy and permission XMLs stay mounted, and the framework
+uses the stock Recents component. The disable file `/data/adb/modules/upbox_recents/disable`
+disables the whole module. Delete any leftover kill switch before installing or re-enabling the
+module; otherwise the log only shows `SKIP` (`customize.sh` clears it during an explicit reinstall).
 
 ```bash
-adb shell su -c 'touch /data/local/tmp/upbox-recents-off'
+adb shell "su -c 'touch /data/local/tmp/upbox-recents-off'"
 adb shell su -c reboot
 ```
 
 With the file present, the log shows `SKIP: kill switch /data/local/tmp/upbox-recents-off present`,
 `module.prop` `description=` becomes
 `[SKIP] Kill switch /data/local/tmp/upbox-recents-off present`, and the script exits 0 before
-creating the tmpfs or bind mount. Explicitly reinstalling the module clears a stale kill switch
-through `customize.sh` and prints a `ui_print` notice. Creating the file after installation still
-works for rescue; create it again after a reinstall (before the reboot) or disable the module if
-the overlay should stay off. Re-enable later:
+creating the tmpfs or bind mount. Creating the file after installation still works for rescue;
+create it again after a reinstall (before the reboot) or disable the module if the overlay should
+stay off. Re-enable later:
 
 ```bash
-adb shell su -c 'rm /data/local/tmp/upbox-recents-off'
+adb shell "su -c 'rm /data/local/tmp/upbox-recents-off'"
 adb shell su -c reboot
 ```
 
@@ -413,9 +422,9 @@ boot as prompted, typically three volume down presses) so modules are not loaded
 disable file or remove the module. Reboot normally afterwards:
 
 ```bash
-adb shell su -c 'touch /data/adb/modules/upbox_recents/disable'
+adb shell "su -c 'touch /data/adb/modules/upbox_recents/disable'"
 # Or use the kill switch:
-adb shell su -c 'touch /data/local/tmp/upbox-recents-off'
+adb shell "su -c 'touch /data/local/tmp/upbox-recents-off'"
 adb shell su -c reboot
 ```
 

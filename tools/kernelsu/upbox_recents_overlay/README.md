@@ -114,7 +114,7 @@ adb shell cmd overlay lookup android android:string/config_recentsComponentName
 # FAIL: any other component or an error.
 
 # 3. Permission check: MANAGE_ACTIVITY_TASKS must be granted to Wobblechair.
-adb shell dumpsys package app.lawnchair.upbox | grep MANAGE_ACTIVITY_TASKS
+adb shell dumpsys package app.lawnchair.upbox | grep 'MANAGE_ACTIVITY_TASKS: granted'
 # PASS: the line contains granted=true.
 # FAIL: granted=false or no line.
 

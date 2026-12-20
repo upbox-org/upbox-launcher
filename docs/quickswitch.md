@@ -454,7 +454,7 @@ reboot
 Equivalent one-liners via adb:
 
 ```bash
-adb shell su -c '/data/adb/modules/quickswitch/quickswitch --ch=app.lawnchair.upbox'
+adb shell "su -c '/data/adb/modules/quickswitch/quickswitch --ch=app.lawnchair.upbox'"
 adb shell su -c reboot
 ```
 
@@ -467,7 +467,7 @@ script leaves other launchers untouched]**. After reboot, verify overlay/state (
 are **unknown until tested**):
 
 ```bash
-adb shell su -c 'cmd overlay list' | grep -i QuickSwitch   # expect QuickSwitchOverlay listed/enabled
+adb shell "su -c 'cmd overlay list'" | grep -i QuickSwitch   # expect QuickSwitchOverlay listed/enabled
 adb logcat -d | grep -E 'LawnchairApp|QuickSwitch'        # check for "disabling recents" logs
 ```
 
@@ -494,23 +494,23 @@ QuickSwitch script after disabling if you want it to stay disabled.
 
 ```bash
 # Reset provider (removes overlay, privapp copy, hidden-api/permission XML, overlay cache)
-adb shell su -c '/data/adb/modules/quickswitch/quickswitch --reset'
+adb shell "su -c '/data/adb/modules/quickswitch/quickswitch --reset'"
 adb shell su -c reboot
 
 # Disable module via ksud (creates /data/adb/modules/quickswitch/disable)
-adb shell su -c 'ksud module disable quickswitch'
+adb shell "su -c 'ksud module disable quickswitch'"
 adb shell su -c reboot
 
 # Alternative without ksud: create the disable file directly, then reboot
-adb shell su -c 'touch /data/adb/modules/quickswitch/disable'
+adb shell "su -c 'touch /data/adb/modules/quickswitch/disable'"
 adb shell su -c reboot
 
 # Re-enable later (or: su -c 'rm /data/adb/modules/quickswitch/disable')
-adb shell su -c 'ksud module enable quickswitch'
+adb shell "su -c 'ksud module enable quickswitch'"
 adb shell su -c reboot
 
 # Uninstall module (marks removal; uninstall.sh resets provider on removal)
-adb shell su -c 'ksud module uninstall quickswitch'
+adb shell "su -c 'ksud module uninstall quickswitch'"
 adb shell su -c reboot
 ```
 
@@ -732,26 +732,26 @@ logs must never be committed or shared unreviewed.
    adb shell pm path app.lawnchair.upbox
    adb shell getprop ro.build.version.sdk
    adb shell getprop ro.build.fingerprint
-   adb shell su -c 'ksud module list'
-   adb shell su -c 'cmd overlay list | grep -i QuickSwitch'
+   adb shell "su -c 'ksud module list'"
+   adb shell "su -c 'cmd overlay list | grep -i QuickSwitch'"
    adb shell ls -la /sdcard/Documents/quickswitch/ 2>/dev/null
    ```
    If `/sdcard/Documents/quickswitch/` still holds logs from the failed 2026-12-16 attempt, copy
    them off and inspect them (QuickSwitch copies module logs there on invocation).
 5. **Activate:**
    ```bash
-   adb shell su -c '/data/adb/modules/quickswitch/quickswitch --ch=app.lawnchair.upbox'
+   adb shell "su -c '/data/adb/modules/quickswitch/quickswitch --ch=app.lawnchair.upbox'"
    adb shell su -c reboot
    ```
    Keep capture running/restart it when adb reconnects; let the system boot and watch the log for
    the first fatal exception. If the phone becomes unusable, stop and roll back immediately:
    ```bash
    # Rollback option A: disable the module via ksud
-   adb shell su -c 'ksud module disable quickswitch'
+   adb shell "su -c 'ksud module disable quickswitch'"
    adb shell su -c reboot
 
    # Rollback option B: create the disable file directly
-   adb shell su -c 'touch /data/adb/modules/quickswitch/disable'
+   adb shell "su -c 'touch /data/adb/modules/quickswitch/disable'"
    adb shell su -c reboot
    ```
    (`/data/adb/modules/quickswitch/quickswitch --reset` also removes overlay/privapp copy/allowlists;
