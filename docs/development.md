@@ -424,6 +424,7 @@ Together 35 changed lines (budget 40). The `managed_by_lawnchair` string reads `
 ## Patch stack
 
 Rule: agents must STOP and report instead of raising a budget. Only Dennis raises budgets.
+Rule: every added patch line is at most 160 characters; never squash logic into one line to fit a budget.
 
 Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is authoritative; they are applied lexicographically. One topic may have multiple patches (`0010-badge-drawable`, `0011-badge-...`). Each patch may change any upstream file, even if other patches already touched the same file.
 

@@ -76,7 +76,7 @@ index b7acd29795..9fe96a8908 100644
                      }
                      return new Intent[]{intentForUri};
 -                }, TAG, exceptionCallback);
-+                }, TAG, () -> { app.upbox.recents.RecentsActionFeedback.showShareFailed(mContext); if (exceptionCallback != null) exceptionCallback.run(); }); // upbox: share failure feedback
++                }, TAG, () -> app.upbox.recents.RecentsActionFeedback.shareFailed(mContext, exceptionCallback)); // upbox: share failure
          });
      }
  
@@ -87,7 +87,7 @@ index b7acd29795..9fe96a8908 100644
 -        ImageActionUtils.saveScreenshot(mSystemUiProxy, screenshot, screenshotBounds, visibleInsets,
 -                task);
 +        if (!app.upbox.recents.RecentsActionFeedback.beginScreenshot(mContext, screenshot, mSystemUiProxy.isActive())) return; // upbox: readiness feedback
-+        if (!ImageActionUtils.saveScreenshot(mSystemUiProxy, screenshot, screenshotBounds, visibleInsets, task)) app.upbox.recents.RecentsActionFeedback.showScreenshotNotReady(mContext); // upbox: screenshot failure feedback
++        UpboxImageActionHooks.saveScreenshot(this, screenshot, screenshotBounds, visibleInsets, task); // upbox: screenshot feedback
      }
  
      /**
@@ -103,7 +103,7 @@ index 768be8f141..d4f2d1d95c 100644
 -        executeWithErrorLog({ "Failed call takeScreenshot" }) {
 -            systemUiProxy?.takeScreenshot(request)
 -        }
-+    fun takeScreenshot(request: ScreenshotRequest): Boolean = systemUiProxy?.let { runCatching { it.takeScreenshot(request) }.onFailure { e -> Log.w(TAG, "Failed call takeScreenshot", e) }.isSuccess } ?: false // upbox: report failure to caller
++    fun takeScreenshot(request: ScreenshotRequest): Boolean = UpboxSystemUiHooks.takeScreenshot(systemUiProxy, request, TAG) // upbox: report failure
  
      fun expandNotificationPanel() =
          executeWithErrorLog({ "Failed call expandNotificationPanel" }) {
@@ -115,7 +115,7 @@ index c5191d72c9..be2fd54b5c 100644
           */
          @SuppressLint("NewApi")
          protected void saveScreenshot(Task task) {
-+            if (getThumbnail() == null && app.upbox.recents.RecentsActionFeedback.showPreviewNotReady(mTaskContainer.getTaskView().getContext())) return; // upbox: feedback for missing preview
++            if (getThumbnail() == null && app.upbox.recents.RecentsActionFeedback.showPreviewNotReady(mTaskContainer.getTaskView())) return; // upbox:
              if (isRealSnapshot()) {
                  mImageApi.saveScreenshot(getThumbnail(),
                          getTaskSnapshotBounds(), getTaskSnapshotInsets(), task.key);
@@ -174,7 +174,7 @@ index 49feb2a49e..4ebda091c2 100644
          // Determine device posture.
          mInfo = info;
 -        boolean isTaskBarEnabled = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableTaskbarOnPhone());
-+        boolean isTaskBarEnabled = !mDeviceProperties.isPhone() && PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableTaskbarOnPhone()); // upbox: disable experimental phone taskbar in v0.2.0
++        boolean isTaskBarEnabled = UpboxDeviceProfileHooks.isTaskbarEnabled(mDeviceProperties.isPhone(), preferenceManager2); // upbox: no phone taskbar
          boolean taskbarOrBubbleBarOnPhones = enableTinyTaskbar()
                  || (enableBubbleBar() && enableBubbleBarOnPhones());
          // LC-TODO: Maybe we hook this up with taskbarOrBubbleBarOnPhones next time

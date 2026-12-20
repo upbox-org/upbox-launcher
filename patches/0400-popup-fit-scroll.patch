@@ -28,7 +28,7 @@ index f938c11e3d..5171220b0c 100644
          }
          // Stop sending touch events to deep shortcut views if user moved beyond touch slop.
 -        return squaredHypot(mInterceptTouchDown.x - ev.getX(), mInterceptTouchDown.y - ev.getY())
-+        return !UpboxPopupHooks.hasScrollingContainer(this) && squaredHypot(mInterceptTouchDown.x - ev.getX(), mInterceptTouchDown.y - ev.getY()) // upbox: let a scrollable menu scroll
++        return !UpboxPopupHooks.hasScrollingContainer(this) && squaredHypot(mInterceptTouchDown.x - ev.getX(), mInterceptTouchDown.y - ev.getY()) // upbox:
                  > squaredTouchSlop(getContext());
      }
  

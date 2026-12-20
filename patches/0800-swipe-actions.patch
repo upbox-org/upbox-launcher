@@ -7,7 +7,7 @@ index 52c2a86c93..47315cda30 100644
      inner class GestureListener : SimpleOnGestureListener() {
  
 -        private fun shouldReactToSwipe(diff: Float, velocity: Float): Boolean = abs(diff) > SWIPE_THRESHOLD && abs(velocity) > SWIPE_VELOCITY_THRESHOLD
-+        private fun shouldReactToSwipe(diff: Float, velocity: Float): Boolean = app.upbox.actions.model.ItemSwipeDisambiguation.reactsToSwipe(diff, velocity) // upbox: shared swipe thresholds
++        private fun shouldReactToSwipe(diff: Float, velocity: Float): Boolean = app.upbox.gestures.UpboxGestureHooks.reactsToSwipe(diff, velocity) // upbox:
  
          override fun onScroll(
              e1: MotionEvent?,

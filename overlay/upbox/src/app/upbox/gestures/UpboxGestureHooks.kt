@@ -23,4 +23,8 @@ object UpboxGestureHooks {
         (launcher as? app.lawnchair.LawnchairLauncher)
             ?.let { UpboxGestureManager.get(it).noteEmptySpaceDown(eventTime) }
     }
+
+    @JvmStatic
+    fun reactsToSwipe(diff: Float, velocity: Float): Boolean =
+        app.upbox.actions.model.ItemSwipeDisambiguation.reactsToSwipe(diff, velocity)
 }

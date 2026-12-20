@@ -2,12 +2,15 @@
 package app.upbox.style
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.UpboxBadgeStyle
 import app.lawnchair.ui.preferences.navigation.UpboxFolderStyle
 import app.lawnchair.ui.preferences.navigation.UpboxIconSettings
@@ -26,6 +29,15 @@ fun UpboxIconSettingsGroup(onClose: () -> Unit) {
             },
         )
     }
+}
+
+@Composable
+fun UpboxShapeScreen(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    PreferenceLayout(
+        label = stringResource(id = R.string.icon_shape_label),
+        backArrowVisible = !LocalIsExpandedScreen.current,
+        modifier = modifier,
+    ) { content() }
 }
 
 @Composable

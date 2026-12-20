@@ -226,7 +226,7 @@ public final class UpboxFolderCloseAnimation {
         for (ViewGroup container : containers) {
             DrawOrderState state = DRAW_ORDER.remove(container);
             if (state != null && container instanceof ShortcutAndWidgetContainer shortcuts) {
-                shortcuts.setUpboxDrawingOrderEnabled(state.previousEnabled);
+                shortcuts.setOrder(state.previousEnabled);
             }
         }
         SESSIONS.remove(animatorSet);
@@ -242,9 +242,9 @@ public final class UpboxFolderCloseAnimation {
             existing.order = null;
             return;
         }
-        boolean previous = container.isUpboxDrawingOrderEnabled();
+        boolean previous = container.isOrder();
         DRAW_ORDER.put(container, new DrawOrderState(folder, style, count, previous));
-        container.setUpboxDrawingOrderEnabled(true);
+        container.setOrder(true);
     }
 
     public static int childDrawingOrder(ViewGroup container, int childCount, int i) {
@@ -615,7 +615,7 @@ public final class UpboxFolderCloseAnimation {
         canvas.translate(bounds.left, bounds.top);
         canvas.scale(clipScaleX, clipScaleY);
         canvas.translate(-background.basePreviewOffsetX, -background.basePreviewOffsetY);
-        icon.drawUpboxBadge(canvas, scale, alpha);
+        icon.drawBadge(canvas, scale, alpha);
         canvas.restoreToCount(save);
     }
 

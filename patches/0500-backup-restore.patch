@@ -6,7 +6,7 @@ index 2862a87c26..a868a5466e 100644
      }
  
      suspend fun restore(selectedContents: Int) {
-+        if (app.upbox.backup.UpboxBackupHooks.handlesRestore()) { app.upbox.backup.UpboxBackupHooks.restore(context, uri, info, selectedContents); return } // upbox: overlay backup restore
++        if (app.upbox.backup.UpboxBackupHooks.handleRestore(context, uri, info, selectedContents)) return // upbox: overlay backup restore
          val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
          val contents = selectedContents and info.contents
          if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
@@ -47,14 +47,13 @@ diff --git a/src/com/android/launcher3/provider/RestoreDbTask.java b/src/com/and
 index 536faf684d..3eae5cdb98 100644
 --- a/src/com/android/launcher3/provider/RestoreDbTask.java
 +++ b/src/com/android/launcher3/provider/RestoreDbTask.java
-@@ -257,14 +257,16 @@ public class RestoreDbTask {
+@@ -257,14 +257,15 @@ public class RestoreDbTask {
          for (int i = oldManagedProfileIds.size() - 1; i >= 0; --i) {
              long oldManagedProfileId = oldManagedProfileIds.keyAt(i);
              UserHandle user = getUserForAncestralSerialNumber(backupManager, oldManagedProfileId);
 -            if (user != null) {
 -                long newManagedProfileId = controller.getSerialNumberForUser(user);
-+            long upboxAncestral = user == null ? -1L : controller.getSerialNumberForUser(user); // upbox: ancestral profile id
-+            long newManagedProfileId = app.upbox.backup.UpboxBackupHooks.mapManagedProfile(context, controller, oldProfileId, oldManagedProfileId, upboxAncestral); // upbox: profile mapping
++            long newManagedProfileId = UpboxRestoreHooks.mapProfile(context, controller, oldProfileId, oldManagedProfileId, user); // upbox: profile mapping
 +            if (newManagedProfileId >= 0) { // upbox: only existing profiles
                  profileMapping.put(oldManagedProfileId, newManagedProfileId);
                  FileLog.d(TAG, "sanitizeDB: managed profile id=" + oldManagedProfileId

@@ -5,6 +5,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import app.lawnchair.qsb.LawnQsbLayout
+import app.lawnchair.qsb.providers.QsbSearchProvider
+import app.lawnchair.qsb.providers.QsbSearchProviderType
 import app.upbox.nogoogle.model.NoGoogleStore
 
 object StoreLinks {
@@ -48,4 +51,17 @@ object StoreLinks {
 
     fun openMarket(context: Context, packageName: String): Boolean =
         openUri(context, NoGoogleStore.marketDetailsUri(packageName))
+
+    fun launchOnAppMarket(context: Context, packageName: String): Boolean {
+        if (!takeOverAppMarket()) return false
+        openMarket(context, packageName)
+        return true
+    }
+
+    fun isUsableDefaultProvider(
+        context: Context,
+        provider: QsbSearchProvider,
+        resolved: Boolean,
+    ): Boolean = resolved || provider.type == QsbSearchProviderType.WEBSITE ||
+        LawnQsbLayout.resolveIntent(context, provider.createWebsiteIntent())
 }

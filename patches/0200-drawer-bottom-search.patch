@@ -14,7 +14,7 @@ index a6f26b57e1..ff00ff8ded 100644
      private var initialPaddingRight: Int = 0
      private var paddingAnimator: ValueAnimator? = null
      private var hideSearchBar = false
-+    private val upboxInsets = app.upbox.drawer.DrawerSearchInsetsHooks(this) { ::appsView.isInitialized && appsView.isSearchBarAtBottom } // upbox: bottom search bar insets
++    private val upboxInsets = app.upbox.drawer.DrawerSearchInsetsHooks(this) { ::appsView.isInitialized && appsView.isSearchBarAtBottom } // upbox: insets
  
      override fun onFinishInflate() {
          super.onFinishInflate()
@@ -23,7 +23,7 @@ index a6f26b57e1..ff00ff8ded 100644
  
                  val backgroundAlpha by animateIntAsState(
 -                    if (isFocused || !queryEmpty) 0 else 100,
-+                    if ((::appsView.isInitialized && appsView.isSearchBarAtBottom) || isFocused || !queryEmpty) 0 else 100, // upbox: bottom bar keeps the pill behind search
++                    if ((::appsView.isInitialized && appsView.isSearchBarAtBottom) || isFocused || !queryEmpty) 0 else 100, // upbox:
                  )
  
                  // Ignore other theme attributes to preserve existing behavior
@@ -54,7 +54,7 @@ index a6f26b57e1..ff00ff8ded 100644
          requestLayout()
      }
  
-+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets { upboxInsets.onApplyWindowInsets(insets); super.onApplyWindowInsets(insets); return insets } // upbox: update IME offset and keep insets for sibling sheets
++    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets = upboxInsets.wrapInsets(insets) { super.onApplyWindowInsets(it) } // upbox: insets
      override fun getEditText() = input
  
      override fun setBackgroundVisibility(visible: Boolean, maxAlpha: Float) {
@@ -137,7 +137,7 @@ index 22b8008b20..9192341d83 100644
 +    // upbox: bottom search bar, ported from Fugueti Launcher
 +    public boolean isSearchBarAtBottom() { return UpboxDrawerSearchHooks.isSearchBarAtBottom(this); } // upbox: bottom search bar
 +    private boolean isSearchBarOffTop() { return isAppDrawerSearchBarHidden() || isSearchBarAtBottom(); } // upbox: hidden or at the bottom
-+    private void applySearchBarAtBottom() { app.upbox.drawer.DrawerLayoutHooks.applySearchBarAtBottom(mSearchContainer, mFastScroller, isSearchBarAtBottom(), mInsets.bottom); } // upbox: bottom search bar layout
++    private void applySearchBarAtBottom() { UpboxDrawerSearchHooks.layout(mSearchContainer, mFastScroller, isSearchBarAtBottom(), mInsets.bottom); } // upbox:
      private void layoutBelowSearchContainer(View v, boolean includeTabsMargin) {
          if (!(v.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
              return;
@@ -175,7 +175,7 @@ index 22b8008b20..9192341d83 100644
  
      private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
 -        int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
-+        int bottomPadding = app.upbox.drawer.DrawerLayoutHooks.listBottomPadding(this, mInsets.bottom, mNavBarScrimHeight, isSearchBarAtBottom()); // upbox: bottom search bar space
++        int bottomPadding = app.upbox.drawer.DrawerLayoutHooks.listBottomPadding(this, mInsets.bottom, mNavBarScrimHeight, isSearchBarAtBottom()); // upbox:
          mAH.forEach(adapterHolder -> {
              adapterHolder.mPadding.bottom = bottomPadding;
              adapterHolder.mPadding.left = grid.allAppsPadding.left;
@@ -195,24 +195,32 @@ diff --git a/src/com/android/launcher3/allapps/FloatingHeaderView.java b/src/com
 index 1a6fdd8407..879a786ce2 100644
 --- a/src/com/android/launcher3/allapps/FloatingHeaderView.java
 +++ b/src/com/android/launcher3/allapps/FloatingHeaderView.java
-@@ -61,7 +61,7 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -61,7 +61,15 @@ public class FloatingHeaderView extends LinearLayout implements
      private final RecyclerView.OnScrollListener mOnScrollListener =
              new RecyclerView.OnScrollListener() {
                  @Override
 -                public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {}
-+                public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) { if (rv == mCurrentRV && newState == RecyclerView.SCROLL_STATE_IDLE && rv.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) { boolean c = mHeaderCollapsed; int o = rv.computeVerticalScrollOffset(); moved(-o); applyVerticalMove(); app.upbox.drawer.DrawerLayoutHooks.logHeaderScroll(FloatingHeaderView.this, mTabLayout, o, "idle", mTranslationY, getAlpha(), mHeaderCollapsed, mSnappedScrolledY, mMaxTranslation, mFloatingRowsCollapsed); if (c != mHeaderCollapsed) ((ActivityAllAppsContainerView<?>) getParent()).invalidateHeader(); } } // upbox: refresh header when scrolling settles
++                public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) { // upbox: settle
++                    if (rv == mCurrentRV && newState == RecyclerView.SCROLL_STATE_IDLE // upbox: idle check
++                            && rv.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) { // upbox: idle
++                        boolean c = mHeaderCollapsed; int o = rv.computeVerticalScrollOffset(); // upbox: state
++                        moved(-o); applyVerticalMove(); // upbox: update header
++                        UpboxDrawerSearchHooks.logScroll(FloatingHeaderView.this, o, "idle", mTranslationY, mFloatingRowsCollapsed); // upbox: trace
++                        if (c != mHeaderCollapsed) ((ActivityAllAppsContainerView<?>) getParent()).invalidateHeader(); // upbox:
++                    } // upbox: end idle
++                } // upbox: refresh header when scrolling settles
  
                  @Override
                  public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
-@@ -77,6 +77,7 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -77,6 +85,7 @@ public class FloatingHeaderView extends LinearLayout implements
                      boolean headerCollapsed = mHeaderCollapsed;
                      moved(current);
                      applyVerticalMove();
-+                    app.upbox.drawer.DrawerLayoutHooks.logHeaderScroll(FloatingHeaderView.this, mTabLayout, -current, "scroll", mTranslationY, getAlpha(), mHeaderCollapsed, mSnappedScrolledY, mMaxTranslation, mFloatingRowsCollapsed); // upbox: debug scroll trace
++                    UpboxDrawerSearchHooks.logScroll(FloatingHeaderView.this, -current, "scroll", mTranslationY, mFloatingRowsCollapsed); // upbox:
                      if (headerCollapsed != mHeaderCollapsed) {
                          ActivityAllAppsContainerView<?> parent =
                                  (ActivityAllAppsContainerView<?>) getParent();
-@@ -103,6 +104,7 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -103,6 +112,7 @@ public class FloatingHeaderView extends LinearLayout implements
  
      protected boolean mTabsHidden;
      protected int mMaxTranslation;
@@ -220,7 +228,7 @@ index 1a6fdd8407..879a786ce2 100644
  
      // Whether the header has been scrolled off-screen.
      private boolean mHeaderCollapsed;
-@@ -255,6 +257,7 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -255,6 +265,7 @@ public class FloatingHeaderView extends LinearLayout implements
          return false;
      }
  
@@ -228,7 +236,7 @@ index 1a6fdd8407..879a786ce2 100644
      void setup(AllAppsRecyclerView mainRV, AllAppsRecyclerView workRV, SearchRecyclerView searchRV,
              int activeRV, boolean tabsHidden) {
          for (FloatingHeaderRow row : mAllRows) {
-@@ -286,6 +289,7 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -286,6 +297,7 @@ public class FloatingHeaderView extends LinearLayout implements
                  : rvType == AdapterHolder.WORK ? mWorkRV : mSearchRV;
          mCurrentRV.addOnScrollListener(mOnScrollListener);
          maybeSetTabVisibility(rvType == AdapterHolder.SEARCH ? GONE : VISIBLE);
@@ -236,15 +244,15 @@ index 1a6fdd8407..879a786ce2 100644
      }
  
      /** Update tab visibility to the given state, only if tabs are active (work profile exists). */
-@@ -325,6 +329,7 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -325,6 +337,7 @@ public class FloatingHeaderView extends LinearLayout implements
      }
  
      private void moved(final int currentScrollY) {
-+        if (currentScrollY == 0) { mHeaderCollapsed = false; mSnappedScrolledY = -mMaxTranslation; mTranslationY = 0; return; } // upbox: reset header at list top
++        if (currentScrollY == 0) { mHeaderCollapsed = false; mSnappedScrolledY = -mMaxTranslation; mTranslationY = 0; return; } // upbox:
          if (mHeaderCollapsed) {
              if (currentScrollY <= mSnappedScrolledY) {
                  if (canSnapAt(currentScrollY)) {
-@@ -349,22 +354,24 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -349,22 +362,24 @@ public class FloatingHeaderView extends LinearLayout implements
      }
  
      protected void applyVerticalMove() {
@@ -253,10 +261,10 @@ index 1a6fdd8407..879a786ce2 100644
 -        mTranslationY = Math.max(mTranslationY, -maxTranslation);
 +        mTranslationY = app.upbox.drawer.DrawerGeometry.headerTranslationY(mTranslationY, mMaxTranslation); // upbox: clamp header translation
 +        boolean tabsPinned = app.upbox.drawer.DrawerGeometry.effectiveTabsPinned(mTabsPinned, mTabsHidden); // upbox: hidden tabs never pin
-+        int rowTranslationY = app.upbox.drawer.DrawerGeometry.floatingRowsTranslationY(tabsPinned, uncappedTranslationY, getPaddingTop(), UpboxDrawerSearchHooks.tabsMarginTop(getContext()), UpboxDrawerSearchHooks.tabHeight(getContext())); // upbox: floating rows translation
++        int rowTranslationY = UpboxDrawerSearchHooks.floatingRowsTranslationY(tabsPinned, uncappedTranslationY, getPaddingTop(), getContext()); // upbox:
  
 -        if (mFloatingRowsCollapsed || uncappedTranslationY < mTranslationY - getPaddingTop()) {
-+        if (app.upbox.drawer.DrawerGeometry.floatingRowsScrolledOut(mFloatingRowsCollapsed, uncappedTranslationY, mTranslationY, getPaddingTop())) { // upbox: floating rows scroll geometry
++        if (UpboxDrawerSearchHooks.floatingRowsScrolledOut(mFloatingRowsCollapsed, uncappedTranslationY, mTranslationY, getPaddingTop())) { // upbox:
              // we hide it completely if already capped (for opening search anim)
              for (FloatingHeaderRow row : mAllRows) {
                  row.setVerticalScroll(0, true /* isScrolledOut */);
@@ -269,16 +277,17 @@ index 1a6fdd8407..879a786ce2 100644
          }
  
 -        mTabLayout.setTranslationY(mTranslationY);
-+        mTabLayout.setTranslationY(app.upbox.drawer.DrawerGeometry.tabsTranslationY(tabsPinned, mTranslationY, mTabLayout.getTop() > 0 ? mTabLayout.getTop() : getPaddingTop() + mFloatingRowsHeight + UpboxDrawerSearchHooks.tabsMarginTop(getContext()))); // upbox: pinned tabs translation
++        UpboxDrawerSearchHooks.setTabsTranslationY(mTabLayout, tabsPinned, mTranslationY, getPaddingTop() + mFloatingRowsHeight, getContext()); // upbox:
 +        if (tabsPinned) UpboxDrawerSearchHooks.clipPinnedRows(mAllRows, getPaddingTop(), rowTranslationY, getContext()); // upbox: clip rows below pinned tabs
  
          int clipTop = getPaddingTop() - mTabsAdditionalPaddingTop;
          if (mTabsHidden) {
-@@ -406,20 +413,22 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -406,20 +421,23 @@ public class FloatingHeaderView extends LinearLayout implements
          if (mAnimator.isStarted()) {
              mAnimator.cancel();
          }
-+        int upboxOffset = PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition()) && mCurrentRV != null ? mCurrentRV.computeVerticalScrollOffset() : 0; int upboxSettled = app.upbox.drawer.DrawerGeometry.settledHeaderTranslationY(upboxOffset, mMaxTranslation); // upbox: remembered list position
++        int upboxOffset = UpboxDrawerSearchHooks.rememberedListOffset(pref2, mCurrentRV); // upbox: remembered offset
++        int upboxSettled = UpboxDrawerSearchHooks.settledHeaderTranslationY(upboxOffset, mMaxTranslation); // upbox: settled header
          if (animate) {
 -            mAnimator.setIntValues(mTranslationY, 0);
 +            mAnimator.setIntValues(mTranslationY, upboxSettled); // upbox: animate to settled position
@@ -308,7 +317,7 @@ index 6aef8de4a3..c2fe1770aa 100644
                  bottomMargin += dp.getTaskbarProfile().getHeight();
              }
  
-+            bottomMargin = app.upbox.drawer.DrawerLayoutHooks.workButtonBottomMargin(getContext(), bottomMargin, mActivityContext.getAppsView().isSearchBarAtBottom()); // upbox: keep work button above bottom search bar
++            bottomMargin = UpboxDrawerSearchHooks.workButtonMargin(getContext(), bottomMargin, mActivityContext.getAppsView().isSearchBarAtBottom()); // upbox:
              lp.bottomMargin = bottomMargin;
          }
      }

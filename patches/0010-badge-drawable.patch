@@ -10,16 +10,21 @@ index 07e12ef..74534d5 100644
      @Nullable private Path mShape;
  
      private Matrix mShapeMatrix = new Matrix();
-@@ -78,6 +79,8 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -78,6 +79,13 @@ public class UserBadgeDrawable extends DrawableWrapper {
                      Matrix.ScaleToFit.CENTER);
              mShape.transform(mShapeMatrix);
          }
 +        UpboxBadgeOverride.Override upboxBadge = UpboxBadgeOverride.resolve(context, badgeRes); // upbox: custom badge override
-+        if (upboxBadge != null) { mIsThemed = isThemed; mBgColor = upboxBadge.backgroundColor; mBaseColor = upboxBadge.baseColor; mShouldDrawBackground = upboxBadge.drawBackground; mTintEnabled = upboxBadge.tintEnabled; setDrawable(upboxBadge.foreground); if (upboxBadge.tint != null) setTint(upboxBadge.tint); else setTintList(null); return; } // upbox: apply custom badge
++        if (upboxBadge != null) { // upbox: apply custom badge
++            mIsThemed = isThemed; mBgColor = upboxBadge.backgroundColor; mBaseColor = upboxBadge.baseColor; // upbox: colors
++            mShouldDrawBackground = upboxBadge.drawBackground; mTintEnabled = upboxBadge.tintEnabled; // upbox: flags
++            setDrawable(upboxBadge.foreground); // upbox: foreground
++            if (upboxBadge.tint != null) setTint(upboxBadge.tint); else setTintList(null); // upbox: tint
++            return; } // upbox: custom badge return
          mIsThemed = isThemed;
          if (isThemed) {
              mutate();
-@@ -91,12 +94,13 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -91,12 +99,13 @@ public class UserBadgeDrawable extends DrawableWrapper {
      }
  
      private UserBadgeDrawable(Drawable base, int bgColor, int baseColor,
@@ -34,7 +39,7 @@ index 07e12ef..74534d5 100644
      }
  
      @Override
-@@ -132,7 +136,7 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -132,7 +141,7 @@ public class UserBadgeDrawable extends DrawableWrapper {
      @Override
      public void setColorFilter(@Nullable ColorFilter filter) {
          if (filter == null) {
@@ -43,7 +48,7 @@ index 07e12ef..74534d5 100644
          } else if (filter instanceof ColorMatrixColorFilter cf) {
              ColorMatrix cm = new ColorMatrix();
              cf.getColorMatrix(cm);
-@@ -163,8 +167,7 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -163,8 +172,7 @@ public class UserBadgeDrawable extends DrawableWrapper {
  
      @Override
      public ConstantState getConstantState() {
@@ -53,7 +58,7 @@ index 07e12ef..74534d5 100644
      }
  
      private static class MyConstantState extends ConstantState {
-@@ -173,13 +176,15 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -173,13 +181,15 @@ public class UserBadgeDrawable extends DrawableWrapper {
          private final int mBgColor;
          private final int mBaseColor;
          private final boolean mShouldDrawBackground;
@@ -70,7 +75,7 @@ index 07e12ef..74534d5 100644
          }
  
          @Override
-@@ -191,21 +196,21 @@ public class UserBadgeDrawable extends DrawableWrapper {
+@@ -191,21 +201,21 @@ public class UserBadgeDrawable extends DrawableWrapper {
          @NonNull
          public Drawable newDrawable() {
              return new UserBadgeDrawable(

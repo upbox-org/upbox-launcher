@@ -14,6 +14,7 @@ import app.upbox.recents.model.RecentsPreviewBlurPolicy
 import com.android.launcher3.R
 import com.android.quickstep.views.TaskContainer
 import com.android.quickstep.views.TaskView
+import com.android.quickstep.views.TaskViewIcon
 import com.android.systemui.shared.recents.model.Task
 
 /** Card-header long-press popup with preview blur, App info and Force stop quick actions. */
@@ -22,6 +23,13 @@ object RecentsCardQuickActions {
     private const val MENU_BLUR_PREVIEW = 1
     private const val MENU_APP_INFO = 2
     private const val MENU_FORCE_STOP = 3
+
+    @JvmStatic
+    fun show(taskView: TaskView, iconView: TaskViewIcon): Boolean {
+        val anchor = iconView.asView()
+        val container = taskView.taskContainers.firstOrNull { it.iconView === iconView }
+        return show(taskView, anchor, container)
+    }
 
     @JvmStatic
     fun show(taskView: TaskView, anchor: View, container: TaskContainer?): Boolean {

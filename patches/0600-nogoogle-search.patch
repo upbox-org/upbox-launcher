@@ -36,7 +36,7 @@ index a868a5466e..a99fbf3155 100644
                              out.putNextEntry(ZipEntry(it.key))
                              it.value.inputStream().use { input -> input.copyTo(out) }
                          }
-+                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) app.upbox.backup.BackupStore.writeExtraFiles(context, out) // upbox: custom fonts, wallpapers and custom app icons
++                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) app.upbox.backup.BackupStore.writeExtraFiles(context, out) // upbox: extra files
                      }
                  }
              }
@@ -51,8 +51,8 @@ index 26b62ee532..be181d5724 100644
 -        defaultValue = getRemoteDefault("dock_search_bar_provider")?.let {
 -            QsbSearchProvider.fromId(it)
 -        } ?: QsbSearchProvider.resolveDefault(context),
-+        defaultValue = app.upbox.nogoogle.model.NoGoogleDefaults // upbox: Brave default; ignore remote Google fallback
-+            .resolveDefault(getRemoteDefault("dock_search_bar_provider"), context.getString(R.string.config_default_qsb_search_provider_id)) // upbox: keep existing choices
++        defaultValue = app.upbox.nogoogle.NoGooglePrefs.resolveQsb( // upbox: Brave default; ignore remote Google fallback
++            context, getRemoteDefault("dock_search_bar_provider")) // upbox: keep existing choices
 +            .let { QsbSearchProvider.fromId(it) }, // upbox: map provider id
          parse = { QsbSearchProvider.fromId(it) },
          save = { it.id },
@@ -65,7 +65,7 @@ index 26b62ee532..be181d5724 100644
 -            getRemoteDefault("web_suggestion_provider")
 -                ?: context.resources.getString(R.string.config_default_web_suggestion_provider),
 +        defaultValue = WebSearchProvider.fromString( // upbox: Brave default; ignore remote Google fallback
-+            app.upbox.nogoogle.model.NoGoogleDefaults.resolveDefault(getRemoteDefault("web_suggestion_provider"), context.resources.getString(R.string.config_default_web_suggestion_provider)), // upbox: keep existing choices
++            app.upbox.nogoogle.NoGooglePrefs.resolveWebSuggestion(context, getRemoteDefault("web_suggestion_provider")), // upbox: choices
          ),
          parse = { WebSearchProvider.fromString(it) },
          save = { it.toString() },
@@ -78,7 +78,7 @@ index 0b39582dec..34ec6dd868 100644
      }
  
 -    fun createWebsiteIntent() = Intent(Intent.ACTION_VIEW, Uri.parse(website))
-+    fun createWebsiteIntent() = Intent(Intent.ACTION_VIEW, Uri.parse(app.upbox.nogoogle.StoreLinks.websiteUri(website))) // upbox: market:// only without Play Store fallback
++    fun createWebsiteIntent() = Intent(Intent.ACTION_VIEW, Uri.parse(app.upbox.nogoogle.StoreLinks.websiteUri(website))) // upbox: store URI
          .addFlags(INTENT_FLAGS)
  
      open fun handleCreateVoiceIntent(): Intent = Intent(Intent.ACTION_VOICE_COMMAND)
@@ -86,7 +86,7 @@ index 0b39582dec..34ec6dd868 100644
       * Should only be used for [QsbSearchProviderType]s that are downloadable.
       */
      fun launchOnAppMarket(context: Context) {
-+        if (app.upbox.nogoogle.StoreLinks.takeOverAppMarket()) { app.upbox.nogoogle.StoreLinks.openMarket(context, packageName); return } // upbox: market:// only, handled by any installed store
++        if (app.upbox.nogoogle.StoreLinks.launchOnAppMarket(context, packageName)) return // upbox: market:// only
          try {
              context.startActivity(
                  Intent(
@@ -95,7 +95,7 @@ index 0b39582dec..34ec6dd868 100644
  
              // Return the default value from config.xml if the value is valid
 -            if (isDefaultProviderIntentResolved || defaultProvider.type == QsbSearchProviderType.WEBSITE) {
-+            if (isDefaultProviderIntentResolved || defaultProvider.type == QsbSearchProviderType.WEBSITE || LawnQsbLayout.resolveIntent(context, defaultProvider.createWebsiteIntent())) { // upbox: accept website fallback default
++            if (app.upbox.nogoogle.StoreLinks.isUsableDefaultProvider(context, defaultProvider, isDefaultProviderIntentResolved)) { // upbox: website fallback
                  if (defaultProvider != AppSearch ||
                      (defaultProvider == AppSearch && defaultProviderId == AppSearch.id)
                  ) {
@@ -109,7 +109,7 @@ index bd9be574bd..840d8b7586 100644
              val searchContext = SearchContext(resultTypes, 200, extras)
 -            val searchSession = context.requireSystemService<SearchUiManager>()
 -                .createSearchSession(searchContext)
-+            val searchSession = app.upbox.nogoogle.AsiSearchGuard.createSession(context, searchContext) ?: return@execute // upbox: guard missing or failing ASI service
++            val searchSession = app.upbox.nogoogle.AsiSearchGuard.createSession(context, searchContext) ?: return@execute // upbox: ASI guard
              Executors.MAIN_EXECUTOR.post { this.searchSession = searchSession }
          }
      }
@@ -117,7 +117,7 @@ index bd9be574bd..840d8b7586 100644
          fun checkSearchCompatibility(context: Context) {
              if (LawnchairQuickstepCompat.ATLEAST_U) return
              Executors.UI_HELPER_EXECUTOR.execute {
-+                if (app.upbox.nogoogle.AsiSearchGuard.takeOverCompatibility()) { app.upbox.nogoogle.AsiSearchGuard.checkCompatibility(context); return@execute } // upbox: guarded ASI compatibility check
++                if (app.upbox.nogoogle.AsiSearchGuard.takeOverAndCheckCompatibility(context)) return@execute // upbox: guarded ASI check
                  val searchContext = SearchContext(1 or 2, 200, Bundle())
                  val searchManager = context.requireSystemService<SearchUiManager>()
                  val searchSession: SearchSession = searchManager.createSearchSession(searchContext)

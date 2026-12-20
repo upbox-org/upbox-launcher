@@ -10,7 +10,9 @@ import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Toast
+import androidx.core.view.ViewCompat
 import app.lawnchair.overview.LawnchairOverviewActionsView
+import app.lawnchair.overview.TaskOverlayFactoryImpl
 import app.lawnchair.util.TaskUtilLockState
 import app.upbox.recents.model.RecentsLongPressPolicy
 import app.upbox.recents.model.RecentsLongPressTarget
@@ -25,6 +27,22 @@ import com.android.quickstep.views.RecentsViewContainer
 object RecentsLongPressActions {
     private const val TAG = "UpboxRecentsLongPress"
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    @JvmStatic
+    fun bind(host: View, callbacks: () -> TaskOverlayFactoryImpl.OverlayUICallbacks?) {
+        val share = ViewCompat.requireViewById<View>(host, R.id.action_share)
+        val locked = ViewCompat.requireViewById<View>(host, R.id.action_locked)
+        val screenshot = ViewCompat.requireViewById<View>(host, R.id.action_screenshot)
+        bind(
+            host,
+            share,
+            locked,
+            screenshot,
+            { callbacks()?.onShare() },
+            { callbacks()?.onLocked() },
+            { callbacks()?.onScreenshot() },
+        )
+    }
 
     @JvmStatic
     fun bind(

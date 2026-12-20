@@ -19,7 +19,7 @@ index b78020a74e..35110a4cd5 100644
      private final @NonNull String mTag;
  
      public static boolean isProtoLogInitialized() {
-+        if (app.upbox.recents.RecentsProtoLogHooks.takeOver(Variables.sIsInitialized)) return app.upbox.recents.RecentsProtoLogHooks.isProtoLogInitialized(Variables.sIsInitialized); // upbox: non-throwing guard
++        if (app.upbox.recents.RecentsProtoLogHooks.takeOver()) return app.upbox.recents.RecentsProtoLogHooks.guard(Variables.sIsInitialized); // upbox:
          if (!Variables.sIsInitialized) {
              Log.w(Constants.TAG,
                      "Attempting to log to ProtoLog before initializing it.",

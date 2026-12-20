@@ -36,6 +36,7 @@ import com.android.launcher3.Utilities
 import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.folder.FolderIcon
+import com.android.launcher3.dot.DotInfo
 import com.android.launcher3.graphics.ShapeDelegate
 import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.DotRenderer
@@ -559,6 +560,10 @@ object StyleHooks {
     }
 
     @JvmStatic
+    fun drawOrder(container: ViewGroup, childCount: Int, i: Int): Int =
+        folderChildDrawingOrder(container, childCount, i)
+
+    @JvmStatic
     fun folderChildDrawingOrder(container: ViewGroup, childCount: Int, i: Int): Int =
         com.android.launcher3.folder.UpboxFolderCloseAnimation.childDrawingOrder(
             container,
@@ -637,6 +642,23 @@ object StyleHooks {
             clipPath,
         )
     }
+
+    @JvmStatic
+    fun drawBubbleBadge(
+        view: BubbleTextView,
+        canvas: Canvas,
+        renderer: DotRenderer?,
+        params: DotRenderer.DrawParams?,
+        info: DotInfo?,
+    ): Boolean = drawNotificationBadge(
+        context = view.context,
+        canvas = canvas,
+        renderer = renderer,
+        params = params,
+        count = info?.notificationCount ?: 0,
+        iconSize = view.iconSize,
+        appColor = params?.appColor ?: 0,
+    )
 
     @JvmStatic
     fun drawNotificationBadge(

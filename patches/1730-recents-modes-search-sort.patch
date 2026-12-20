@@ -117,7 +117,7 @@ index 3d7c64c017..a65c5c6e96 100644
          if (recentsView?.isSplitSelectionActive != true) {
              splitSelectTranslationY = 0f
          }
-+        upboxStyleScale = 1f; upboxStyleTranslationX = 0f; upboxStyleTranslationY = 0f; upboxStyleAlpha = 1f; rotation = 0f; rotationY = 0f // upbox: reset horizontal card styles
++        app.upbox.recents.RecentsHorizontalStyles.resetTask(this) // upbox: reset horizontal card styles
          dismissScale = 1f
          translationZ = 0f
          setIconVisibleForGesture(true)

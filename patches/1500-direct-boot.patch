@@ -7,7 +7,7 @@ index c5bf109cdc..8b6e568d1f 100644
          // Framework crash workaround on Android 15 and below, see DecorReattachGuard.
          DecorReattachGuard.install(this)
 -        scheduleBaselineProfileInstall()
-+        com.android.launcher3.util.LockedUserState.get(this).runOnUserUnlocked { scheduleBaselineProfileInstall() } // upbox: Direct Boot defers CE filesDir profile install
++        com.android.launcher3.util.LockedUserState.get(this).runOnUserUnlocked { scheduleBaselineProfileInstall() } // upbox: Direct Boot profile
      }
  
      /**
@@ -20,7 +20,7 @@ index 570a6c2348..02eb3de906 100644
  
      override fun init(context: Context) {
 -        LawnchairBugReporter.INSTANCE.get(context)
-+        com.android.launcher3.util.LockedUserState.get(context).runOnUserUnlocked { LawnchairBugReporter.INSTANCE.get(context) } // upbox: Direct Boot defers CE cacheDir bug reporter
++        com.android.launcher3.util.LockedUserState.get(context).runOnUserUnlocked { LawnchairBugReporter.INSTANCE.get(context) } // upbox: Direct Boot
          ThemedIconDrawable.COLORS_LOADER = {
              if (Utilities.isDarkTheme(it)) {
                  intArrayOf(
@@ -33,7 +33,7 @@ index e2260eec77..091e584fd3 100644
  
      protected void init(Context context) {
 -        FileLog.setDir(context.getApplicationContext().getFilesDir());
-+        com.android.launcher3.util.LockedUserState.get(context).runOnUserUnlocked(() -> FileLog.setDir(new java.io.File(context.getApplicationInfo().dataDir, "files"))); // upbox: Direct Boot defers CE filesDir log setup
++        app.upbox.debug.UpboxDebugHooks.deferFileLog(context); // upbox: Direct Boot defers CE filesDir log setup
  
          if (BitmapCreationCheck.ENABLED) {
              BitmapCreationCheck.startTracking(context);

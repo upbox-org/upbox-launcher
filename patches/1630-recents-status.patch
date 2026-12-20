@@ -76,7 +76,7 @@ index 0b8b1466d3..1d4eb71756 100644
      onDragStart: () -> Unit = {},
      onDragStop: () -> Unit = {},
  ) {
-+    if (!isDraggable) { ReorderableDragHandle(modifier = modifier, interactionSource = interactionSource, isDraggable = false); return } // upbox: disabled drag handle must not attach long-press dragging
++    if (!isDraggable) { ReorderableDragHandle(modifier, interactionSource, false); return } // upbox: disabled drag handle
      ObserveReorderHapticFeedback(interactionSource)
  
      ReorderableDragHandle(
@@ -94,7 +94,7 @@ index 55d0efd52f..0c543624e9 100644
                  PreferenceCategory(
                      label = stringResource(id = R.string.quickstep_label),
 -                    description = stringResource(id = R.string.quickstep_description),
-+                    description = app.upbox.recents.ui.upboxRecentsDashboardDescription(stringResource(id = R.string.quickstep_description)), // upbox: live Recents provider status
++                    description = app.upbox.recents.ui.upboxRecentsDashboardDescription(stringResource(id = R.string.quickstep_description)), // upbox: status
                      iconResource = R.drawable.ic_quickstep,
                      onNavigate = { onNavigate(Quickstep) },
                      isSelected = currentRoute is Quickstep,

@@ -61,7 +61,7 @@ index 42481fa028..9bcb1a4518 100644
  
      val entries = remember {
 -        HotseatMode.values().map { mode ->
-+        HotseatMode.values().filter { app.upbox.nogoogle.model.NoGoogleModes.showGoogleMode(it.isAvailable(context)) }.map { mode -> // upbox: hide unavailable Google modes
++        HotseatMode.values().filter { app.upbox.nogoogle.model.NoGoogleModes.showGoogleMode(it.isAvailable(context)) }.map { mode -> // upbox: modes
              ListPreferenceEntry(
                  value = mode,
                  label = { stringResource(id = mode.nameResourceId) },
@@ -74,7 +74,7 @@ index bb4ef7a815..5472b1585e 100644
  
      val entries = remember {
 -        SmartspaceMode.values().map { mode ->
-+        SmartspaceMode.values().filter { app.upbox.nogoogle.model.NoGoogleModes.showGoogleMode(it.isAvailable(context)) }.map { mode -> // upbox: hide unavailable Google modes
++        SmartspaceMode.values().filter { app.upbox.nogoogle.model.NoGoogleModes.showGoogleMode(it.isAvailable(context)) }.map { mode -> // upbox: modes
              ListPreferenceEntry(
                  value = mode,
                  label = { stringResource(id = mode.nameResourceId) },

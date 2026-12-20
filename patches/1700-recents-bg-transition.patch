@@ -6,7 +6,7 @@ index 908cfe141b..be9b70ab9f 100644
          app.upbox.recents.RecentsBackgroundHooks.bindScrimView(this) // upbox: custom Recents background layer
      }
  
-+    override fun setBackgroundColor(color: Int) { super.setBackgroundColor(app.upbox.recents.RecentsBackgroundHooks.adjustScrimColor(this, color)) } // upbox: custom Recents background opacity from the start of the transition
++    override fun setBackgroundColor(color: Int) { super.setBackgroundColor(app.upbox.recents.RecentsBackgroundHooks.adjustScrimColor(this, color)) } // upbox:
      override fun updateSysUiColors() {
          val threshold = STATUS_BAR_COLOR_FORCE_UPDATE_THRESHOLD
          val forceChange = visibility == VISIBLE &&
@@ -14,27 +14,28 @@ diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quicks
 index b5ba578779..5306309613 100644
 --- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
 +++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
-@@ -930,6 +930,7 @@ public abstract class AbsSwipeUpHandler<
+@@ -930,6 +930,8 @@ public abstract class AbsSwipeUpHandler<
      }
  
      private void updateLauncherTransitionProgress() {
-+        if (mContainer != null) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpProgress(mContainer.getScrimView(), !mWasLauncherAlreadyVisible, mGestureState.getEndTarget() == HOME, Math.max(mCurrentShift.value, getScaleProgressDueToScroll())); // upbox: custom Recents background follows live swipe
++        if (mContainer != null) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpProgress(mContainer.getScrimView(), // upbox: live swipe
++                !mWasLauncherAlreadyVisible, mGestureState.getEndTarget() == HOME, Math.max(mCurrentShift.value, getScaleProgressDueToScroll())); // upbox:
          if (mLauncherTransitionController == null
                  || !canCreateNewOrUpdateExistingLauncherTransitionController()) {
              return;
-@@ -1416,6 +1417,7 @@ public abstract class AbsSwipeUpHandler<
+@@ -1416,6 +1418,7 @@ public abstract class AbsSwipeUpHandler<
          // Set the state, but don't notify until the animation completes
          mGestureState.setEndTarget(endTarget, false /* isAtomic */);
          mAnimationFactory.setEndTarget(endTarget);
-+        if (mContainer != null && endTarget == HOME) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpEnded(mContainer.getScrimView()); // upbox: app swipe to Home clears live background
++        if (mContainer != null && endTarget == HOME) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpEnded(mContainer.getScrimView()); // upbox:
  
          if (enableScalingRevealHomeAnimation()
                  && mIsTransientTaskbar
-@@ -2188,6 +2190,7 @@ public abstract class AbsSwipeUpHandler<
+@@ -2188,6 +2191,7 @@ public abstract class AbsSwipeUpHandler<
      }
  
      private void invalidateHandlerWithLauncher() {
-+        if (mContainer != null) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpEnded(mContainer.getScrimView()); // upbox: clear live background on settle or cancel
++        if (mContainer != null) app.upbox.recents.RecentsBackgroundHooks.onSwipeUpEnded(mContainer.getScrimView()); // upbox:
          endLauncherTransitionController();
  
          if (mRecentsView != null) {
@@ -55,8 +56,8 @@ index 586414e6c3..62017fd8c7 100644
          } else {
              blurAmount = depth;
          }
--        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount); // upbox: custom Recents background blur strength in overview only
-+        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount, depth); // upbox: custom Recents background blur strength in overview only
+-        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount); // upbox: Recents blur
++        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount, depth); // upbox:
  
          int previousBlur = mCurrentBlur;
          int newBlur = BlurUtils.supportsBlursOnWindows() && mCrossWindowBlursEnabled

@@ -7,6 +7,7 @@ import android.graphics.fonts.FontFamily as PlatformFontFamily
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.text.font.FontFamily
 import app.upbox.fonts.model.FontsourceCache
 import app.upbox.fonts.model.FontsourceCatalog
 import app.upbox.fonts.model.FontsourceIds
@@ -79,6 +80,10 @@ object UpboxFontsource {
         val key = key(family, variant)
         return synchronized(memory) { memory[key] }
     }
+
+    /** Compose family backed by the cached Fontsource typeface or the default typeface. */
+    fun composeFamily(context: Context, family: String, variant: String): FontFamily =
+        FontFamily(cachedTypeface(context, family, variant) ?: Typeface.DEFAULT)
 
     suspend fun load(context: Context, family: String, variant: String): Typeface? =
         result(context, family, variant).typefaceOrNull

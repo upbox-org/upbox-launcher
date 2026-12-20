@@ -18,16 +18,17 @@ index 6225c47835..6da1bca44d 100644
          }
  
      override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
-+        if (app.upbox.recents.RecentsSwipeDownHooks.onIntercept(container, this, taskViewRecentsTouchContext, ev)) return true // upbox: swipe-down card gestures
++        if (app.upbox.recents.RecentsSwipeDownHooks.onIntercept(container, this, taskViewRecentsTouchContext, ev)) return true // upbox: swipe gesture
          if (
              (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_CANCEL) &&
                  playbackController == null
-@@ -133,7 +134,7 @@ CONTAINER : RecentsViewContainer {
+@@ -133,7 +134,8 @@ CONTAINER : RecentsViewContainer {
          return detector.isDraggingState && wasInitialTouchDown
      }
  
 -    override fun onControllerTouchEvent(ev: MotionEvent) = detector.onTouchEvent(ev)
-+    override fun onControllerTouchEvent(ev: MotionEvent): Boolean = app.upbox.recents.RecentsSwipeDownHooks.onTouch(container, this, ev) || detector.onTouchEvent(ev) // upbox: swipe-down card gestures
++    override fun onControllerTouchEvent(ev: MotionEvent): Boolean = // upbox: swipe gesture
++        app.upbox.recents.RecentsSwipeDownHooks.onTouch(container, this, ev) || detector.onTouchEvent(ev) // upbox: swipe gesture
  
      private fun onActionDown(ev: MotionEvent): Boolean {
          if (!canInterceptTouch(ev)) {
@@ -39,7 +40,7 @@ index d9b0366a40..f2c6c3f2f8 100644
  
      @Override
      public boolean onControllerInterceptTouchEvent(MotionEvent ev) {
-+        if (app.upbox.recents.RecentsSwipeDownHooks.onIntercept(mContainer, this, mTaskViewRecentsTouchContext, ev)) return true; // upbox: swipe-down card gestures
++        if (app.upbox.recents.RecentsSwipeDownHooks.onIntercept(mContainer, this, mTaskViewRecentsTouchContext, ev)) return true; // upbox:
          if ((ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL)
                  && mCurrentAnimation == null) {
              clearState();

@@ -4,6 +4,9 @@ package app.upbox.debug
 import android.content.Context
 import android.os.StrictMode
 import com.android.launcher3.BuildConfig
+import com.android.launcher3.logging.FileLog
+import com.android.launcher3.util.LockedUserState
+import java.io.File
 
 /**
  * Installs StrictMode logging in debug builds so main-thread disk, network and
@@ -30,5 +33,12 @@ object UpboxDebugHooks {
                 .penaltyLog()
                 .build(),
         )
+    }
+
+    @JvmStatic
+    fun deferFileLog(context: Context) {
+        LockedUserState.get(context).runOnUserUnlocked(Runnable {
+            FileLog.setDir(File(context.applicationInfo.dataDir, "files"))
+        })
     }
 }

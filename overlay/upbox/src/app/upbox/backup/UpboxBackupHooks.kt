@@ -51,6 +51,18 @@ object UpboxBackupHooks {
     /** Always lets the overlay handle backup restores. */
     fun handlesRestore(): Boolean = true
 
+    /** Restores through the overlay and reports whether it handled the request. */
+    suspend fun handleRestore(
+        context: Context,
+        uri: Uri,
+        info: BackupInfo,
+        selectedContents: Int,
+    ): Boolean {
+        if (!handlesRestore()) return false
+        restore(context, uri, info, selectedContents)
+        return true
+    }
+
     /** Opens the backup's grid database and makes grid state and DB_FILE agree. */
     @JvmStatic
     fun prepareRestoredDbToOpen(

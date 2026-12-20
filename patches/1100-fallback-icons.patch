@@ -2,15 +2,16 @@ diff --git a/lawnchair/src/app/lawnchair/icons/LawnchairIconProvider.kt b/lawnch
 index 9db94fb505..14a2b19d4f 100644
 --- a/lawnchair/src/app/lawnchair/icons/LawnchairIconProvider.kt
 +++ b/lawnchair/src/app/lawnchair/icons/LawnchairIconProvider.kt
-@@ -160,6 +160,7 @@ class LawnchairIconProvider @Inject constructor(
+@@ -160,6 +160,8 @@ class LawnchairIconProvider @Inject constructor(
  
          val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
          val baseIcon = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
-+        app.upbox.fallback.UpboxFallbackIcons.getIcon(context, info, appInfo, componentName, user, iconDpi, baseIcon, iconEntry == null && iconPackPref.get().isNotEmpty())?.let { return it } // upbox: generated fallback icons for uncovered apps
++        app.upbox.fallback.UpboxFallbackIcons.getIcon(context, info, appInfo, componentName, user, iconDpi, baseIcon, // upbox: fallback icons
++            iconEntry == null && iconPackPref.get().isNotEmpty())?.let { return it } // upbox: generated fallback icons
  
          if (!themedIconsEnabled || iconEntry == null) {
              return baseIcon
-@@ -237,7 +238,7 @@ class LawnchairIconProvider @Inject constructor(
+@@ -237,7 +239,7 @@ class LawnchairIconProvider @Inject constructor(
              "ti=${prefs.themedIcons.get()}," +
              "dti=${prefs.drawerThemedIcons.get()}," +
              "fm=${prefs.forceIconMonochrome.get()}," +

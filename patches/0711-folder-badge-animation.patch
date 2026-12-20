@@ -7,7 +7,7 @@ index 9bce14b452..1b3f339b04 100644
                  mFolderIcon.animateBgShadowAndStroke();
                  if (mFolderIcon.hasDot()) {
 -                    mFolderIcon.animateDotScale(0f, 1f);
-+                    if (!com.android.launcher3.folder.UpboxFolderCloseAnimation.consumeBadgeCloseReveal(this)) mFolderIcon.animateDotScale(0f, 1f); // upbox: badge reveal already happened during close animation
++                    if (!UpboxFolderCloseAnimation.consumeBadgeCloseReveal(this)) mFolderIcon.animateDotScale(0f, 1f); // upbox: badge reveal handled
                  }
                  mFolderIcon.requestFocus();
              }
@@ -15,7 +15,7 @@ index 9bce14b452..1b3f339b04 100644
              super.dispatchDraw(canvas);
              app.upbox.style.StyleHooks.restoreOpenFolderClip(canvas, upboxClipSave); // upbox: restore opened folder clip
          }
-+        app.upbox.style.StyleHooks.drawFolderAnimationBadge(this, canvas, mClipPath != null ? mClipPath.getPath() : null); // upbox: animated folder badge during open and close
++        UpboxFolder.drawAnimBadge(this, canvas, mClipPath); // upbox: animated folder badge during open and close
      }
  
      public FolderPagedView getContent() {
@@ -28,7 +28,7 @@ index 371611d4e8..6b1450e17f 100644
      }
  
 +    public boolean isUpboxCoverMode() { return mCoverDrawable != null; } // upbox: cover mode check for badge animation
-+    public void drawUpboxBadge(Canvas canvas, float dotScale, float badgeAlpha) { float previousScale = mDotScale; mDotScale = dotScale; app.upbox.style.StyleHooks.setFolderAnimationBadgeAlpha(badgeAlpha); try { drawDot(canvas); } finally { app.upbox.style.StyleHooks.setFolderAnimationBadgeAlpha(1f); mDotScale = previousScale; } } // upbox: draw animated folder badge
++    public void drawBadge(Canvas c, float s, float a) { float p = mDotScale; mDotScale = s; mDotScale = UpboxFolder.badge(c, a, p, this::drawDot); } // upbox:
      @Override
      protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
          boolean shouldCenterIcon = mActivity.getDeviceProfile().iconCenterVertically;

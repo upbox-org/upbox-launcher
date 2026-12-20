@@ -120,6 +120,18 @@ object UpboxPrivacyHooks {
     fun blocksHiddenInSearch(): Boolean =
         PrivacyPolicy.blocksHiddenInSearch(appContext?.let(::isEnabled) ?: false)
 
+    /** Applied to the drawer search sequence while privacy mode is enabled. */
+    @JvmStatic
+    fun filterHiddenInSearch(
+        apps: Sequence<AppInfo>,
+        hiddenApps: Set<String>,
+    ): Sequence<AppInfo>? =
+        if (!blocksHiddenInSearch()) {
+            null
+        } else {
+            apps.filter { it.toComponentKey().toString() !in hiddenApps }
+        }
+
     private fun keyOf(item: ItemInfo): String? {
         val component = item.targetComponent ?: return null
         val user = item.user ?: return null

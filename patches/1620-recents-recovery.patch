@@ -26,7 +26,7 @@ index 26500640aa..1a7374eb73 100644
 -                !previousGestureState.isRecentsAnimationRunning &&
 -                !DesktopState.fromContext(context).shouldShowHomeBehindDesktop
 +        // upbox: recover visible home when Launcher resumed flag is stale after aborted transition
-+        val launcherResumedThroughShellTransition = app.upbox.recents.model.RecentsRecoveryPolicy.shouldUseOverviewForHome(runningTask?.isHomeTask == true, containerInterface.getCreatedContainer() != null, containerInterface.isResumed(), previousGestureState.isRecentsAnimationRunning, DesktopState.fromContext(context).shouldShowHomeBehindDesktop) // upbox: overview for stale home resume
++        val launcherResumedThroughShellTransition = UpboxRecoveryHooks.overviewForHome(context, containerInterface, runningTask, previousGestureState) // upbox:
  
          // If a task fragment within Launcher is resumed
          val launcherChildActivityResumed =
@@ -62,7 +62,7 @@ index 5f711eb0de..63d3979bda 100644
              MAIN_EXECUTOR.getHandler().postDelayed(
                      recentsAnimationStartTimeoutCallback, RECENTS_ANIMATION_START_TIMEOUT_MS);
          }
-+        if (app.upbox.recents.model.RecentsRecoveryPolicy.shouldAbortPendingStart(mRecentsAnimationStartPending, mCallbacks == newCallbacks)) newCallbacks.notifyAnimationCanceled(); // upbox: cancel pending callbacks on immediate failure
++        if (UpboxRecoveryHooks.abortPending(mRecentsAnimationStartPending, mCallbacks == newCallbacks)) newCallbacks.notifyAnimationCanceled(); // upbox:
          if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logSettingRecentsAnimationStartPending(
                  mRecentsAnimationStartPending);
          gestureState.setState(STATE_RECENTS_ANIMATION_INITIALIZED);

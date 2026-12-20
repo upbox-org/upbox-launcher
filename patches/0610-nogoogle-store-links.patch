@@ -15,8 +15,8 @@ index b357c21b56..d717f94150 100644
                  val selected = adapter.state.value == qsbSearchProvider
                  val hasAppAndWebsite = qsbSearchProvider.type == QsbSearchProviderType.APP_AND_WEBSITE
 -                val showDownloadButton = qsbSearchProvider.type == QsbSearchProviderType.APP && !appInstalled
-+                if (!app.upbox.nogoogle.model.NoGoogleStore.showProvider(qsbSearchProvider.type == QsbSearchProviderType.APP, appInstalled, marketAvailable)) return@forEach // upbox: hide dead app-only entries
-+                val showDownloadButton = app.upbox.nogoogle.model.NoGoogleStore.showDownloadAction(qsbSearchProvider.type == QsbSearchProviderType.APP, appInstalled, marketAvailable) // upbox: hide download without market
++                if (!app.upbox.nogoogle.NoGooglePrefs.showProvider(qsbSearchProvider.type, appInstalled, marketAvailable)) return@forEach // upbox:
++                val showDownloadButton = app.upbox.nogoogle.NoGooglePrefs.showDownload(qsbSearchProvider.type, appInstalled, marketAvailable) // upbox:
                  Column {
                      val title = stringResource(id = qsbSearchProvider.name)
                      ListItem(
@@ -37,7 +37,7 @@ index 4c65bc29d3..1d6e151e7c 100644
                          adapter.onChange(item.packageName)
                      }
                  }
-+                if (app.upbox.nogoogle.StoreLinks.canOpenUri(context, "market://search?q=icon+pack&c=apps")) { // upbox: hide store entry without handler for its market URI
++                if (app.upbox.nogoogle.StoreLinks.canOpenUri(context, "market://search?q=icon+pack&c=apps")) { // upbox: store handler
                  item {
                      val toastMessage = stringResource(R.string.error_no_market_or_browser_installed)
                      IconPackItem(

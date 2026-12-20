@@ -25,6 +25,12 @@ object AsiSearchGuard {
         return runCatching { manager.createSearchSession(searchContext) }.getOrNull()
     }
 
+    fun takeOverAndCheckCompatibility(context: Context): Boolean {
+        if (!takeOverCompatibility()) return false
+        checkCompatibility(context)
+        return true
+    }
+
     fun checkCompatibility(context: Context) {
         Executors.UI_HELPER_EXECUTOR.execute {
             runCatching {

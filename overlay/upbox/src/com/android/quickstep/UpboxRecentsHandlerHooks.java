@@ -1,0 +1,31 @@
+// upbox: AbsSwipeUpHandler invisibility flag helpers.
+package com.android.quickstep;
+
+import static com.android.launcher3.BaseActivity.INVISIBLE_BY_STATE_HANDLER;
+import static com.android.launcher3.BaseActivity.STATE_HANDLER_INVISIBILITY_FLAGS;
+import static com.android.quickstep.GestureState.GestureEndTarget.HOME;
+
+import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy;
+
+public final class UpboxRecentsHandlerHooks {
+    private UpboxRecentsHandlerHooks() {
+    }
+
+    public static void clearInvisibilityBeforeStart(AbsSwipeUpHandler<?, ?, ?> handler) {
+        if (!handler.mStateCallback.hasStates(AbsSwipeUpHandler.STATE_LAUNCHER_STARTED)
+                && handler.mContainer != null) {
+            handler.mContainer.clearForceInvisibleFlag(STATE_HANDLER_INVISIBILITY_FLAGS);
+        }
+    }
+
+    public static void clearPendingInvisibility(AbsSwipeUpHandler<?, ?, ?> handler) {
+        if (handler.mContainer == null) {
+            return;
+        }
+        boolean keep = RecentsLiveTileRecoveryPolicy.shouldKeepPendingInvisibilityFlag(
+                handler.mStateCallback.hasStates(AbsSwipeUpHandler.STATE_LAUNCHER_STARTED),
+                handler.mGestureState.getEndTarget() == HOME);
+        handler.mContainer.clearForceInvisibleFlag(
+                keep ? INVISIBLE_BY_STATE_HANDLER : STATE_HANDLER_INVISIBILITY_FLAGS);
+    }
+}

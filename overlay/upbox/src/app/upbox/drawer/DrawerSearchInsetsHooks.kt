@@ -50,6 +50,12 @@ class DrawerSearchInsetsHooks(
         updateKeyboardOffset()
     }
 
+    fun wrapInsets(insets: WindowInsets, superCall: (WindowInsets) -> WindowInsets): WindowInsets {
+        onApplyWindowInsets(insets)
+        superCall(insets)
+        return insets
+    }
+
     private fun updateKeyboardOffset() {
         host.translationY = if (atBottom()) {
             DrawerGeometry.searchBarTranslationY(true, imeInset, navBarInset).toFloat()

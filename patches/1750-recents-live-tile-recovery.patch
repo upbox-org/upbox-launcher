@@ -23,7 +23,7 @@ index 5306309613..df2b3fde85 100644
      }
  
      private void invalidateHandler() {
-+        if (!mStateCallback.hasStates(STATE_LAUNCHER_STARTED) && mContainer != null) mContainer.clearForceInvisibleFlag(STATE_HANDLER_INVISIBILITY_FLAGS); // upbox: clear home invisibility before launcher start
++        UpboxRecentsHandlerHooks.clearInvisibilityBeforeStart(this); // upbox: clear before launcher start
          if (!mContainerInterface.isInLiveTileMode() || mGestureState.getEndTarget() != RECENTS) {
              mInputConsumerProxy.destroy();
              mTaskAnimationManager.setLiveTileCleanUpHandler(null);
@@ -32,7 +32,7 @@ index 5306309613..df2b3fde85 100644
          // Leave the pending invisible flag, as it may be used by wallpaper open animation.
          if (mContainer != null) {
 -            mContainer.clearForceInvisibleFlag(INVISIBLE_BY_STATE_HANDLER);
-+            mContainer.clearForceInvisibleFlag(app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldKeepPendingInvisibilityFlag(mStateCallback.hasStates(STATE_LAUNCHER_STARTED), mGestureState.getEndTarget() == HOME) ? INVISIBLE_BY_STATE_HANDLER : STATE_HANDLER_INVISIBILITY_FLAGS); // upbox: guard pending invisibility flags
++            UpboxRecentsHandlerHooks.clearPendingInvisibility(this); // upbox: guard pending invisibility flags
          }
      }
  
@@ -83,7 +83,7 @@ index 1cde242ac7..7db18eea9a 100644
          mRecentsAnimationController = recentsAnimationController;
 -        mSplitSelectStateController.setRecentsAnimationRunning(true);
          if (recentsAnimationTargets == null || recentsAnimationTargets.apps.length == 0) {
-+            if (app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldRecoverClearedTargets(recentsAnimationController != null, recentsAnimationTargets != null)) { mSplitSelectStateController.setRecentsAnimationRunning(false); setEnableDrawingLiveTile(false); mBlurUtils.setDrawLiveTileBelowRecents(false); setRunningTaskViewShowScreenshot(true); } // upbox: cleared targets recover static state
++            UpboxRecentsViewHooks.recoverIfCleared(this, recentsAnimationController, recentsAnimationTargets, false); // upbox: recover static state
              return;
          }
 +        mSplitSelectStateController.setRecentsAnimationRunning(true); // upbox: mark running only with targets

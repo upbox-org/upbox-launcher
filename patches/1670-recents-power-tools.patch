@@ -1,12 +1,12 @@
 diff --git a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
-index 4be0a2e73b..1edd602732 100644
+index cb802b61b1..6cda1e2560 100644
 --- a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
 +++ b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
 @@ -40,6 +40,7 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
          shareAction.setOnClickListener { mCallbacks?.onShare() }
          lensAction.setOnClickListener { mCallbacks?.onLens() }
          lockedAction.setOnClickListener { mCallbacks?.onLocked() }
-+        app.upbox.recents.RecentsLongPressActions.bind(this, shareAction, lockedAction, screenshotAction, { mCallbacks?.onShare() }, { mCallbacks?.onLocked() }, { mCallbacks?.onScreenshot() }) // upbox: one-time tips and long-press actions
++        app.upbox.recents.RecentsLongPressActions.bind(this) { mCallbacks } // upbox: one-time tips and long-press actions
  
          prefs.recentsActionClearAll.subscribeChanges(this, ::updateVisibilities)
          prefs.recentsActionLens.subscribeChanges(this, ::updateVisibilities)
@@ -125,7 +125,7 @@ index 4bbd756bf0..eb7caaeff2 100644
                      if (groupTask is DesktopTask) {
                          groupTask.deskId in localRemovedDeskIds ||
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index ce3bcff24e..37527df4c8 100644
+index 620c9a2219..8b5679ab66 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -1242,6 +1242,8 @@ public abstract class RecentsView<
@@ -150,7 +150,7 @@ index ce3bcff24e..37527df4c8 100644
      }
  
 -    public PendingAnimation createAllTasksDismissAnimation(long duration) {
-+    public PendingAnimation createAllTasksDismissAnimation(long duration) { return createAllTasksDismissAnimation(duration, null); } // upbox: optional excluded task
++    public PendingAnimation createAllTasksDismissAnimation(long duration) { return createAllTasksDismissAnimation(duration, null); } // upbox:
 +    public PendingAnimation createAllTasksDismissAnimation(long duration, @Nullable TaskView excludedTaskView) { // upbox: keep excluded task
          if (FeatureFlags.IS_STUDIO_BUILD && mPendingAnimation != null) {
              throw new IllegalStateException("Another pending animation is still running");
@@ -179,10 +179,19 @@ index ce3bcff24e..37527df4c8 100644
          return anim;
      }
  
-+    public void dismissAllTasksExceptFocused() { TaskView focused = getFocusedTaskView(); for (TaskView taskView : getTaskViews()) { if (taskView != focused && !TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) { runDismissAnimation(createAllTasksDismissAnimation(DISMISS_TASK_DURATION, focused)); return; } } } // upbox: keep focused task open
++    public void dismissAllTasksExceptFocused() { UpboxRecentsViewHooks.dismissAllExceptFocused(this); } // upbox: keep focused task open
      private boolean snapToPageRelative(int delta, boolean cycle,
              TaskGridNavHelper.TaskNavDirection direction) {
          // Set next page if scroll animation is still running, otherwise cannot snap to the
+@@ -4513,7 +4520,7 @@ public abstract class RecentsView<
+         return indexOfChild(getTaskViewFromTaskViewId(nextGridPage));
+     }
+ 
+-    private void runDismissAnimation(PendingAnimation pendingAnim) {
++    void runDismissAnimation(PendingAnimation pendingAnim) { // upbox: shared with overlay
+         AnimatorPlaybackController controller = pendingAnim.createPlaybackController();
+         controller.dispatchOnStart();
+         controller.getAnimationPlayer().setInterpolator(FAST_OUT_SLOW_IN);
 @@ -4668,6 +4675,7 @@ public abstract class RecentsView<
          mEmptyMessagePaint.setAlpha(alphaInt);
          mEmptyIcon.setAlpha(alphaInt);
@@ -192,7 +201,7 @@ index ce3bcff24e..37527df4c8 100644
          if (alpha > 0) {
              setVisibility(VISIBLE);
 diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
-index f865a4654a..6aa72cef91 100644
+index 106ee73706..8651c7b0ac 100644
 --- a/quickstep/src/com/android/quickstep/views/TaskView.kt
 +++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
 @@ -1304,7 +1304,7 @@ constructor(
@@ -200,7 +209,7 @@ index f865a4654a..6aa72cef91 100644
                  asView().setOnLongClickListener {
                      requestDisallowInterceptTouchEvent(true)
 -                    showTaskMenu(this)
-+                    app.upbox.recents.RecentsCardQuickActions.show(this@TaskView, iconView.asView(), taskContainers.firstOrNull { it.iconView === iconView }) // upbox: card-header quick actions
++                    app.upbox.recents.RecentsCardQuickActions.show(this@TaskView, iconView) // upbox: card-header quick actions
                  }
              } else {
                  setDrawable(null)

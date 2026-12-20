@@ -108,7 +108,7 @@ index 9192341d83..6255c8010e 100644
              if (mRecyclerView != null) {
                  int bottomOffset = 0;
 -                if (isWork() && mWorkManager.getWorkUtilityView() != null) {
-+                if (UpboxDrawerSearchHooks.needsWorkUtilityPadding(ActivityAllAppsContainerView.this, this, isWork()) && mWorkManager.getWorkUtilityView() != null) { // upbox: work FAB space in mixed/custom lists
++                if (UpboxDrawerSearchHooks.needsWorkUtilityPadding(ActivityAllAppsContainerView.this, this, isWork())) { // upbox: work FAB space
                      bottomOffset = mInsets.bottom + mWorkManager.getWorkUtilityView().getHeight();
                  } else if (isMain() && mPrivateProfileManager != null) {
                      Optional<AdapterItem> privateSpaceHeaderItem = mAppsList.getAdapterItems()
@@ -123,7 +123,7 @@ index aaffb0808e..020924e472 100644
 -        if (getCurrentState() == STATE_ENABLED) {
 -            attachWorkUtilityViews();
 +        if (getCurrentState() == STATE_ENABLED && UpboxDrawerOrgHooks.canAttachWorkUtility(mAllApps)) { // upbox: defer work button inflation
-+            UpboxDrawerOrgHooks.scheduleWorkUtilityAttach(mAllApps, () -> getCurrentState() == STATE_ENABLED, () -> mWorkUtilityView == null, this::attachWorkUtilityViews); // upbox: attach after layout
++            UpboxDrawerOrgHooks.scheduleAttach(mAllApps, this); // upbox: attach after layout
          } else if (getCurrentState() == STATE_DISABLED) {
              detachWorkUtilityViews();
          }

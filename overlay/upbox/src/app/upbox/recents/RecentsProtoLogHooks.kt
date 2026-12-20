@@ -8,6 +8,9 @@ object RecentsProtoLogHooks {
     private const val TAG = "QuickstepProtoLogGroup"
 
     @JvmStatic
+    fun takeOver(): Boolean = true
+
+    @JvmStatic
     fun takeOver(initialized: Boolean): Boolean = true
 
     @JvmStatic
@@ -17,4 +20,8 @@ object RecentsProtoLogHooks {
         }
         return UpboxProtoLogGuard.shouldLog(initialized)
     }
+
+    @JvmStatic
+    fun guard(initialized: Boolean): Boolean =
+        if (takeOver(initialized)) isProtoLogInitialized(initialized) else initialized
 }

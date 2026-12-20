@@ -2,21 +2,25 @@ diff --git a/build.gradle b/build.gradle
 index cc6d423571..cb6a321263 100644
 --- a/build.gradle
 +++ b/build.gradle
-@@ -141,7 +141,7 @@ final def devReleaseName = ciBuild ? "Dev.(#${ciRunNumber})" : "Dev.(${buildComm
+@@ -141,7 +141,9 @@ final def devReleaseName = ciBuild ? "Dev.(#${ciRunNumber})" : "Dev.(${buildComm
  
  final def version = "16"
  final def releaseName = "Beta 1"
 -final def versionDisplayName = "${version}.${isReleaseBuild ? releaseName : devReleaseName}"
-+final def versionDisplayName = System.getenv("UPBOX_VERSION_NAME") ?: { throw new GradleException("UPBOX_VERSION_NAME is not set; build with scripts/build.sh") }() // upbox: Wobblechair version name
++final def versionDisplayName = System.getenv("UPBOX_VERSION_NAME") ?: { // upbox: Wobblechair version name
++    throw new GradleException("UPBOX_VERSION_NAME is not set; build with scripts/build.sh") // upbox: required
++}() // upbox: version name fallback
  final def majorVersion = versionDisplayName.split("\\.")[0]
  
  final def quickstepMinSdk = "35"
-@@ -154,7 +154,7 @@ android {
+@@ -154,7 +156,9 @@ android {
           * Lawnchair Launcher 16.0 Beta 1.0
           * see https://docs.lawnchair.app/developers/standards/development-workflow#versioning-scheme
           */
 -        versionCode 16_00_02_01_00
-+        versionCode Integer.parseInt(System.getenv("UPBOX_VERSION_CODE") ?: { throw new GradleException("UPBOX_VERSION_CODE is not set; build with scripts/build.sh") }()) // upbox: Wobblechair version code
++        versionCode Integer.parseInt(System.getenv("UPBOX_VERSION_CODE") ?: { // upbox: Wobblechair version code
++            throw new GradleException("UPBOX_VERSION_CODE is not set; build with scripts/build.sh") // upbox: required
++        }()) // upbox: version code fallback
          versionName "${versionDisplayName}"
          buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${versionDisplayName}\""
          buildConfigField "String", "MAJOR_VERSION", "\"${majorVersion}\""

@@ -192,6 +192,14 @@ fun UpboxPrivacyPreferences(modifier: Modifier = Modifier) {
     }
 }
 
+/** Locks the hidden apps screen while privacy mode is enabled. */
+@Composable
+fun UpboxPrivacyGate(modifier: Modifier = Modifier): Boolean {
+    if (!UpboxPrivacyHooks.isEnabled(LocalContext.current)) return false
+    UpboxPrivacyHiddenAppsLocked(modifier)
+    return true
+}
+
 /** Replaces Lawnchair's hidden apps list while the privacy screen is active. */
 @Composable
 fun UpboxPrivacyHiddenAppsLocked(modifier: Modifier = Modifier) {

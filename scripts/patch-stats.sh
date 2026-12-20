@@ -77,6 +77,19 @@ for patch in "${patches[@]}"; do
         }
     ' "$patch")
 
+    line_no=0
+    while IFS= read -r line || [[ -n $line ]]; do
+        line_no=$((line_no + 1))
+        if [[ $line == +* && $line != '+++ '* ]]; then
+            length=${#line}
+            length=$((length - 1))
+            if (( length > 160 )); then
+                say "FAIL: patches/$name:$line_no has an added line of $length characters (max 160)"
+                overall=1
+            fi
+        fi
+    done <"$patch"
+
     budget=${range_budget[$range]}
     range_total[$range]=$(( ${range_total[$range]} + total ))
     if (( total <= budget )); then

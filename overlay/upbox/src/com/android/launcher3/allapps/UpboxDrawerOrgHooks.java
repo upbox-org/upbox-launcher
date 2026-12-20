@@ -298,6 +298,16 @@ public final class UpboxDrawerOrgHooks {
         });
     }
 
+    /** Defers work utility inflation until the container is attached. */
+    public static void scheduleAttach(
+            ActivityAllAppsContainerView<?> container, WorkProfileManager work) {
+        scheduleWorkUtilityAttach(
+                container,
+                () -> work.getCurrentState() == UserProfileManager.STATE_ENABLED,
+                () -> work.getWorkUtilityView() == null,
+                work::attachWorkUtilityViews);
+    }
+
     /** True when the mixed/custom list shows work apps and needs bottom padding for the button. */
     public static boolean usesWorkUtility(
             ActivityAllAppsContainerView<?> container,

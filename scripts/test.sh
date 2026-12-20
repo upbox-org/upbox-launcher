@@ -27,6 +27,7 @@ esac
 python3 "$ROOT_DIR/scripts/check-docs.py"
 python3 "$ROOT_DIR/scripts/check-strings.py"
 
+"$ROOT_DIR/scripts/patch-stats.sh"
 "$ROOT_DIR/scripts/test-release-version.sh"
 
 [[ -d $WORK_DIR/upbox/tests ]] ||

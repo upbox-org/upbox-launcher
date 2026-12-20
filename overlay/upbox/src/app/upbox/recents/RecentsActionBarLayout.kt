@@ -11,6 +11,14 @@ object RecentsActionBarLayout {
         RecentsActionBarLayoutPolicy.bottomMarginPx(baseMarginPx, clearancePx(dp))
 
     @JvmStatic
+    fun bottomMarginPxForTask(dp: DeviceProfile, taskBottomPx: Int): Int =
+        bottomMarginPx(
+            dp,
+            dp.deviceProperties.heightPx - taskBottomPx -
+                dp.overviewProfile.actionsTopMarginPx - dp.overviewProfile.actionsHeight,
+        )
+
+    @JvmStatic
     fun taskShiftPx(dp: DeviceProfile, taskSize: Rect): Int {
         val clearance = clearancePx(dp)
         if (clearance <= 0) return 0

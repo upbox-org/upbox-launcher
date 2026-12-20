@@ -25,7 +25,7 @@ index c997869244..0415480424 100644
          modelRetryJob?.cancel()
          modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
 -            val appResults = appSearchProvider.search(context, query, apps)
-+            val appResults = app.upbox.search.UpboxSearchHooks.withTagResults(context, query, apps, appSearchProvider.search(context, query, apps)) // upbox: match app tags
++            val appResults = app.upbox.search.UpboxSearchHooks.withTagResults(context, query, apps, appSearchProvider.search(context, query, apps)) // upbox:
              val shortcutResults = shortcutSearchProvider.search(context, appResults)
  
              currentJob?.cancel()

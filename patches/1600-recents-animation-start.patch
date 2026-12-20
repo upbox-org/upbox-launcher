@@ -6,7 +6,7 @@ index 18c508b4fb..4429cfad01 100644
  
  val isNothingOs = checkNothingStock()
  
-+val usesCompactRecentsAnimationStartParcel = app.upbox.recents.RecentsAnimationStartCompat.usesCompactLayoutOnDevice() // upbox: Android 16 QPR (36.1) compact parcel
++val usesCompactRecentsAnimationStartParcel = app.upbox.recents.RecentsAnimationStartCompat.usesCompactLayoutOnDevice() // upbox: compact parcel
  /** Generic check to identify if the device is using Android 17 Initial build.
   *
   * (excluding Developer Preview/Beta/Milestone Stability build)
@@ -28,7 +28,7 @@ index e5b3fa6fcb..bf2d57384f 100644
              flags: Int,
          ): Boolean {
 +            // upbox: begin - parse 36.1/37 compact and 36.0 legacy onAnimationStart layouts
-+            if (Build.VERSION.SDK_INT >= 36 && code == LC_TRANSACTION_onAnimationStart) { val parsed = app.upbox.recents.RecentsAnimationStartCompat.parse(data, app.lawnchair.util.usesCompactRecentsAnimationStartParcel); onAnimationStart(parsed.controller, parsed.apps, parsed.wallpapers, parsed.homeContentInsets, parsed.minimizedHomeBounds, parsed.extras, parsed.transitionInfo); return true }
++            if (UpboxRecentsAnimationHooks.handleOnAnimationStart(code, LC_TRANSACTION_onAnimationStart, data, this)) return true // upbox: compact
 +            // upbox: end
              if (Utilities.ATLEAST_CINNAMON_BUN && code == LC_TRANSACTION_onAnimationStart) {
                  // LC-Note: Android 17 (API 37) removed minimizedHomeBounds from onAnimationStart.

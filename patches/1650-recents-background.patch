@@ -30,7 +30,7 @@ index da608283b2..586414e6c3 100644
          } else {
              blurAmount = depth;
          }
-+        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount); // upbox: custom Recents background blur strength in overview only
++        blurAmount = app.upbox.recents.RecentsBackgroundHooks.adjustOverviewBlur(mLauncher, blurAmount); // upbox: Recents blur
  
          int previousBlur = mCurrentBlur;
          int newBlur = BlurUtils.supportsBlursOnWindows() && mCrossWindowBlursEnabled

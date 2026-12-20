@@ -3,9 +3,14 @@ package app.upbox.recents
 import android.content.Context
 import app.lawnchair.util.getPrefsIfUnlocked
 import app.upbox.recents.model.RecentsCornerRadiusPolicy
+import com.android.launcher3.util.Themes
 
 /** Reads the live Recents corner radius preference for task cards and window transitions. */
 object RecentsCornerRadius {
+    @JvmStatic
+    fun taskCardRadius(context: Context, overrideDimensionPx: Float): Float =
+        taskCardRadius(context, overrideDimensionPx, Themes.getDialogCornerRadius(context))
+
     @JvmStatic
     fun taskCardRadius(
         context: Context,

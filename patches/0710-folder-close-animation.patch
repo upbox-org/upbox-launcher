@@ -19,8 +19,8 @@ index 1bf80c4172..aa65543365 100644
      }
  
 +    // upbox: begin - folder preview z-order during open/close animations
-+    public void setUpboxDrawingOrderEnabled(boolean enabled) { setChildrenDrawingOrderEnabled(enabled); } public boolean isUpboxDrawingOrderEnabled() { return isChildrenDrawingOrderEnabled(); } // upbox: drawing order state
-+    @Override protected int getChildDrawingOrder(int childCount, int i) { return app.upbox.style.StyleHooks.folderChildDrawingOrder(this, childCount, i); } // upbox: preview z-order
++    public void setOrder(boolean e) { setChildrenDrawingOrderEnabled(e); } public boolean isOrder() { return isChildrenDrawingOrderEnabled(); } // upbox:
++    @Override protected int getChildDrawingOrder(int childCount, int i) { return app.upbox.style.StyleHooks.drawOrder(this, childCount, i); } // upbox: z-order
 +    // upbox: end
      @Override
      protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -36,8 +36,8 @@ index 7aed03c561..7559ccafe7 100644
 -            final float xDistance = previewPosX - vLp.x;
 -            final float yDistance = previewPosY - vLp.y;
 +            // upbox: begin - exact preview target, fade, z-order and backdrops
-+            float[] upboxAligned = UpboxFolderCloseAnimation.alignLegacyIconOrDefault(mFolder, mFolderIcon, v, i, numItemsInPreview, previewPosX - vLp.x, previewPosY - vLp.y, initialScale);
-+            final float xDistance = upboxAligned[0]; final float yDistance = upboxAligned[1]; final float upboxScale = upboxAligned[2];
++            float[] aligned = UpboxFolder.fitLegacy(mFolder, mFolderIcon, v, i, numItemsInPreview, previewPosX - vLp.x, previewPosY - vLp.y, initialScale);
++            final float xDistance = aligned[0]; final float yDistance = aligned[1]; final float upboxScale = aligned[2];
 +            if (mIsOpening) { v.setScaleX(upboxScale); v.setScaleY(upboxScale); }
 +            UpboxFolderCloseAnimation.addLegacyIconAnimators(mContext, animatorSet, mFolder, v, i, numItemsInPreview, mIsOpening);
 +            // upbox: end
@@ -85,7 +85,7 @@ index 66a781bdb5..7c4363f95b 100644
                      view = titleText,
                  )
 -                if (!itemsInPreview.contains(icon)) {
-+                val upboxAlphaHandled = UpboxFolderCloseAnimation.addIconAnimators(context, animatorSet, iconData) // upbox: custom preview fade, z-order and backdrops
++                val upboxAlphaHandled = UpboxFolder.addAnimators(context, animatorSet, iconData) // upbox: preview animation
 +                if (!upboxAlphaHandled && !itemsInPreview.contains(icon)) { // upbox: custom alpha handled
                      playSpringAnimation(
                          context = context,

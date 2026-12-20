@@ -19,6 +19,7 @@ import app.upbox.recents.model.RecentsActionButtonLayoutPolicy
 import app.upbox.recents.model.RecentsActionButtonPolicy
 import com.android.launcher3.R
 import com.android.quickstep.util.LayoutUtils
+import com.android.quickstep.views.OverviewActionsView
 
 /** Shared Recents action-button layout and per-button enablement helpers. */
 object RecentsActionButtons {
@@ -31,6 +32,13 @@ object RecentsActionButtons {
         R.id.action_locked,
         R.id.action_clear_all,
     )
+
+    @JvmStatic
+    fun applyEnabled(view: OverviewActionsView<*>, hasFocusedTask: Boolean) {
+        val hasTasks = (view.getHiddenFlags() and
+            (OverviewActionsView.HIDDEN_NO_TASKS or OverviewActionsView.HIDDEN_NO_RECENTS)) == 0
+        applyEnabled(view, view.getDisabledFlags(), hasFocusedTask, hasTasks)
+    }
 
     @JvmStatic
     fun applyEnabled(

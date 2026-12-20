@@ -17,7 +17,7 @@ index 7a639d24de..54a06473e2 100644
 -        )
 +        val fontsourceFamilyName get() = family // upbox: Fontsource family id
 +        val fontsourceVariantName get() = variant // upbox: Fontsource variant name
-+        override val composeFontFamily: FontFamily get() = FontFamily(app.upbox.fonts.UpboxFontsource.cachedTypeface(context, family, variant) ?: Typeface.DEFAULT) // upbox: Fontsource replaces GMS font provider
++        override val composeFontFamily: FontFamily get() = app.upbox.fonts.UpboxFontsource.composeFamily(context, family, variant) // upbox: Fontsource
  
          private fun createVariantName(): String {
              if (variant == "italic") return context.getString(R.string.font_variant_italic)
@@ -53,7 +53,7 @@ index 7a639d24de..54a06473e2 100644
 -                )
 -            }
 -        }
-+        override suspend fun load(): Typeface? { return app.upbox.fonts.UpboxFontsource.load(context, family, variant) } // upbox: Fontsource replaces the GMS font provider
++        override suspend fun load(): Typeface? = app.upbox.fonts.UpboxFontsource.load(context, family, variant) // upbox: Fontsource
  
          override fun saveToJson(obj: JSONObject) {
              super.saveToJson(obj)

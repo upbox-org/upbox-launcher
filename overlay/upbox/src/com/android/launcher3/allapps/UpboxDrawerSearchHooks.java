@@ -6,12 +6,17 @@ import android.content.Context;
 import android.view.View;
 import android.widget.Button;
 
+import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.RecyclerView;
+
 import app.lawnchair.font.FontManager;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.upbox.drawer.DrawerGeometry;
 import app.upbox.drawer.DrawerLayoutHooks;
 import app.upbox.drawer.DrawerSearchBarPreferences;
 import com.android.launcher3.R;
+import com.android.launcher3.workprofile.PersonalWorkSlidingTabStrip;
 
 public final class UpboxDrawerSearchHooks {
     private UpboxDrawerSearchHooks() {
@@ -44,6 +49,53 @@ public final class UpboxDrawerSearchHooks {
         return true;
     }
 
+    public static void layout(View searchContainer, View fastScroller, boolean atBottom,
+            int navBarInset) {
+        DrawerLayoutHooks.applySearchBarAtBottom(searchContainer, fastScroller, atBottom,
+                navBarInset);
+    }
+
+    public static int floatingRowsTranslationY(boolean tabsPinned, int scrollTranslation,
+            int headerPaddingTop, Context context) {
+        return DrawerGeometry.floatingRowsTranslationY(tabsPinned, scrollTranslation,
+                headerPaddingTop, tabsMarginTop(context), tabHeight(context));
+    }
+
+    public static boolean floatingRowsScrolledOut(boolean collapsed, int uncappedTranslationY,
+            int headerTranslationY, int headerPaddingTop) {
+        return DrawerGeometry.floatingRowsScrolledOut(collapsed, uncappedTranslationY,
+                headerTranslationY, headerPaddingTop);
+    }
+
+    public static void setTabsTranslationY(PersonalWorkSlidingTabStrip tabs, boolean tabsPinned,
+            int translationY, int headerPaddingTop, Context context) {
+        int tabTop = tabs.getTop() > 0
+                ? tabs.getTop()
+                : headerPaddingTop + tabsMarginTop(context);
+        tabs.setTranslationY(DrawerGeometry.tabsTranslationY(tabsPinned, translationY, tabTop));
+    }
+
+    public static int rememberedListOffset(PreferenceManager2 pref2,
+            @Nullable RecyclerView currentRv) {
+        return PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())
+                && currentRv != null ? currentRv.computeVerticalScrollOffset() : 0;
+    }
+
+    public static int settledHeaderTranslationY(int listOffset, int maxTranslation) {
+        return DrawerGeometry.settledHeaderTranslationY(listOffset, maxTranslation);
+    }
+
+    public static int workButtonMargin(Context context, int baseMargin, boolean atBottom) {
+        return DrawerLayoutHooks.workButtonBottomMargin(context, baseMargin, atBottom);
+    }
+
+    public static void logScroll(FloatingHeaderView header, int offset, String event,
+            int translationY, boolean rowsCollapsed) {
+        DrawerLayoutHooks.logHeaderScroll(header, header.mTabLayout, offset, event, translationY,
+                header.getAlpha(), !header.isExpanded(), header.mSnappedScrolledY,
+                header.mMaxTranslation, rowsCollapsed);
+    }
+
     public static void prepareSearchTransition(FloatingHeaderView header) {
         header.setFloatingRowsCollapsed(true);
         header.setVisibility(header.usingTabs() ? View.VISIBLE : View.GONE);
@@ -63,6 +115,9 @@ public final class UpboxDrawerSearchHooks {
             ActivityAllAppsContainerView<?> view,
             ActivityAllAppsContainerView<?>.AdapterHolder holder,
             boolean isWork) {
+        if (view.getWorkManager().getWorkUtilityView() == null) {
+            return false;
+        }
         return isWork || UpboxDrawerOrgHooks.usesWorkUtility(view, holder);
     }
 

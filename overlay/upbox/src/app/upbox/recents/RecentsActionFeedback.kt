@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.View
 import android.widget.Toast
 import app.upbox.recents.model.RecentsActionFeedbackPolicy
 import com.android.launcher3.R
@@ -38,6 +39,12 @@ object RecentsActionFeedback {
     }
 
     @JvmStatic
+    fun showPreviewNotReady(view: View?): Boolean {
+        showPreviewNotReady(view?.context)
+        return true
+    }
+
+    @JvmStatic
     fun showScreenshotNotReady(context: Context?) {
         toast(context, R.string.upbox_recents_screenshot_not_ready)
     }
@@ -45,6 +52,12 @@ object RecentsActionFeedback {
     @JvmStatic
     fun showShareFailed(context: Context?) {
         toast(context, R.string.upbox_recents_share_failed)
+    }
+
+    @JvmStatic
+    fun shareFailed(context: Context?, callback: Runnable?) {
+        showShareFailed(context)
+        callback?.run()
     }
 
     private fun toast(context: Context?, messageRes: Int) {

@@ -22,7 +22,7 @@ index 1b3f339b04..84b43a4de6 100644
          return mContent;
      }
  
-+    public void updateUpboxOpenFolderStyle() { app.upbox.style.StyleHooks.updateOpenFolderStyle(this); if (mIsOpen) centerAboutIcon(); } // upbox: opened folder shape padding, background and text contrast
++    public void updateUpboxOpenFolderStyle() { UpboxFolder.updateStyle(this, mIsOpen, this::centerAboutIcon); } // upbox: opened folder style
 +    public android.widget.TextView getUpboxFolderName() { return mFolderName; } // upbox: opened folder name view
 +    public int getUpboxFooterHeight() { return mFooterHeight; } // upbox: opened folder footer height
      @VisibleForTesting
@@ -38,7 +38,7 @@ index 7559ccafe7..dfde72f249 100644
          // Create reveal animator for the folder background
 -        play(a, shapeDelegate.createRevealAnimator(
 -                mFolder, startRect, endRect, finalRadius, !mIsOpening));
-+        play(a, app.upbox.style.StyleHooks.createOpenFolderRevealAnimator(mContext, mFolder, shapeDelegate, startRect, endRect, finalRadius, !mIsOpening)); // upbox: morph reveal clip to opened folder shape
++        play(a, UpboxFolder.reveal(mContext, mFolder, shapeDelegate, startRect, endRect, finalRadius, !mIsOpening)); // upbox: reveal
  
          int page = mIsOpening ? mContent.getCurrentPage() : mContent.getDestinationPage();
          if (Utilities.isRtl(mContext.getResources())) {
@@ -48,7 +48,7 @@ index 7559ccafe7..dfde72f249 100644
          // animated contents of folder with the folder background
 -        play(a, shapeDelegate.createRevealAnimator(
 -                mFolder.getContent(), contentStart, contentEnd, finalRadius, !mIsOpening));
-+        play(a, app.upbox.style.StyleHooks.createOpenFolderRevealAnimator(mContext, mFolder, mFolder.getContent(), shapeDelegate, contentStart, contentEnd, finalRadius, !mIsOpening)); // upbox: morph content clip to opened folder shape
++        play(a, UpboxFolder.revealContent(mContext, mFolder, shapeDelegate, contentStart, contentEnd, finalRadius, !mIsOpening)); // upbox:
  
          // Fade in the folder name, as the text can overlap the icons when grid size is small.
          mFolder.getFolderName().setAlpha(mIsOpening ? 0f : 1f);
@@ -81,7 +81,7 @@ index 7c4363f95b..471b1023ef 100644
 -                        isReversed = !isOpening,
 -                    )
 -                )
-+                animatorSet.play(app.upbox.style.StyleHooks.createOpenFolderRevealAnimator(folder.context, folder, shapeDelegate, backgroundStartRect, backgroundEndRect, finalRadius, !isOpening)) // upbox: morph reveal clip to opened folder shape
++                animatorSet.play(UpboxFolder.revealBackground(folder, shapeDelegate, backgroundStartRect, backgroundEndRect, finalRadius, !isOpening)) // upbox:
                  if (!isOpening) {
                      // Clip reveal for folder content icons.
                      // Only necessary while closing, where content is not affected by clipPath.
@@ -94,7 +94,7 @@ index 7c4363f95b..471b1023ef 100644
 -                            isReversed = true,
 -                        )
 -                    )
-+                    animatorSet.play(app.upbox.style.StyleHooks.createOpenFolderRevealAnimator(folder.context, folder, folder.content, shapeDelegate, contentStart, contentEnd, finalRadius, true)) // upbox: morph content clip to opened folder shape
++                    animatorSet.play(UpboxFolder.revealContent(folder, shapeDelegate, contentStart, contentEnd, finalRadius, true)) // upbox: reveal
                  }
              }
          }

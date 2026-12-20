@@ -17,7 +17,7 @@ index dbf27a1003..4be0a2e73b 100644
 +        updateActionButtonsEnabled() // upbox: apply per-button enablement
      }
  
-+    override fun updateActionButtonsEnabled() { val hasTasks = (hiddenFlags and (OverviewActionsView.HIDDEN_NO_TASKS or OverviewActionsView.HIDDEN_NO_RECENTS)) == 0; app.upbox.recents.RecentsActionButtons.applyEnabled(this, disabledFlags, mCallbacks != null, hasTasks) } // upbox: per-button gating
++    override fun updateActionButtonsEnabled() { app.upbox.recents.RecentsActionButtons.applyEnabled(this, mCallbacks != null) } // upbox: per-button gating
      private fun isLensAvailable(): Boolean {
          val lensIntent = context.packageManager.getLaunchIntentForPackage("com.google.ar.lens")
          return lensIntent != null
@@ -56,7 +56,7 @@ index b929ebbe5c..14d6d35177 100644
          float overriddenRadius =
                  resources.getDimension(R.dimen.task_corner_radius_override);
 -        return (overriddenRadius > 0) ? overriddenRadius : Themes.getDialogCornerRadius(context);
-+        return app.upbox.recents.RecentsCornerRadius.taskCardRadius(context, overriddenRadius, Themes.getDialogCornerRadius(context)); // upbox: custom Recents card radius
++        return app.upbox.recents.RecentsCornerRadius.taskCardRadius(context, overriddenRadius); // upbox: custom Recents card radius
      }
  }
 diff --git a/quickstep/src/com/android/quickstep/views/OverviewActionsView.java b/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
@@ -86,9 +86,9 @@ index 7ce6a9bba5..d2cb7f6056 100644
 +        updateActionButtonsEnabled(); // upbox: per-button gating hook
      }
  
-+    protected void updateActionButtonsEnabled() { boolean isEnabled = (mDisabledFlags & ~DISABLED_ROTATED) == 0; LayoutUtils.setViewEnabled(this, isEnabled); } // upbox: base button gating
-+    protected int getDisabledFlags() { return mDisabledFlags; } // upbox: gating flags for overlay
-+    protected int getHiddenFlags() { return mHiddenFlags; } // upbox: hidden flags for overlay
++    protected void updateActionButtonsEnabled() { LayoutUtils.setViewEnabled(this, (mDisabledFlags & ~DISABLED_ROTATED) == 0); } // upbox: base gating
++    public int getDisabledFlags() { return mDisabledFlags; } // upbox: gating flags for overlay
++    public int getHiddenFlags() { return mHiddenFlags; } // upbox: hidden flags for overlay
      /**
       * Updates a batch of flags to hide and show actions buttons when a grouped task (split screen)
       * is focused.
@@ -100,7 +100,7 @@ index 7ce6a9bba5..d2cb7f6056 100644
 -                - mTaskSize.bottom
 -                - mDp.getOverviewProfile().getActionsTopMarginPx()
 -                - mDp.getOverviewProfile().getActionsHeight();
-+        return app.upbox.recents.RecentsActionBarLayout.bottomMarginPx(mDp, mDp.getDeviceProperties().getHeightPx() - mTaskSize.bottom - mDp.getOverviewProfile().getActionsTopMarginPx() - mDp.getOverviewProfile().getActionsHeight()); // upbox: keep actions above visible phone taskbar
++        return app.upbox.recents.RecentsActionBarLayout.bottomMarginPxForTask(mDp, mTaskSize.bottom); // upbox: taskbar clearance
      }
  
      /**
@@ -132,7 +132,7 @@ index 0f2334eb30..ad76592b2a 100644
      public void getTaskSize(Rect outRect) {
          mContainerInterface.calculateTaskSize(mContainer, mContainer.getDeviceProfile(), outRect,
                  getPagedOrientationHandler());
-+        app.upbox.recents.RecentsChromeLayout.adjustTaskRect(mContainer, mContainer.getDeviceProfile(), outRect); // upbox: fit task cards below Recents chrome and above action bar/strip
++        app.upbox.recents.RecentsChromeLayout.adjustTaskRect(mContainer, mContainer.getDeviceProfile(), outRect); // upbox: fit task cards
      }
  
      /**
@@ -160,7 +160,7 @@ index 1364821676..f865a4654a 100644
                                  (taskData as? TaskData.Data)?.thumbnailData?.thumbnail == null
                              },
                          )
-+                        if (state.taskOverlayEnabled) it.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false) // upbox: clear stale scroll flag on settle
++                        if (state.taskOverlayEnabled) it.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false) // upbox: clear scroll flag
                      }
                  }
  
