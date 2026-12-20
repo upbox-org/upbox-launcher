@@ -101,10 +101,11 @@ object RecentsInfoBar {
             val width = ViewGroup.LayoutParams.WRAP_CONTENT
             val height = ViewGroup.LayoutParams.WRAP_CONTENT
             if (parent is FrameLayout) {
-                val lp = FrameLayout.LayoutParams(
-                    width,
-                    height,
-                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                val lp = RecentsDragLayerLayout.create(
+                    parent = parent,
+                    width = width,
+                    height = height,
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL,
                 )
                 lp.topMargin = dp(context, 10)
                 parent.addView(pill, lp)

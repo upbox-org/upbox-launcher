@@ -233,9 +233,12 @@ object RecentsIconStrip {
             } else {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             }
-            val lp = InsettableFrameLayout.LayoutParams(initialWidth, height).apply {
-                ignoreInsets = true
-                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            val lp = RecentsDragLayerLayout.create(
+                parent = parent,
+                width = initialWidth,
+                height = height,
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            ).apply {
                 leftMargin = insets.left
                 rightMargin = insets.right
                 bottomMargin = RecentsIconStripPolicy.bottomMarginPx(density, insets.bottom)

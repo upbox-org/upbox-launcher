@@ -479,21 +479,21 @@ object RecentsAltModeOverlay {
                 return
             }
             if (overlayHost.parent == null) {
-                val lp = InsettableFrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ).apply { ignoreInsets = true }
+                val lp = RecentsDragLayerLayout.create(
+                    parent = parent,
+                    width = ViewGroup.LayoutParams.MATCH_PARENT,
+                    height = ViewGroup.LayoutParams.MATCH_PARENT,
+                )
                 val index = parent.indexOfChild(actions)
                 parent.addView(overlayHost, if (index >= 0) index else -1, lp)
             }
             if (searchBar.parent == null) {
-                val lp = InsettableFrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(44f),
-                ).apply {
-                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    ignoreInsets = true
-                }
+                val lp = RecentsDragLayerLayout.create(
+                    parent = parent,
+                    width = ViewGroup.LayoutParams.MATCH_PARENT,
+                    height = dp(44f),
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                )
                 parent.addView(searchBar, lp)
             }
         }
