@@ -37,4 +37,5 @@ python3 "$ROOT_DIR/scripts/check-strings.py"
     cd "$WORK_DIR"
     ./gradlew -p upbox/tests --console=plain test "$@"
 )
+"$ROOT_DIR/scripts/screenshots.sh" verify "$@"
 say "PASS: upbox JVM tests"

@@ -1,0 +1,12 @@
+diff --git a/build.gradle b/build.gradle
+index 1274fde105..dd7dcd9824 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -506,6 +506,7 @@ dependencies {
+ 
+ apply from: 'upbox/build.gradle' // upbox: overlay build configuration
+ apply from: 'upbox/unit-tests.gradle' // upbox: unit test sources and Robolectric jars
++apply from: 'upbox/screenshot-tests.gradle' // upbox: Roborazzi screenshot test sources and dependencies
+ ksp {
+     arg("room.schemaLocation", "$projectDir/schemas")
+     arg("dagger.hilt.disableModulesHaveInstallInCheck", "true")

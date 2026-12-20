@@ -30,7 +30,7 @@ index 7aed03c561..7559ccafe7 100644
 --- a/src/com/android/launcher3/folder/FolderAnimationManager.java
 +++ b/src/com/android/launcher3/folder/FolderAnimationManager.java
 @@ -413,8 +413,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
-             final int previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop + v.getPivotY() * (iconScale - folderScale)) // upbox: pivot-center scale anchor
+             final int previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop + v.getPivotY() * (iconScale - folderScale)) // upbox:
                      / folderScale);
  
 -            final float xDistance = previewPosX - vLp.x;

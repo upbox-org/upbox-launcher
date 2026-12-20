@@ -19,6 +19,7 @@ overview and license see [README.md](../README.md).
 - [Emulator](#emulator)
   - [Testing Recents on the emulator](#testing-recents-on-the-emulator)
   - [Maestro UI tests](#maestro-ui-tests)
+  - [Screenshot regression tests](#screenshot-regression-tests)
 - [CI](#ci)
 - [Secrets](#secrets)
 - [Keystore backup](#keystore-backup)
@@ -605,7 +606,7 @@ Typical flow:
 ./scripts/emu.sh stop
 ```
 
-State (installed APK, work profile, HOME role) survives `stop`/`start` in userdata. `out/` is gitignored; screenshots are not committed.
+State (installed APK, work profile, HOME role) survives `stop`/`start` in userdata. `out/` is gitignored; emulator screenshots in `out/screens` are not committed, while the small regression goldens live in the committed `screenshots/` folder.
 
 ### RAM and disk usage
 
@@ -669,6 +670,32 @@ Output goes to `out/maestro/`: per-flow JUnit XML in `junit-<flow>.xml`, Maestro
 | `recents_search_ime` | Enables the search and sort bar, taps the search field and requires the IME to be visible (`mInputShown=true`). |
 
 A flow that fails a UI assertion, a screenshot check or an emulator state check is reported as `FAIL` with its screenshot path; flows are not weakened to hide app bugs.
+
+### Screenshot regression tests
+
+Roborazzi 1.82.0 with Robolectric Native Graphics (SDK 36) renders Wobblechair's own screens without an emulator. The tests live in `overlay/upbox/screenshottestsrc/app/upbox/screenshot/` and run in the launcher debug unit test source set, wired by `overlay/upbox/screenshot-tests.gradle` and patch `1900-screenshot-tests.patch` in the `testdev` range `1900`-`1999`.
+
+Covered Compose settings screens in light and dark, English and German:
+
+- Recents settings (`QuickstepPreferences` with provider status, background, info bar and icon strip controls, one-handed and swipe-down controls, preview blur, Layout & views, quick actions and card corner radius)
+- Notification badge style and work profile badge screens
+- Folder style and drawer organization screens
+- Wobblechair search settings (inside the search result types group)
+- Font selection with a seeded Fontsource cache, so preview rows render real cached typefaces without network access
+- About with a deterministic mocked view model (header, fork note, links, credits and legal entries; no GitHub contributor request)
+
+Isolated views hosted by Robolectric: real `FolderIcon` previews for Grid, Stack and First app only; the notification badge renderer (`StyleHooks.drawNotificationBadge`); work profile badges (`UserBadgeDrawable` with `UpboxBadgeController`); `RecentsInfoBarView` in all four styles; and `RecentsIconStripView` with stubbed `TaskContainer` tasks. Launcher views that require a live workspace or Quickstep host are not faked: the full workspace folder open and close flow and the live Recents overview with the icon strip are compared against the existing Maestro flows `folder_open_close` and `recents_icon_strip` using `scripts/screenshots_diff.py`, a standard-library-only perceptual diff over a 64 by 142 RGB grid. The Maestro comparison runs when `out/maestro/screens` exists (for example after `scripts/ui-test.sh`); a clean clone without emulator output reports those checks as skipped and still passes verify.
+
+Goldens are committed as small PNGs in `screenshots/roborazzi/` and `screenshots/maestro/`. Record and verify with:
+
+```bash
+./scripts/screenshots.sh record
+./scripts/screenshots.sh verify
+```
+
+`record` runs the Roborazzi tests in record mode and refreshes the downscaled Maestro fallback goldens from `out/maestro/screens`. `verify` runs the tests in verify mode, writes Roborazzi `*_compare.png` and `*_actual.png` images plus Maestro diff images to `out/screenshots/` on mismatch and is part of `scripts/test.sh`.
+
+Re-recording rule: change screenshot goldens only when the visual change is intended. Run `scripts/screenshots.sh record` for an intended UI change and list every changed image in the report. Never re-record goldens just to make a failing verify pass for an unintended change.
 
 ## CI
 

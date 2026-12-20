@@ -1,0 +1,55 @@
+// upbox: Roborazzi screenshot regression test wiring (patch range 1900-1999).
+android {
+    sourceSets {
+        test {
+            java.srcDirs += ['upbox/screenshottestsrc']
+            kotlin.directories.add('upbox/screenshottestsrc')
+        }
+    }
+}
+
+dependencies {
+    testImplementation platform(libs.compose.bom)
+    testImplementation libs.compose.ui.test.junit4
+    testImplementation libs.compose.ui.test.manifest
+    testImplementation 'io.github.takahirom.roborazzi:roborazzi:1.82.0'
+    testImplementation 'io.github.takahirom.roborazzi:roborazzi-compose:1.82.0'
+    testImplementation libs.mockito.robolectric
+    testImplementation libs.mockito.robolectric.bytebuddy
+    testImplementation libs.mockito.robolectric.bytebuddy.agent
+}
+
+def screenshotMode = providers.gradleProperty('upboxScreenshotMode').orNull
+def screenshotGoldens = providers.gradleProperty('upboxScreenshotGoldens').orNull
+def screenshotOut = providers.gradleProperty('upboxScreenshotOut').orNull
+def roborazziProperties = [
+    'roborazzi.test.record',
+    'roborazzi.test.verify',
+    'roborazzi.test.compare',
+    'roborazzi.output.dir',
+    'roborazzi.compare.output.dir',
+]
+def roborazziValues = roborazziProperties.collectEntries { key ->
+    [(key): providers.gradleProperty(key).orNull]
+}
+project.afterEvaluate {
+    project.tasks.withType(Test).configureEach { Test t ->
+        if (screenshotMode == 'record') {
+            t.systemProperty 'roborazzi.test.record', 'true'
+        } else if (screenshotMode == 'verify') {
+            t.systemProperty 'roborazzi.test.verify', 'true'
+        }
+        if (screenshotGoldens != null) {
+            t.systemProperty 'upbox.screenshot.goldens', screenshotGoldens
+        }
+        if (screenshotOut != null) {
+            t.systemProperty 'upbox.screenshot.out', screenshotOut
+            t.systemProperty 'roborazzi.compare.output.dir', screenshotOut
+        }
+        roborazziValues.each { key, value ->
+            if (value != null) t.systemProperty key, value
+        }
+        t.inputs.property 'upboxScreenshotMode', screenshotMode ?: 'none'
+        t.inputs.property 'upboxScreenshotGoldens', screenshotGoldens ?: ''
+    }
+}
