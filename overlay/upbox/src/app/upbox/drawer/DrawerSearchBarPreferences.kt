@@ -10,6 +10,7 @@ import app.upbox.drawer.model.DrawerSearchBarPrefs
 import app.upbox.drawer.model.DrawerSearchBarStore
 import com.android.launcher3.LauncherFiles
 import com.android.launcher3.util.Executors
+import com.android.launcher3.util.LockedUserState
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -55,15 +56,22 @@ object DrawerSearchBarPreferences {
     private var cachedStore: DrawerSearchBarStore? = null
     private val migrationStarted = AtomicBoolean(false)
 
-    /** Starts the one-time legacy file probe on a background thread during app startup. */
+    /**
+     * Starts the one-time legacy file probe on a background thread after the first unlock.
+     * The preferences and legacy XML live in credential encrypted storage.
+     */
     @JvmStatic
     fun warmUp(context: Context) {
-        ensureLegacyMigration(context)
+        val appContext = context.applicationContext
+        LockedUserState.get(appContext).runOnUserUnlocked {
+            ensureLegacyMigration(appContext)
+        }
     }
 
     /** The value from the launcher's backed-up preferences without touching the legacy file. */
     @JvmStatic
     fun drawerSearchBarAtBottom(context: Context): Boolean {
+        if (!LockedUserState.get(context).isUserUnlocked) return false
         ensureLegacyMigration(context)
         return store(context).readCurrent()
     }
@@ -75,9 +83,10 @@ object DrawerSearchBarPreferences {
     }
 
     private fun ensureLegacyMigration(context: Context) {
-        val current = store(context)
         if (!migrationStarted.compareAndSet(false, true)) return
+        val appContext = context.applicationContext
         Executors.UI_HELPER_EXECUTOR.execute {
+            val current = store(appContext)
             val before = current.readCurrent()
             val migrated = runCatching { current.migrateLegacy() }.getOrDefault(false)
             if (migrated && current.readCurrent() != before) {

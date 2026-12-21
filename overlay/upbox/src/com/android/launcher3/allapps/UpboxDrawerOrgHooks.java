@@ -109,7 +109,9 @@ public final class UpboxDrawerOrgHooks {
         MAIN_HANDLER.post(() -> {
             sRefreshPosted = false;
             LawnchairLauncher launcher = LawnchairLauncher.Companion.getInstance();
-            if (launcher != null) {
+            // While another activity (for example the drawer settings screen) is in front,
+            // only bump the revision. The launcher's real onResume rebinds once it is back.
+            if (launcher != null && launcher.hasBeenResumed()) {
                 onLauncherResume(launcher);
             }
         });
@@ -151,6 +153,7 @@ public final class UpboxDrawerOrgHooks {
             state.dynamic = false;
             state.tabs = Collections.emptyList();
             state.tabsSignature = "";
+            restoreStockTabs(container);
             AllAppsRecyclerView workRv = container.mAH.get(WORK).mRecyclerView;
             if (workRv != null) {
                 workRv.setVisibility(View.VISIBLE);
@@ -339,7 +342,10 @@ public final class UpboxDrawerOrgHooks {
         if (strip == null) {
             return;
         }
-        strip.removeAllViews();
+        // Keep the stock tab buttons as hidden children: ActivityAllAppsContainerView's stock
+        // rebind path always calls findViewById(R.id.tab_personal/tab_work) when tabs are shown.
+        removeCustomTabs(strip);
+        hideStockTabs(strip);
         if (tabs.size() <= 1) {
             // upbox: zero or one tab needs no tab bar; keep the container gone and reclaim height.
             strip.setVisibility(View.GONE);
@@ -366,13 +372,7 @@ public final class UpboxDrawerOrgHooks {
             button.setTextColor(ColorStateListTokens.AllAppsTabText.resolve(context));
             fontManager.setCustomFont(button, R.id.font_body_medium);
             button.setTag(tab.getId());
-            if (DrawerTabKind.PERSONAL == tab.getKind()) {
-                button.setId(R.id.tab_personal);
-            } else if (DrawerTabKind.WORK == tab.getKind()) {
-                button.setId(R.id.tab_work);
-            } else {
-                button.setId(View.generateViewId());
-            }
+            button.setId(View.generateViewId());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
             lp.setMarginStart(margin);
@@ -381,6 +381,44 @@ public final class UpboxDrawerOrgHooks {
             strip.addView(button, lp);
         }
         strip.setVisibility(View.VISIBLE);
+    }
+
+    private static boolean isStockTab(View view) {
+        int id = view.getId();
+        return id == R.id.tab_personal || id == R.id.tab_work;
+    }
+
+    private static void removeCustomTabs(PersonalWorkSlidingTabStrip strip) {
+        for (int i = strip.getChildCount() - 1; i >= 0; i--) {
+            View child = strip.getChildAt(i);
+            if (!isStockTab(child)) {
+                strip.removeViewAt(i);
+            }
+        }
+    }
+
+    private static void hideStockTabs(PersonalWorkSlidingTabStrip strip) {
+        for (int i = 0; i < strip.getChildCount(); i++) {
+            View child = strip.getChildAt(i);
+            if (isStockTab(child)) {
+                child.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private static void restoreStockTabs(ActivityAllAppsContainerView<?> container) {
+        PersonalWorkSlidingTabStrip strip = container.findViewById(R.id.tabs);
+        if (strip == null) {
+            return;
+        }
+        removeCustomTabs(strip);
+        for (int i = 0; i < strip.getChildCount(); i++) {
+            View child = strip.getChildAt(i);
+            if (isStockTab(child)) {
+                child.setVisibility(View.VISIBLE);
+            }
+        }
+        strip.setTag(null);
     }
 
     private static String titleForTab(Context context, DrawerTab tab) {

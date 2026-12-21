@@ -17,6 +17,8 @@ appId: app.lawnchair.upbox
 - tapOn: "Drawer organization|Drawer-Organisation"
 - waitForAnimationToEnd
 - assertVisible: "Drawer organization|Drawer-Organisation"
+# Cycle 1: force the mixed list off, then switch it on, off and on again while the
+# settings screen stays open. The drawer is only reopened after leaving settings.
 - runFlow:
     when:
       visible:
@@ -26,6 +28,12 @@ appId: app.lawnchair.upbox
     commands:
       - tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
       - waitForAnimationToEnd
+- tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+- waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
+- tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+- waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
 - tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
 - waitForAnimationToEnd
 - assertVisible: "Drawer organization|Drawer-Organisation"
@@ -53,6 +61,8 @@ appId: app.lawnchair.upbox
 - takeScreenshot: drawer_tabs_mixed_work_app
 - pressKey: home
 - waitForAnimationToEnd
+# Cycle 2: reopen settings and switch the mixed list off, on and off again while
+# the settings screen stays open, then verify the stock Personal/Work tabs return.
 - longPressOn:
     point: 90%, 30%
 - waitForAnimationToEnd
@@ -66,15 +76,14 @@ appId: app.lawnchair.upbox
     direction: DOWN
 - tapOn: "Drawer organization|Drawer-Organisation"
 - waitForAnimationToEnd
-- runFlow:
-    when:
-      visible:
-        checked: true
-        rightOf: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
-        above: "App tags|App-Tags"
-    commands:
-      - tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
-      - waitForAnimationToEnd
+- tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+- waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
+- tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+- waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
+- tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+- waitForAnimationToEnd
 - assertVisible: "Drawer organization|Drawer-Organisation"
 - pressKey: back
 - pressKey: back
@@ -92,6 +101,74 @@ appId: app.lawnchair.upbox
 - assertVisible:
     id: ".*:id/tab_work"
 - takeScreenshot: drawer_tabs_off_restored
+- pressKey: home
+- waitForAnimationToEnd
+# Cycle 3: switch the mixed list on, close settings, verify the drawer, then
+# reopen settings, switch it off, close settings and verify the tabs again.
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- tapOn: "App drawer|App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Drawer organization|Drawer-Organisation"
+    direction: DOWN
+- tapOn: "Drawer organization|Drawer-Organisation"
+- waitForAnimationToEnd
+- tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+- waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
+- pressKey: back
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 92%
+    end: 50%, 12%
+    duration: 6000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/apps_list_view"
+- assertNotVisible:
+    id: ".*:id/tab_personal"
+- assertNotVisible:
+    id: ".*:id/tab_work"
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- tapOn: "App drawer|App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Drawer organization|Drawer-Organisation"
+    direction: DOWN
+- tapOn: "Drawer organization|Drawer-Organisation"
+- waitForAnimationToEnd
+- tapOn: "Mixed personal and work list|Gemischte Privat- und Arbeitsliste"
+- waitForAnimationToEnd
+- assertVisible: "Drawer organization|Drawer-Organisation"
+- pressKey: back
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 92%
+    end: 50%, 12%
+    duration: 6000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/apps_list_view"
+- assertVisible:
+    id: ".*:id/tab_personal"
+- assertVisible:
+    id: ".*:id/tab_work"
 - pressKey: home
 - waitForAnimationToEnd
 - assertVisible:
