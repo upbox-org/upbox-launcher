@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import app.lawnchair.LawnchairLauncher
+import app.upbox.drawer.model.DrawerSearchBarBackground
 import app.upbox.drawer.model.DrawerSearchBarPrefs
 import app.upbox.drawer.model.DrawerSearchBarStore
 import com.android.launcher3.LauncherFiles
@@ -34,6 +35,13 @@ private class SharedPreferencesDrawerSearchBarPrefs(context: Context) : DrawerSe
 
     override fun putBoolean(key: String, value: Boolean) {
         prefs.edit().putBoolean(key, value).apply()
+    }
+
+    override fun getString(key: String, defaultValue: String?): String? =
+        prefs.getString(key, defaultValue)
+
+    override fun putString(key: String, value: String) {
+        prefs.edit().putString(key, value).apply()
     }
 
     override fun legacyFileExists(): Boolean = legacyFile.exists()
@@ -80,6 +88,24 @@ object DrawerSearchBarPreferences {
     fun setSearchBarAtBottom(context: Context, atBottom: Boolean) {
         ensureLegacyMigration(context)
         store(context).writeCurrent(atBottom)
+    }
+
+    @JvmStatic
+    fun drawerSearchBarBackground(context: Context): DrawerSearchBarBackground {
+        if (!LockedUserState.get(context).isUserUnlocked) {
+            return DrawerSearchBarBackground.TRANSPARENT
+        }
+        ensureLegacyMigration(context)
+        return store(context).readBackgroundCurrent()
+    }
+
+    @JvmStatic
+    fun setSearchBarBackground(
+        context: Context,
+        background: DrawerSearchBarBackground,
+    ) {
+        ensureLegacyMigration(context)
+        store(context).writeBackgroundCurrent(background)
     }
 
     private fun ensureLegacyMigration(context: Context) {

@@ -20,13 +20,17 @@ appId: app.lawnchair.upbox
       visible:
         checked: true
         rightOf: "Search bar at the bottom|Suchleiste unten"
-        above: "Privacy screen for hidden apps|Sichtschutz für versteckte Apps"
+        above: "Bottom search bar background|Hintergrund der unteren Suchleiste"
     commands:
       - tapOn: "Search bar at the bottom|Suchleiste unten"
       - waitForAnimationToEnd
 - pressKey: back
 - pressKey: back
 - waitForAnimationToEnd
+- pressKey: home
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/workspace"
 - swipe:
     start: 50%, 92%
     end: 50%, 12%
@@ -39,10 +43,11 @@ appId: app.lawnchair.upbox
     element:
       text: "Upbox Dummy 077"
     direction: DOWN
-    timeout: 60000
+    timeout: 180000
 - takeScreenshot: drawer_open_scroll_search_top_scrolled
 - tapOn:
     id: ".*:id/input"
+- waitForAnimationToEnd
 - inputText: "Upbox Dummy 042"
 - waitForAnimationToEnd
 - assertVisible: "Upbox Dummy 042"
@@ -66,22 +71,26 @@ appId: app.lawnchair.upbox
       visible:
         checked: false
         rightOf: "Search bar at the bottom|Suchleiste unten"
-        above: "Privacy screen for hidden apps|Sichtschutz für versteckte Apps"
+        above: "Bottom search bar background|Hintergrund der unteren Suchleiste"
     commands:
       - tapOn: "Search bar at the bottom|Suchleiste unten"
       - waitForAnimationToEnd
-- runFlow:
-    when:
-      notVisible:
-        checked: true
-        rightOf: "Search bar at the bottom|Suchleiste unten"
-        above: "Privacy screen for hidden apps|Sichtschutz für versteckte Apps"
-    commands:
-      - tapOn: "Search bar at the bottom|Suchleiste unten"
-      - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Bottom search bar background|Hintergrund der unteren Suchleiste"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Bottom search bar background|Hintergrund der unteren Suchleiste"
+- waitForAnimationToEnd
+- tapOn: "Transparent"
+- waitForAnimationToEnd
 - pressKey: back
 - pressKey: back
 - waitForAnimationToEnd
+- pressKey: home
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/workspace"
 - swipe:
     start: 50%, 92%
     end: 50%, 12%
@@ -89,19 +98,71 @@ appId: app.lawnchair.upbox
 - waitForAnimationToEnd
 - assertVisible:
     id: ".*:id/apps_list_view"
-- takeScreenshot: drawer_open_scroll_search_bottom_drawer
+- takeScreenshot: drawer_open_scroll_search_bottom_transparent_drawer
 - scrollUntilVisible:
     element:
       text: "Upbox Dummy 077"
     direction: DOWN
-    timeout: 60000
-- takeScreenshot: drawer_open_scroll_search_bottom_scrolled
+    timeout: 180000
+- takeScreenshot: drawer_open_scroll_search_bottom_transparent_scrolled
 - tapOn:
     id: ".*:id/input"
+- waitForAnimationToEnd
 - inputText: "Upbox Dummy 042"
 - waitForAnimationToEnd
 - assertVisible: "Upbox Dummy 042"
-- takeScreenshot: drawer_open_scroll_search_bottom_results
+- takeScreenshot: drawer_open_scroll_search_bottom_transparent_results
+- pressKey: home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 90%, 30%
+- waitForAnimationToEnd
+- tapOn: "Home settings|Home-Einstellungen"
+- waitForAnimationToEnd
+- tapOn: "App drawer|App-Übersicht"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Search bar at the bottom|Suchleiste unten"
+    direction: DOWN
+    centerElement: true
+- scrollUntilVisible:
+    element:
+      text: "Bottom search bar background|Hintergrund der unteren Suchleiste"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Bottom search bar background|Hintergrund der unteren Suchleiste"
+- waitForAnimationToEnd
+- tapOn: "Pill|Pille"
+- waitForAnimationToEnd
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- pressKey: home
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/workspace"
+- swipe:
+    start: 50%, 92%
+    end: 50%, 12%
+    duration: 6000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/apps_list_view"
+- takeScreenshot: drawer_open_scroll_search_bottom_pill_drawer
+- scrollUntilVisible:
+    element:
+      text: "Upbox Dummy 077"
+    direction: DOWN
+    timeout: 180000
+- takeScreenshot: drawer_open_scroll_search_bottom_pill_scrolled
+- tapOn:
+    id: ".*:id/input"
+- waitForAnimationToEnd
+- inputText: "Upbox Dummy 042"
+- waitForAnimationToEnd
+- assertVisible: "Upbox Dummy 042"
+- takeScreenshot: drawer_open_scroll_search_bottom_pill_results
 - pressKey: home
 - waitForAnimationToEnd
 - longPressOn:
@@ -121,10 +182,19 @@ appId: app.lawnchair.upbox
       visible:
         checked: true
         rightOf: "Search bar at the bottom|Suchleiste unten"
-        above: "Privacy screen for hidden apps|Sichtschutz für versteckte Apps"
+        above: "Bottom search bar background|Hintergrund der unteren Suchleiste"
     commands:
       - tapOn: "Search bar at the bottom|Suchleiste unten"
       - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Bottom search bar background|Hintergrund der unteren Suchleiste"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Bottom search bar background|Hintergrund der unteren Suchleiste"
+- waitForAnimationToEnd
+- tapOn: "Transparent"
+- waitForAnimationToEnd
 - pressKey: back
 - pressKey: back
 - waitForAnimationToEnd

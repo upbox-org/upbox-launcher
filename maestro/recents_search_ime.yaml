@@ -43,4 +43,20 @@ appId: app.lawnchair.upbox
 - assertVisible: "Search apps"
 - tapOn: "Search apps"
 - waitForAnimationToEnd
+- inputText: "zzzz"
+- waitForAnimationToEnd
+- assertVisible: "No recent apps"
+- eraseText: 4
+- inputText: "Upbox Dummy 001"
+- waitForAnimationToEnd
+- assertVisible: "Upbox Dummy 001"
+- tapOn: "Recent"
+- waitForAnimationToEnd
+- assertVisible: "A-Z"
+- tapOn: "Grid"
+- waitForAnimationToEnd
+- assertVisible: "Upbox Dummy 001"
+- tapOn: "Grid"
+- waitForAnimationToEnd
+- assertVisible: "Upbox Dummy 001"
 - takeScreenshot: recents_search_ime

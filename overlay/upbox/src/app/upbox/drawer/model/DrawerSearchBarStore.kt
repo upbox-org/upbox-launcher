@@ -12,6 +12,8 @@ interface DrawerSearchBarPrefs {
     fun contains(key: String): Boolean
     fun getBoolean(key: String, defaultValue: Boolean): Boolean
     fun putBoolean(key: String, value: Boolean)
+    fun getString(key: String, defaultValue: String?): String?
+    fun putString(key: String, value: String)
     fun legacyFileExists(): Boolean
     fun legacyContains(key: String): Boolean
     fun legacyGetBoolean(key: String, defaultValue: Boolean): Boolean
@@ -45,6 +47,26 @@ class DrawerSearchBarStore(private val prefs: DrawerSearchBarPrefs) {
         prefs.putBoolean(KEY, atBottom)
     }
 
+    fun readBackground(): DrawerSearchBarBackground {
+        migrateLegacy()
+        return prefs.getString(BACKGROUND_KEY, null)
+            ?.let { DrawerSearchBarBackground.fromStorageKey(it) }
+            ?: DrawerSearchBarBackground.TRANSPARENT
+    }
+
+    fun writeBackground(background: DrawerSearchBarBackground) {
+        migrateLegacy()
+        prefs.putString(BACKGROUND_KEY, background.storageKey)
+    }
+
+    /** Background mode without probing the legacy file; safe for the UI thread. */
+    fun readBackgroundCurrent(): DrawerSearchBarBackground =
+        DrawerSearchBarBackground.fromStorageKey(prefs.getString(BACKGROUND_KEY, null))
+
+    fun writeBackgroundCurrent(background: DrawerSearchBarBackground) {
+        prefs.putString(BACKGROUND_KEY, background.storageKey)
+    }
+
     /** Copies the old value once, then removes the legacy preferences file. */
     fun migrateLegacy(): Boolean {
         if (legacyMigrationChecked) {
@@ -65,6 +87,7 @@ class DrawerSearchBarStore(private val prefs: DrawerSearchBarPrefs) {
 
     companion object {
         const val KEY = "upbox_drawer_search_bar_at_bottom"
+        const val BACKGROUND_KEY = "upbox_drawer_search_bar_background"
         const val LEGACY_KEY = "search_bar_at_bottom"
     }
 }

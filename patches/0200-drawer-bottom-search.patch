@@ -23,7 +23,7 @@ index a6f26b57e1..ff00ff8ded 100644
  
                  val backgroundAlpha by animateIntAsState(
 -                    if (isFocused || !queryEmpty) 0 else 100,
-+                    if (::appsView.isInitialized && appsView.isSearchBarAtBottom) 100 else if (isFocused || !queryEmpty) 0 else 100, // upbox:
++                    app.upbox.drawer.DrawerSearchBar.alpha(context, ::appsView.isInitialized && appsView.isSearchBarAtBottom, isFocused, queryEmpty), // upbox:
                  )
  
                  // Ignore other theme attributes to preserve existing behavior

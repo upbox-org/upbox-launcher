@@ -166,6 +166,9 @@ class UpboxDefaultOffTest {
             override fun putBoolean(key: String, value: Boolean) {
                 values[key] = value
             }
+            override fun getString(key: String, defaultValue: String?): String? =
+                defaultValue
+            override fun putString(key: String, value: String) = Unit
             override fun legacyFileExists(): Boolean = false
             override fun legacyContains(key: String): Boolean = false
             override fun legacyGetBoolean(key: String, defaultValue: Boolean): Boolean =
@@ -173,6 +176,10 @@ class UpboxDefaultOffTest {
             override fun deleteLegacyFile() = Unit
         }).read()
         assertFalse(searchBar)
+        assertEquals(
+            app.upbox.drawer.model.DrawerSearchBarBackground.TRANSPARENT,
+            app.upbox.drawer.model.DrawerSearchBarBackground.fromStorageKey(null),
+        )
 
         val fallback = FallbackStore(object : FallbackKeyValue {
             private val values = mutableMapOf<String, String>()
@@ -419,6 +426,7 @@ class UpboxDefaultOffTest {
         "upbox_auto_backup_folder" to "null",
         "upbox_drawer_tags" to "null",
         "upbox_drawer_tabs" to "null",
+        "upbox_drawer_search_bar_background" to "null",
         "upbox_fallback_mode" to "null",
         "upbox_fallback_color" to "null",
         "upbox_privacy_keyword" to "PrivacyPolicy.DEFAULT_KEYWORD",

@@ -242,6 +242,8 @@ prepare_device() {
             bash "$ROOT_DIR/scripts/emu.sh" install "$apk" ||
             fail "installing $apk on $AVD_NAME failed"
     fi
+    "$ADB" -s "$SERIAL" shell settings put secure show_ime_with_hard_keyboard 1 \
+        >/dev/null 2>&1 || true
 }
 
 # PNG helper: bright pill stats for the drawer search bar, or card content check.
@@ -350,18 +352,27 @@ def card_state(path):
 
 
 mode = sys.argv[1]
-if mode in ("pill-top", "pill-bottom"):
+boxes = {
+    "pill-top": (0.12, 0.88, 0.115, 0.145),
+    "pill-bottom": (0.12, 0.88, 0.89, 0.925),
+    "no-pill-bottom": (0.12, 0.88, 0.89, 0.925),
+    "pill-bottom-ime": (0.15, 0.85, 0.655, 0.685),
+    "no-pill-ime": (0.15, 0.85, 0.655, 0.685),
+}
+if mode in boxes:
     path = sys.argv[2]
-    box = (0.12, 0.88, 0.115, 0.145) if mode == "pill-top" else (0.12, 0.88, 0.89, 0.925)
     try:
-        fraction = pill_fraction(path, box)
+        fraction = pill_fraction(path, boxes[mode])
     except Exception as exc:
         print("error %s" % exc)
         sys.exit(1)
-    if fraction < 0.6:
-        print("bright fraction %.2f" % fraction)
-        sys.exit(1)
+    if mode.startswith("no-pill"):
+        ok = fraction < (0.35 if mode == "no-pill-bottom" else 0.25)
+    else:
+        ok = fraction >= (0.45 if mode.endswith("-ime") else 0.6)
     print("bright fraction %.2f" % fraction)
+    if not ok:
+        sys.exit(1)
 elif mode == "card-many":
     failures = []
     for path in sys.argv[2:]:
@@ -389,17 +400,35 @@ post_check() {
     case $flow in
         drawer_open_scroll_search)
             local top="$screen_dir/drawer_open_scroll_search_top_drawer.png"
-            local bottom="$screen_dir/drawer_open_scroll_search_bottom_drawer.png"
-            if [[ ! -f $top || ! -f $bottom ]]; then
-                POST_DETAIL="missing drawer screenshots in ${screen_dir#"$ROOT_DIR"/}"
-                return 1
-            fi
+            local trans_drawer="$screen_dir/drawer_open_scroll_search_bottom_transparent_drawer.png"
+            local trans_results="$screen_dir/drawer_open_scroll_search_bottom_transparent_results.png"
+            local pill_drawer="$screen_dir/drawer_open_scroll_search_bottom_pill_drawer.png"
+            local pill_results="$screen_dir/drawer_open_scroll_search_bottom_pill_results.png"
+            local shot
+            for shot in "$top" "$trans_drawer" "$trans_results" "$pill_drawer" "$pill_results"; do
+                if [[ ! -f $shot ]]; then
+                    POST_DETAIL="missing drawer screenshot ${shot#"$ROOT_DIR"/}"
+                    return 1
+                fi
+            done
             if ! output=$(png_check pill-top "$top"); then
                 POST_DETAIL="top search bar pill not visible ($output), screenshot ${top#"$ROOT_DIR"/}"
                 return 1
             fi
-            if ! output=$(png_check pill-bottom "$bottom"); then
-                POST_DETAIL="bottom search bar pill not visible ($output), screenshot ${bottom#"$ROOT_DIR"/}"
+            if ! output=$(png_check no-pill-bottom "$trans_drawer"); then
+                POST_DETAIL="transparent bottom search bar still draws a pill ($output), screenshot ${trans_drawer#"$ROOT_DIR"/}"
+                return 1
+            fi
+            if ! output=$(png_check no-pill-ime "$trans_results"); then
+                POST_DETAIL="transparent bottom search bar draws a pill above the keyboard ($output), screenshot ${trans_results#"$ROOT_DIR"/}"
+                return 1
+            fi
+            if ! output=$(png_check pill-bottom "$pill_drawer"); then
+                POST_DETAIL="bottom pill not visible above the gesture bar ($output), screenshot ${pill_drawer#"$ROOT_DIR"/}"
+                return 1
+            fi
+            if ! output=$(png_check pill-bottom-ime "$pill_results"); then
+                POST_DETAIL="bottom pill not visible above the keyboard ($output), screenshot ${pill_results#"$ROOT_DIR"/}"
                 return 1
             fi
             ;;
@@ -496,7 +525,8 @@ PY
             local ime=
             ime=$(timeout 20 "$ADB" -s "$SERIAL" shell dumpsys input_method \
                 2>/dev/null | tr -d '\r' || true)
-            if ! grep -q 'mInputShown=true' <<<"$ime"; then
+            if ! grep -q 'mInputShown=true' <<<"$ime" ||
+                ! grep -q 'mIsInputViewShown=true' <<<"$ime"; then
                 POST_DETAIL="keyboard not visible after tapping search field, screenshot ${screen_dir#"$ROOT_DIR"/}/recents_search_ime.png"
                 return 1
             fi

@@ -30,6 +30,39 @@ appId: app.lawnchair.upbox
     commands:
       - tapOn: "App icon quick strip"
       - waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Layout style"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Layout style"
+- waitForAnimationToEnd
+- tapOn: "Vertical stack"
+- waitForAnimationToEnd
+- assertVisible: "Vertical stack"
+- scrollUntilVisible:
+    element:
+      text: "Show search & sort bar"
+    direction: DOWN
+    centerElement: true
+- runFlow:
+    when:
+      visible:
+        checked: true
+        rightOf: "Show search & sort bar"
+        above: "Default sort order"
+    commands:
+      - tapOn: "Show search & sort bar"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        checked: false
+        rightOf: "Show search & sort bar"
+        above: "Default sort order"
+    commands:
+      - tapOn: "Show search & sort bar"
+      - waitForAnimationToEnd
 - launchApp:
     appId: org.upbox.dummy.p001
 - waitForAnimationToEnd
@@ -42,3 +75,28 @@ appId: app.lawnchair.upbox
     id: ".*:id/overview_panel"
 - assertVisible: "Upbox Dummy 001"
 - takeScreenshot: recents_icon_strip_overview
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Layout style"
+    direction: UP
+    centerElement: true
+- tapOn: "Layout style"
+- waitForAnimationToEnd
+- tapOn: "Standard"
+- waitForAnimationToEnd
+- assertVisible: "Standard"
+- pressKey: back
+- pressKey: back
+- waitForAnimationToEnd
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible:
+    id: ".*:id/overview_panel"

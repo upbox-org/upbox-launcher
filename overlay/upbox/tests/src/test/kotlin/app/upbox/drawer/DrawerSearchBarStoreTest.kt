@@ -12,6 +12,7 @@ class DrawerSearchBarStoreTest {
 
     private class FakePrefs : DrawerSearchBarPrefs {
         val main = mutableMapOf<String, Boolean>()
+        val strings = mutableMapOf<String, String>()
         var legacy: MutableMap<String, Boolean>? = null
 
         override fun contains(key: String): Boolean = main.containsKey(key)
@@ -20,6 +21,13 @@ class DrawerSearchBarStoreTest {
 
         override fun putBoolean(key: String, value: Boolean) {
             main[key] = value
+        }
+
+        override fun getString(key: String, defaultValue: String?): String? =
+            strings[key] ?: defaultValue
+
+        override fun putString(key: String, value: String) {
+            strings[key] = value
         }
 
         override fun legacyFileExists(): Boolean = legacy != null
@@ -119,6 +127,9 @@ class DrawerSearchBarStoreTest {
                 this.value = value
             }
 
+            override fun getString(key: String, defaultValue: String?): String? = defaultValue
+            override fun putString(key: String, value: String) = Unit
+
             override fun legacyFileExists(): Boolean {
                 legacyChecks++
                 return true
@@ -148,6 +159,9 @@ class DrawerSearchBarStoreTest {
             override fun putBoolean(key: String, value: Boolean) {
                 this.value = value
             }
+
+            override fun getString(key: String, defaultValue: String?): String? = defaultValue
+            override fun putString(key: String, value: String) = Unit
 
             override fun legacyFileExists(): Boolean {
                 legacyChecks++
