@@ -1,29 +1,30 @@
+# 2026-12-21: budgets raised by Dennis (ranges at >= 90 % got +15 lines)
 # Patch stack ranges and changed-line budgets.
 # Rule: agents must STOP and report instead of raising a budget. Only Dennis raises budgets.
 # Format: <first> <last> <topic> <max changed lines>
-0001 0009 build 10
-0010 0099 badge 30
-0100 0199 gestures 60
+0001 0009 build 25
+0010 0099 badge 45
+0100 0199 gestures 75
 # drawer: bottom search bar hooks, floating header alignment and single-tab transition.
-0200 0299 drawer 80
+0200 0299 drawer 95
 0300 0399 fonts 70
 0400 0499 popup 30
 0500 0599 backup 20
-0600 0699 nogoogle 100
+0600 0699 nogoogle 115
 # styling: folder shape, override, animation, badge and opened shape/text hooks.
-0700 0799 styling 150
+0700 0799 styling 165
 0800 0899 actions 20
-0900 0999 drawerorg 20
+0900 0999 drawerorg 35
 1000 1099 search 10
-1100 1199 fallbackicons 10
-1200 1299 data 20
+1100 1199 fallbackicons 25
+1200 1299 data 35
 # branding: localized Wobblechair branding overrides and independent About screen.
 1400 1499 branding 40
 # 1500-1599: Direct Boot guards for CE dependent init.
 1500 1599 directboot 20
 
 # 1600-1699: Recents provider fixes for Android 16 QPR (36.1) and 0.3.0-dev Recents tools.
-1600 1699 recents 170
+1600 1699 recents 185
 # 1700-1799: 0.3.0-dev Recents UI, gestures, strips, styles, blur and live-tile recovery.
 1700 1799 recentsui 90
 
