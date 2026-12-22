@@ -32,8 +32,8 @@ index 2889f79e49..1cde242ac7 100644
      public SplitSelectStateController getSplitSelectController() {
 @@ -4683,6 +4685,7 @@ public abstract class RecentsView<
          app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, mContentAlpha); // upbox: fade info bar with Overview progress
-         app.upbox.recents.RecentsOneHanded.onOverviewProgress(this, mContentAlpha); // upbox: one-handed card offset
          app.upbox.recents.RecentsIconStrip.onOverviewProgress(this, mContentAlpha); // upbox: fade icon strip and lift actions with Overview progress
+         app.upbox.recents.RecentsOneHanded.onOverviewProgress(this, mContentAlpha); // upbox: one-handed card offset
 +        app.upbox.recents.RecentsAltModeOverlay.onOverviewProgress(this, mContentAlpha); // upbox: alt overlay fade
  
          if (alpha > 0) {

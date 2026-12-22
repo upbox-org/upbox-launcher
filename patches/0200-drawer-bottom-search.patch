@@ -1,5 +1,5 @@
 diff --git a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
-index a6f26b57e1..ff00ff8ded 100644
+index a6f26b57e1..4b29dc08fb 100644
 --- a/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
 +++ b/lawnchair/src/app/lawnchair/allapps/AllAppsSearchInput.kt
 @@ -15,6 +15,7 @@ import android.util.AttributeSet
@@ -71,7 +71,7 @@ index 333833214f..760c963058 100644
                  label = stringResource(R.string.suggestion_pref_screen_title),
                  destination = Predictions,
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
-index 22b8008b20..9192341d83 100644
+index 22b8008b20..762ba3f11d 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 @@ -830,7 +830,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
@@ -192,7 +192,7 @@ index 8acb08cc30..f2cf2f61f9 100644
          }
      }
 diff --git a/src/com/android/launcher3/allapps/FloatingHeaderView.java b/src/com/android/launcher3/allapps/FloatingHeaderView.java
-index 1a6fdd8407..879a786ce2 100644
+index 1a6fdd8407..20bebd0a8b 100644
 --- a/src/com/android/launcher3/allapps/FloatingHeaderView.java
 +++ b/src/com/android/launcher3/allapps/FloatingHeaderView.java
 @@ -61,7 +61,15 @@ public class FloatingHeaderView extends LinearLayout implements
@@ -282,7 +282,15 @@ index 1a6fdd8407..879a786ce2 100644
  
          int clipTop = getPaddingTop() - mTabsAdditionalPaddingTop;
          if (mTabsHidden) {
-@@ -406,20 +421,23 @@ public class FloatingHeaderView extends LinearLayout implements
+@@ -384,6 +399,7 @@ public class FloatingHeaderView extends LinearLayout implements
+         if (mSearchRV != null) {
+             mSearchRV.setClipBounds(mRVClip);
+         }
++        app.upbox.drawer.DrawerLayoutHooks.logHeaderState(this, "frame"); // upbox: debug bounds trace
+     }
+ 
+     /**
+@@ -406,20 +422,23 @@ public class FloatingHeaderView extends LinearLayout implements
          if (mAnimator.isStarted()) {
              mAnimator.cancel();
          }
@@ -310,7 +318,7 @@ index 1a6fdd8407..879a786ce2 100644
  
      public boolean isExpanded() {
 diff --git a/src/com/android/launcher3/allapps/WorkUtilityView.java b/src/com/android/launcher3/allapps/WorkUtilityView.java
-index 6aef8de4a3..c2fe1770aa 100644
+index 6aef8de4a3..6dd4239500 100644
 --- a/src/com/android/launcher3/allapps/WorkUtilityView.java
 +++ b/src/com/android/launcher3/allapps/WorkUtilityView.java
 @@ -190,6 +190,7 @@ public class WorkUtilityView extends LinearLayout implements Insettable,

@@ -68,7 +68,7 @@ index 544a64cb22..5b5a5ae2f7 100644
  
          QuickActionsPreferences(
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt b/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
-index 4bbd756bf0..eb7caaeff2 100644
+index 4bbd756bf0..04b738e250 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
 +++ b/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
 @@ -356,15 +356,15 @@ constructor(
@@ -107,7 +107,7 @@ index 4bbd756bf0..eb7caaeff2 100644
                  unlockedTaskViews.forEach { taskView ->
                      removeViewInLayout(taskView)
                      mTopRowIdSet.remove(taskView.taskViewId)
-@@ -468,7 +468,7 @@ constructor(
+@@ -468,17 +468,19 @@ constructor(
      }
  
      /** LC-Note: Task lock feature */
@@ -116,11 +116,15 @@ index 4bbd756bf0..eb7caaeff2 100644
          val localRemovedTaskIds =
              localUnlockedGroupTasks.flatMapTo(HashSet()) { group -> group.tasks.map { it.key.id } }
          val localRemovedDeskIds =
-@@ -479,6 +479,7 @@ constructor(
+             localUnlockedGroupTasks.filterIsInstance<DesktopTask>().mapTo(HashSet()) { it.deskId }
++        val keepTaskIds = keepTaskView?.taskIds?.toSet() ?: emptySet() // upbox: keep focused task
+ 
+         localUnlockedGroupTasks.forEach { removeUnlockedGroupTask(it) }
+ 
          RecentsModel.INSTANCE.get(recentsView.context).getTasks(RecentsFilterState.EMPTY_FILTER) {
              allGroupTasks ->
              allGroupTasks.forEach { groupTask ->
-+                if (keepTaskView != null && groupTask.tasks.any { it.key.id in keepTaskView.taskIds }) return@forEach // upbox: keep focused task
++                if (groupTask.tasks.any { it.key.id in keepTaskIds }) return@forEach // upbox: keep focused task
                  val alreadyHandled =
                      if (groupTask is DesktopTask) {
                          groupTask.deskId in localRemovedDeskIds ||

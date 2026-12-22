@@ -23,17 +23,19 @@ index 1bd6cb1482..8768ec01c0 100644
          dragLayer.viewTreeObserver.addOnDrawListener(
              object : ViewTreeObserver.OnDrawListener {
 diff --git a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-index 1843cb95ca..3ede1ec195 100644
+index 1843cb95ca..19e922130a 100644
 --- a/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
 +++ b/lawnchair/src/app/lawnchair/override/CustomizeDialog.kt
-@@ -203,6 +203,7 @@ fun CustomizeAppDialog(
+@@ -202,6 +202,9 @@ fun CustomizeAppDialog(
+                     adapter.onChange(newSet)
                  },
              )
++            // upbox: begin - app tags in the customize sheet
++            app.upbox.drawer.ui.UpboxAppTagsSection(componentKey)
++            // upbox: end
          }
-+        app.upbox.drawer.ui.UpboxAppTagsSection(componentKey) // upbox: app tags in the customize sheet
          if (context.launcher.stateManager.state != LauncherState.ALL_APPS) {
              PreferenceGroup(heading = stringResource(R.string.gestures_label)) {
-                 app.upbox.gestures.ui.UpboxItemSwipePreference(componentKey) // upbox: per-item swipe-up picker
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
 index 760c963058..d34efdafc4 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/AppDrawerPreferences.kt
@@ -59,7 +61,7 @@ index 1056eed9d5..a9bb25fa73 100644
              val route: GeneralIconShape = backStackEntry.toRoute()
              ShapePreference(currentTab = route.selectedId)
 diff --git a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
-index 9192341d83..6255c8010e 100644
+index 762ba3f11d..0935a8e86a 100644
 --- a/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 +++ b/src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java
 @@ -677,6 +677,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
@@ -113,7 +115,7 @@ index 9192341d83..6255c8010e 100644
                  } else if (isMain() && mPrivateProfileManager != null) {
                      Optional<AdapterItem> privateSpaceHeaderItem = mAppsList.getAdapterItems()
 diff --git a/src/com/android/launcher3/allapps/WorkProfileManager.java b/src/com/android/launcher3/allapps/WorkProfileManager.java
-index aaffb0808e..020924e472 100644
+index aaffb0808e..465a2e2f64 100644
 --- a/src/com/android/launcher3/allapps/WorkProfileManager.java
 +++ b/src/com/android/launcher3/allapps/WorkProfileManager.java
 @@ -119,11 +119,12 @@ public class WorkProfileManager extends UserProfileManager

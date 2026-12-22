@@ -1,5 +1,5 @@
 diff --git a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
-index 1edd602732..d9f3734a1f 100644
+index 6cda1e2560..b3882801f7 100644
 --- a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
 +++ b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
 @@ -95,6 +95,7 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
@@ -11,7 +11,7 @@ index 1edd602732..d9f3734a1f 100644
  
      override fun setClearAllClickListener(clearAllClickListener: OnClickListener?) {
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 142a0d75cd..2889f79e49 100644
+index 7330c68056..0a2436d558 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -1245,6 +1245,7 @@ public abstract class RecentsView<
@@ -46,14 +46,14 @@ index 142a0d75cd..2889f79e49 100644
          updateEmptyMessage();
          traceEnd(Trace.TRACE_TAG_APP);
      }
-@@ -4678,6 +4682,7 @@ public abstract class RecentsView<
+@@ -4677,6 +4681,7 @@ public abstract class RecentsView<
+         mEmptyIcon.setAlpha(alphaInt);
          mActionsView.getContentAlpha().updateValue(mContentAlpha);
          app.upbox.recents.RecentsInfoBar.onOverviewProgress(mActionsView, mContentAlpha); // upbox: fade info bar with Overview progress
-         app.upbox.recents.RecentsOneHanded.onOverviewProgress(this, mContentAlpha); // upbox: one-handed card offset
 +        app.upbox.recents.RecentsIconStrip.onOverviewProgress(this, mContentAlpha); // upbox: fade icon strip and lift actions with Overview progress
+         app.upbox.recents.RecentsOneHanded.onOverviewProgress(this, mContentAlpha); // upbox: one-handed card offset
  
          if (alpha > 0) {
-             setVisibility(VISIBLE);
 @@ -4863,6 +4868,7 @@ public abstract class RecentsView<
          setImportantForAccessibility(isModal() ? IMPORTANT_FOR_ACCESSIBILITY_NO
                  : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
