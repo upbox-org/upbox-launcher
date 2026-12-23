@@ -27,7 +27,7 @@ index efaca3a83b..74debdb520 100644
          <!-- Intent received when a session is committed -->
          <receiver
 diff --git a/lawnchair/AndroidManifest.xml b/lawnchair/AndroidManifest.xml
-index 19a5518360..84273fec8b 100644
+index 2d60369c0a..b21a3eba0e 100644
 --- a/lawnchair/AndroidManifest.xml
 +++ b/lawnchair/AndroidManifest.xml
 @@ -69,12 +69,13 @@
@@ -145,6 +145,21 @@ index 2e7d551f33..7ef7c0bef7 100644
      modifier: Modifier = Modifier,
      viewModel: AboutViewModel = viewModel(),
  ) {
+diff --git a/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt b/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
+index aa567958f2..a68ba7ff8b 100644
+--- a/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
++++ b/lawnchair/src/app/lawnchair/ui/preferences/about/AboutViewModel.kt
+@@ -44,9 +44,7 @@ class AboutViewModel(
+                 },
+                 commitHash = BuildConfig.COMMIT_HASH,
+                 coreTeam = team,
+-                supportAndPr = supportAndPr,
+-                topLinks = topLinks,
+-                bottomLinks = bottomLinks,
++                supportAndPr = supportAndPr, // upbox: upstream support, community and donation links removed
+             )
+         }
+ 
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt
 index 407385c854..105143ec49 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/FeatureFlagsPreference.kt

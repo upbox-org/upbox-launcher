@@ -402,7 +402,7 @@ The launcher icon is Dennis's 54×54 pixel-art W (`art/icon/foreground.png`, pal
 
 The manifest points `android:icon` to `@mipmap/upbox_ic_launcher` and `android:roundIcon` to `@mipmap/upbox_ic_launcher_round`. `minSdk` is 26, so adaptive icons need no legacy PNG fallback; debug builds use the same manifest and resources and differ only by their `.debug` package suffix. Upstream Lawnchair icon files are kept untouched.
 
-Patch `1400-branding` also covers brand identity and the About screen: settings and shortcut activities, the System icons pack placeholder, the market search result and gesture action icons use the Wobblechair icon; the upstream `About` composable is renamed to `LawnchairAbout` and its upstream support, community and donation link lists are removed from `AboutViewModel`, while the new independent About screen lives in `overlay/upbox/src/app/lawnchair/ui/preferences/about/UpboxAbout.kt`. Visible self-references are replaced by localized resource overrides in `overlay/upbox/res-branding` (added to the `debug` and `release` source sets in `build.gradle`), so upstream localized files and copyright headers stay untouched. The debug workspace hint in `FeatureFlagsPreference.kt` also says Wobblechair. Fork provenance notes, the `.lawnchairbackup` format, legacy `Lawnchair_Backup` manual backup names, upstream package and class names, copyright headers and `LICENSE.txt` remain unchanged. The unbuilt `nightly`/`go` source sets and the legacy root `AndroidManifest.xml` keep their upstream icon references.
+Patch `1400-branding` also covers brand identity and the About screen: settings and shortcut activities, the System icons pack placeholder, the market search result and gesture action icons use the Wobblechair icon; the upstream `About` composable is renamed to `LawnchairAbout` and its upstream support, community and donation link lists are no longer passed into `AboutUiState`, while the new independent About screen lives in `overlay/upbox/src/app/lawnchair/ui/preferences/about/UpboxAbout.kt`. Visible self-references are replaced by localized resource overrides in `overlay/upbox/res-branding` (added to the `debug` and `release` source sets in `build.gradle`), so upstream localized files and copyright headers stay untouched. The debug workspace hint in `FeatureFlagsPreference.kt` also says Wobblechair. Fork provenance notes, the `.lawnchairbackup` format, legacy `Lawnchair_Backup` manual backup names, upstream package and class names, copyright headers and `LICENSE.txt` remain unchanged. The unbuilt `nightly`/`go` source sets and the legacy root `AndroidManifest.xml` keep their upstream icon references.
 
 ### Upstream hooks
 
@@ -414,7 +414,7 @@ Patch `1400-branding` also covers brand identity and the About screen: settings 
 | `lawnchair/AndroidManifest.xml` | 90, 96, 100, 114, 117, 121 | settings and shortcut activity icons |
 | `build.gradle` | 316-320 | `debug`/`release` source sets include `upbox/res-branding` |
 | `About.kt` | 67 | upstream `About` renamed to `LawnchairAbout`; overlay `UpboxAbout.kt` provides `About` |
-| `AboutViewModel.kt` | 47, 185 | upstream support, community and donation link lists removed |
+| `AboutViewModel.kt` | 47 | upstream support, community and donation link lists omitted from `AboutUiState` |
 | `FeatureFlagsPreference.kt` | 83 | workspace backup hint says Wobblechair |
 | `lawnchair/res/values/config.xml` | 158 | live information off by default so upstream announcements are not fetched |
 | `PreferenceViewModel.kt` | 60, 86 | System icons pack placeholder uses `upbox_ic_launcher` |
@@ -422,7 +422,7 @@ Patch `1400-branding` also covers brand identity and the About screen: settings 
 | `GestureHandlerConfig.kt` | 40 | default gesture handler icon |
 | `GestureHandlerOption.kt` | 37 | Open app gesture option icon |
 
-Together 35 changed lines (budget 40). The `managed_by_lawnchair` string reads `Managed by Wobblechair` / `Von Wobblechair verwaltet` in the Home screen text-color setting through the localized branding overrides. Other user-facing Lawnchair self-references use the same override set, while fork provenance notes, backup format names and upstream copyright and licence notices stay untouched.
+Together 39 changed lines (budget 40). The `managed_by_lawnchair` string reads `Managed by Wobblechair` / `Von Wobblechair verwaltet` in the Home screen text-color setting through the localized branding overrides. Other user-facing Lawnchair self-references use the same override set, while fork provenance notes, backup format names and upstream copyright and licence notices stay untouched.
 
 ## Patch stack
 

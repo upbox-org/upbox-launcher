@@ -137,7 +137,7 @@ index 3842dcfe29..f68ab8fc60 100644
      }
  }
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/IconShapePreference.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/IconShapePreference.kt
-index 8a2eac72de..7d2acd8496 100644
+index 8a2eac72de..5016b0db8c 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/IconShapePreference.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/IconShapePreference.kt
 @@ -104,6 +104,7 @@ fun ShapePreference(
@@ -181,7 +181,7 @@ index 6bc52358fa..e0c347e21e 100644
      return if (custom != 0) {
          custom
 diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
-index eac6f1ce33..654fd0f218 100644
+index eac6f1ce33..f0e7ccabca 100644
 --- a/src/com/android/launcher3/BubbleTextView.java
 +++ b/src/com/android/launcher3/BubbleTextView.java
 @@ -942,7 +942,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
@@ -211,19 +211,21 @@ index eac6f1ce33..654fd0f218 100644
  
      private void setTextAlpha(float alpha) {
 diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
-index a3054c7add..49feb2a49e 100644
+index a3054c7add..996514438a 100644
 --- a/src/com/android/launcher3/DeviceProfile.java
 +++ b/src/com/android/launcher3/DeviceProfile.java
-@@ -736,6 +736,7 @@ public class DeviceProfile {
+@@ -734,8 +734,7 @@ public class DeviceProfile {
+         dimensionOverrideProvider.accept(this);
+ 
          // Check if notification dots should show the notification count
-         boolean showNotificationCount = PreferenceCacheExtensionsKt
-                 .firstCached(preferenceManager2.getShowNotificationCount());
-+        showNotificationCount = app.upbox.style.StyleHooks.showNotificationCount(context); // upbox: unified badge content setting
+-        boolean showNotificationCount = PreferenceCacheExtensionsKt
+-                .firstCached(preferenceManager2.getShowNotificationCount());
++        boolean showNotificationCount = app.upbox.style.StyleHooks.showNotificationCount(context); // upbox: unified badge content setting
  
          // Load the default font to use on notification dots
          Typeface typeface = null;
 diff --git a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
-index 97b58714be..a7b6cba838 100644
+index 97b58714be..97b81d82a9 100644
 --- a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 +++ b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 @@ -28,6 +28,7 @@ public class ClippedFolderIconLayoutRule {
@@ -292,7 +294,7 @@ index 6e958d7365..9bce14b452 100644
      }
  
 diff --git a/src/com/android/launcher3/folder/FolderAnimationManager.java b/src/com/android/launcher3/folder/FolderAnimationManager.java
-index ca37ad3bdd..7aed03c561 100644
+index ca37ad3bdd..ecc4d6f412 100644
 --- a/src/com/android/launcher3/folder/FolderAnimationManager.java
 +++ b/src/com/android/launcher3/folder/FolderAnimationManager.java
 @@ -243,7 +243,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
@@ -334,7 +336,7 @@ index ca37ad3bdd..7aed03c561 100644
  
              final float xDistance = previewPosX - vLp.x;
 diff --git a/src/com/android/launcher3/folder/FolderIcon.java b/src/com/android/launcher3/folder/FolderIcon.java
-index e9d8b16937..371611d4e8 100644
+index e9d8b16937..7676e23ea6 100644
 --- a/src/com/android/launcher3/folder/FolderIcon.java
 +++ b/src/com/android/launcher3/folder/FolderIcon.java
 @@ -237,6 +237,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
@@ -368,10 +370,42 @@ index e9d8b16937..371611d4e8 100644
              mFolderName.setVisibility(VISIBLE);
          } else {
 diff --git a/src/com/android/launcher3/folder/IconAnimationData.kt b/src/com/android/launcher3/folder/IconAnimationData.kt
-index e1a37a0f3c..b0856e0d6b 100644
+index e1a37a0f3c..70e9a47016 100644
 --- a/src/com/android/launcher3/folder/IconAnimationData.kt
 +++ b/src/com/android/launcher3/folder/IconAnimationData.kt
-@@ -115,15 +115,16 @@ data class IconAnimationData(
+@@ -73,8 +73,8 @@ data class IconAnimationData(
+                 iconLayoutParams.isLockedToGrid = true
+                 shortcutsAndWidgets?.setupLp(currentIcon)
+ 
+-                // Match scale of icons in the preview of the items on the first page.
+-                val previewIconScale = layoutRule.scaleForItem(numItemsOnPage, page)
++                UpboxFolder.computeSpringParams(layoutRule, i, numItemsOnPage, page, mTmpParams) // upbox: per-item preview anchor and scale
++                val previewIconScale = mTmpParams.scale // upbox: use active preview placement scale
+                 val previewIconSize = layoutRule.iconSize * previewIconScale
+                 val baseIconSize = getBubbleTextView(currentIcon).iconSize.toFloat()
+                 val iconScale = previewIconSize / baseIconSize
+@@ -96,12 +96,9 @@ data class IconAnimationData(
+                     } else {
+                         numItemsOnPage
+                     }
+-                // Match positions of the icons in the folder with their positions in the preview
+-                layoutRule.computeSpringAnimationItemParams(i, pageLayoutCount, page, mTmpParams)
+-
+                 // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
+                 // offset by the actual size.
+-                val iconOffsetX = ((iconLayoutParams.width - baseIconSize) * iconScale).toInt() / 2
++                val iconOffsetX = ((iconLayoutParams.width * folderAnimationData.folderScale - previewIconSize).toInt()) / 2 // upbox: per-item preview scale
+ 
+                 // Calculate positions for each icon
+                 val iconPositionX =
+@@ -110,20 +107,22 @@ data class IconAnimationData(
+                         .toInt()
+                 val paddingTop = currentIcon.paddingTop * iconScale
+                 val iconPositionY =
+-                    ((mTmpParams.transY + folderAnimationData.folderRadiusDifference - paddingTop) /
++                    ((mTmpParams.transY + folderAnimationData.folderRadiusDifference - paddingTop + // upbox: pivot-center scale anchor
++                        currentIcon.pivotY * (iconScale - folderAnimationData.folderScale)) / // upbox: pivot-center scale anchor
+                             folderAnimationData.folderScale)
                          .toInt()
                  val xDistance = (iconPositionX - iconLayoutParams.x).toFloat()
                  val yDistance = (iconPositionY - iconLayoutParams.y).toFloat()
@@ -392,7 +426,7 @@ index e1a37a0f3c..b0856e0d6b 100644
                      )
                  )
 diff --git a/src/com/android/launcher3/folder/PreviewBackground.java b/src/com/android/launcher3/folder/PreviewBackground.java
-index 41dac0e167..3062539714 100644
+index 41dac0e167..c3f33a30c7 100644
 --- a/src/com/android/launcher3/folder/PreviewBackground.java
 +++ b/src/com/android/launcher3/folder/PreviewBackground.java
 @@ -276,7 +276,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
@@ -422,7 +456,7 @@ index 41dac0e167..3062539714 100644
              return;
          }
 diff --git a/src/com/android/launcher3/folder/PreviewItemManager.java b/src/com/android/launcher3/folder/PreviewItemManager.java
-index 2718339f31..1696f9ec82 100644
+index 2718339f31..b77fb28a35 100644
 --- a/src/com/android/launcher3/folder/PreviewItemManager.java
 +++ b/src/com/android/launcher3/folder/PreviewItemManager.java
 @@ -167,7 +167,7 @@ public class PreviewItemManager {

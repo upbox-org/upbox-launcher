@@ -74,6 +74,19 @@ final class UpboxFolder {
         return true;
     }
 
+    static void computeSpringParams(
+            ClippedFolderIconLayoutRule rule,
+            int index,
+            int numItemsOnPage,
+            int page,
+            PreviewItemDrawingParams params) {
+        int pageLayoutCount =
+                numItemsOnPage < ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW && page > 0
+                        ? ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
+                        : numItemsOnPage;
+        rule.computeSpringAnimationItemParams(index, pageLayoutCount, page, params);
+    }
+
     static int order(ViewGroup container, int childCount, int i) {
         return StyleHooks.folderChildDrawingOrder(container, childCount, i);
     }

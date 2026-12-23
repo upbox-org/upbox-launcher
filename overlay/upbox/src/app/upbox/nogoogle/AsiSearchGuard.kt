@@ -27,35 +27,37 @@ object AsiSearchGuard {
 
     fun takeOverAndCheckCompatibility(context: Context): Boolean {
         if (!takeOverCompatibility()) return false
-        checkCompatibility(context)
+        runCompatibilityCheck(context)
         return true
     }
 
     fun checkCompatibility(context: Context) {
-        Executors.UI_HELPER_EXECUTOR.execute {
-            runCatching {
-                val searchContext = SearchContext(1 or 2, 200, Bundle())
-                val searchManager = context.requireSystemService<SearchUiManager>()
-                val searchSession: SearchSession = searchManager.createSearchSession(searchContext)
-                val searchQuery = Query("dummy", System.currentTimeMillis())
-                val prefs = PreferenceManager.getInstance(context)
-                val checkDone = AtomicBoolean(false)
-                searchSession.query(searchQuery, Executors.MAIN_EXECUTOR) { targets ->
-                    checkDone.set(true)
-                    finishCompatibilityCheck(prefs, searchSession, targets.isNotEmpty())
-                }
-                Handler(Executors.UI_HELPER_EXECUTOR.looper).postDelayed(
-                    {
-                        if (!checkDone.get()) {
-                            finishCompatibilityCheck(prefs, searchSession, false)
-                        }
-                    },
-                    300,
-                )
-            }.onFailure {
-                Executors.MAIN_EXECUTOR.execute {
-                    PreferenceManager.getInstance(context).deviceSearch.set(false)
-                }
+        Executors.UI_HELPER_EXECUTOR.execute { runCompatibilityCheck(context) }
+    }
+
+    private fun runCompatibilityCheck(context: Context) {
+        runCatching {
+            val searchContext = SearchContext(1 or 2, 200, Bundle())
+            val searchManager = context.requireSystemService<SearchUiManager>()
+            val searchSession: SearchSession = searchManager.createSearchSession(searchContext)
+            val searchQuery = Query("dummy", System.currentTimeMillis())
+            val prefs = PreferenceManager.getInstance(context)
+            val checkDone = AtomicBoolean(false)
+            searchSession.query(searchQuery, Executors.MAIN_EXECUTOR) { targets ->
+                checkDone.set(true)
+                finishCompatibilityCheck(prefs, searchSession, targets.isNotEmpty())
+            }
+            Handler(Executors.UI_HELPER_EXECUTOR.looper).postDelayed(
+                {
+                    if (!checkDone.get()) {
+                        finishCompatibilityCheck(prefs, searchSession, false)
+                    }
+                },
+                300,
+            )
+        }.onFailure {
+            Executors.MAIN_EXECUTOR.execute {
+                PreferenceManager.getInstance(context).deviceSearch.set(false)
             }
         }
     }
