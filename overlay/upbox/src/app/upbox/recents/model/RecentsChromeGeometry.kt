@@ -182,6 +182,59 @@ object RecentsChromeGeometry {
     }
 
     /**
+     * Adjusts one upstream task rect once for the active Recents chrome and
+     * optional phone taskbar clearance. Applying this to an already adjusted
+     * rect returns the same bounds, so callers never drift by adjusting twice.
+     */
+    @JvmStatic
+    fun adjustTaskRect(
+        leftPx: Int,
+        topPx: Int,
+        rightPx: Int,
+        bottomPx: Int,
+        displayHeightPx: Int,
+        statusBarInsetPx: Int,
+        navBarInsetPx: Int,
+        density: Float,
+        taskbarClearancePx: Int = 0,
+        showInfoBar: Boolean = false,
+        infoBarStyle: RecentsInfoBarStyle = RecentsInfoBarStyle.MINIMAL,
+        showSearchBar: Boolean = false,
+        showIconStrip: Boolean = false,
+        actionBarTopMarginPx: Int = 0,
+        actionBarHeightPx: Int = 0,
+    ): RecentsTaskFit {
+        val shift = RecentsActionBarLayoutPolicy.taskShiftPx(
+            displayHeightPx = displayHeightPx,
+            taskBottomPx = bottomPx,
+            actionsTopMarginPx = actionBarTopMarginPx,
+            actionsHeightPx = actionBarHeightPx,
+            taskbarClearancePx = taskbarClearancePx,
+        )
+        val bottomInset = max(navBarInsetPx.coerceAtLeast(0), taskbarClearancePx.coerceAtLeast(0))
+        val metrics = chromeMetrics(
+            statusBarInsetPx = statusBarInsetPx,
+            navBarInsetPx = bottomInset,
+            displayHeightPx = displayHeightPx,
+            density = density,
+            showInfoBar = showInfoBar,
+            infoBarStyle = infoBarStyle,
+            showSearchBar = showSearchBar,
+            showIconStrip = showIconStrip,
+            actionBarTopMarginPx = actionBarTopMarginPx,
+            actionBarHeightPx = actionBarHeightPx,
+        )
+        return fitTaskRect(
+            leftPx = leftPx,
+            topPx = topPx - shift,
+            rightPx = rightPx,
+            bottomPx = bottomPx - shift,
+            contentTopPx = metrics.contentTopPx,
+            contentBottomPx = metrics.contentBottomPx,
+        )
+    }
+
+    /**
      * Scales (only when the card is taller than the safe area) and translates
      * one task card so its final bounds stay strictly between [contentTopPx]
      * and [contentBottomPx]. Cards that already fit are left at scale 1 with

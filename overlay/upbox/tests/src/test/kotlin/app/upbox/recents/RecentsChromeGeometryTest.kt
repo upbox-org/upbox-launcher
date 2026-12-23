@@ -2,6 +2,7 @@ package app.upbox.recents
 
 import app.upbox.recents.model.RecentsChromeGeometry
 import app.upbox.recents.model.RecentsInfoBarStyle
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -314,6 +315,143 @@ class RecentsChromeGeometryTest {
                         assertTrue(fit.finalBottomPx <= metrics.contentBottomPx, label)
                         assertTrue(fit.scale <= 1f && fit.scale > 0f, label)
                         assertTrue(fit.finalBottomPx > fit.finalTopPx, label)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `adjustTaskRect is idempotent for all chrome combinations and taskbar clearance`() {
+        val width = 1080
+        val height = 2400
+        val density = 2.625f
+        val cardWidth = 756
+        val cardHeight = 1680
+        val left = (width - cardWidth) / 2
+        val top = (height - cardHeight) / 2
+        val right = left + cardWidth
+        val bottom = top + cardHeight
+        for (clearance in listOf(0, 240)) {
+            for (showInfo in listOf(false, true)) {
+                for (style in RecentsInfoBarStyle.entries) {
+                    for (showSearch in listOf(false, true)) {
+                        for (showStrip in listOf(false, true)) {
+                            for ((actionsTop, actionsHeight) in listOf(0 to 0, 63 to 126)) {
+                                val label = "clearance=$clearance info=$showInfo style=$style " +
+                                    "search=$showSearch strip=$showStrip actions=$actionsTop/$actionsHeight"
+                                val first = RecentsChromeGeometry.adjustTaskRect(
+                                    leftPx = left,
+                                    topPx = top,
+                                    rightPx = right,
+                                    bottomPx = bottom,
+                                    displayHeightPx = height,
+                                    statusBarInsetPx = 100,
+                                    navBarInsetPx = 63,
+                                    density = density,
+                                    taskbarClearancePx = clearance,
+                                    showInfoBar = showInfo,
+                                    infoBarStyle = style,
+                                    showSearchBar = showSearch,
+                                    showIconStrip = showStrip,
+                                    actionBarTopMarginPx = actionsTop,
+                                    actionBarHeightPx = actionsHeight,
+                                )
+                                val second = RecentsChromeGeometry.adjustTaskRect(
+                                    leftPx = first.finalLeftPx,
+                                    topPx = first.finalTopPx,
+                                    rightPx = first.finalRightPx,
+                                    bottomPx = first.finalBottomPx,
+                                    displayHeightPx = height,
+                                    statusBarInsetPx = 100,
+                                    navBarInsetPx = 63,
+                                    density = density,
+                                    taskbarClearancePx = clearance,
+                                    showInfoBar = showInfo,
+                                    infoBarStyle = style,
+                                    showSearchBar = showSearch,
+                                    showIconStrip = showStrip,
+                                    actionBarTopMarginPx = actionsTop,
+                                    actionBarHeightPx = actionsHeight,
+                                )
+                                assertEquals(first.finalLeftPx, second.finalLeftPx, label)
+                                assertEquals(first.finalTopPx, second.finalTopPx, label)
+                                assertEquals(first.finalRightPx, second.finalRightPx, label)
+                                assertEquals(first.finalBottomPx, second.finalBottomPx, label)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `all extras off without clearance leaves the upstream task rect unchanged`() {
+        val fit = RecentsChromeGeometry.adjustTaskRect(
+            leftPx = 162,
+            topPx = 360,
+            rightPx = 918,
+            bottomPx = 2040,
+            displayHeightPx = 2400,
+            statusBarInsetPx = 100,
+            navBarInsetPx = 63,
+            density = 2.625f,
+            taskbarClearancePx = 0,
+            showInfoBar = false,
+            showSearchBar = false,
+            showIconStrip = false,
+        )
+        assertEquals(1f, fit.scale)
+        assertEquals(0f, fit.translationYPx)
+        assertEquals(162, fit.finalLeftPx)
+        assertEquals(360, fit.finalTopPx)
+        assertEquals(918, fit.finalRightPx)
+        assertEquals(2040, fit.finalBottomPx)
+    }
+
+    @Test
+    fun `adjustTaskRect keeps the upstream aspect ratio within one pixel`() {
+        val width = 1080
+        val height = 2400
+        val density = 2.625f
+        val cardWidth = 756
+        val cardHeight = 1680
+        val left = (width - cardWidth) / 2
+        val top = (height - cardHeight) / 2
+        val right = left + cardWidth
+        val bottom = top + cardHeight
+        for (clearance in listOf(0, 240)) {
+            for (showInfo in listOf(false, true)) {
+                for (style in RecentsInfoBarStyle.entries) {
+                    for (showSearch in listOf(false, true)) {
+                        for (showStrip in listOf(false, true)) {
+                            val label = "clearance=$clearance info=$showInfo style=$style " +
+                                "search=$showSearch strip=$showStrip"
+                            val fit = RecentsChromeGeometry.adjustTaskRect(
+                                leftPx = left,
+                                topPx = top,
+                                rightPx = right,
+                                bottomPx = bottom,
+                                displayHeightPx = height,
+                                statusBarInsetPx = 100,
+                                navBarInsetPx = 63,
+                                density = density,
+                                taskbarClearancePx = clearance,
+                                showInfoBar = showInfo,
+                                infoBarStyle = style,
+                                showSearchBar = showSearch,
+                                showIconStrip = showStrip,
+                                actionBarTopMarginPx = 63,
+                                actionBarHeightPx = 126,
+                            )
+                            val expectedWidth = cardWidth * fit.scale
+                            val expectedHeight = cardHeight * fit.scale
+                            val actualWidth = fit.finalRightPx - fit.finalLeftPx
+                            val actualHeight = fit.finalBottomPx - fit.finalTopPx
+                            assertTrue(abs(actualWidth - expectedWidth) <= 1f, label)
+                            assertTrue(abs(actualHeight - expectedHeight) <= 1f, label)
+                        }
                     }
                 }
             }

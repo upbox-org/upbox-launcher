@@ -5,6 +5,20 @@ appId: app.lawnchair.upbox
 - longPressOn:
     point: 90%, 30%
 - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings|Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings|Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
 - tapOn: "Home settings|Home-Einstellungen"
 - waitForAnimationToEnd
 - assertVisible: "Settings|Einstellungen"
@@ -66,6 +80,20 @@ appId: app.lawnchair.upbox
 - longPressOn:
     point: 90%, 30%
 - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings|Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings|Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
 - tapOn: "Home settings|Home-Einstellungen"
 - waitForAnimationToEnd
 - tapOn: "App drawer|App-Übersicht"
@@ -108,6 +136,20 @@ appId: app.lawnchair.upbox
 - longPressOn:
     point: 90%, 30%
 - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings|Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings|Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
 - tapOn: "Home settings|Home-Einstellungen"
 - waitForAnimationToEnd
 - tapOn: "App drawer|App-Übersicht"
@@ -141,6 +183,20 @@ appId: app.lawnchair.upbox
 - longPressOn:
     point: 90%, 30%
 - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings|Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Home settings|Home-Einstellungen"
+    commands:
+      - longPressOn:
+          point: 90%, 30%
+      - waitForAnimationToEnd
 - tapOn: "Home settings|Home-Einstellungen"
 - waitForAnimationToEnd
 - tapOn: "App drawer|App-Übersicht"

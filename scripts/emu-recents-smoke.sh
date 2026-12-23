@@ -116,9 +116,10 @@ wait_for_prefix() {
 }
 
 ui_xml() {
-    adb_timeout 20 shell uiautomator dump /sdcard/upbox-recents-ui.xml \
-        >/dev/null 2>&1 && adb_timeout 20 shell cat /sdcard/upbox-recents-ui.xml \
-        2>/dev/null || true
+    if adb_timeout 20 shell uiautomator dump /sdcard/upbox-recents-ui.xml \
+        >/dev/null 2>&1; then
+        adb_timeout 20 shell cat /sdcard/upbox-recents-ui.xml 2>/dev/null || true
+    fi
 }
 
 ui_is_overview() {
@@ -393,6 +394,247 @@ verify_card_not_flat() {
     say "    card area in $(basename "$image") is not flat"
 }
 
+check_alignment() {
+    # Compare the running app's live tile with the visible neighbour task card.
+    # Dummy apps have dark action bars so both top edges are detectable; PASS is
+    # a top edge and height difference of at most 2 px (width is compared when
+    # the neighbour card is fully visible on screen).
+    local image=$1 label=$2 output
+    if output=$(python3 - "$image" <<'PY'
+import struct
+import sys
+import zlib
+
+
+def decode(path):
+    data = open(path, "rb").read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG file")
+    pos = 8
+    width = height = bit_depth = color_type = None
+    idat = []
+    while pos + 8 <= len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        kind = data[pos + 4:pos + 8]
+        chunk = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width, height, bit_depth, color_type, _, _, interlace = struct.unpack(
+                ">IIBBBBB", chunk)
+            if interlace or bit_depth != 8 or color_type not in (2, 6):
+                raise ValueError("unsupported PNG format")
+        elif kind == b"IDAT":
+            idat.append(chunk)
+        elif kind == b"IEND":
+            break
+    if width is None or height is None:
+        raise ValueError("PNG header missing")
+    bpp = 3 if color_type == 2 else 4
+    stride = width * bpp
+    raw = zlib.decompress(b"".join(idat))
+    rows = []
+    prev = bytearray(stride)
+    offset = 0
+    for _ in range(height):
+        filter_type = raw[offset]
+        offset += 1
+        row = bytearray(raw[offset:offset + stride])
+        offset += stride
+        if filter_type == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 255
+        elif filter_type == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 255
+        elif filter_type == 3:
+            for i in range(stride):
+                left = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((left + prev[i]) >> 1)) & 255
+        elif filter_type == 4:
+            for i in range(stride):
+                left = row[i - bpp] if i >= bpp else 0
+                up = prev[i]
+                up_left = prev[i - bpp] if i >= bpp else 0
+                p = left + up - up_left
+                pa = abs(p - left)
+                pb = abs(p - up)
+                pc = abs(p - up_left)
+                pred = left if (pa <= pb and pa <= pc) else (up if pb <= pc else up_left)
+                row[i] = (row[i] + pred) & 255
+        elif filter_type != 0:
+            raise ValueError("bad PNG filter")
+        rows.append(row)
+        prev = row
+    return width, height, bpp, rows
+
+
+W, H, bpp, rows = decode(sys.argv[1])
+
+
+def rgb(x, y):
+    off = x * bpp
+    row = rows[y]
+    return row[off], row[off + 1], row[off + 2]
+
+
+def is_bar(x, y):
+    r, g, b = rgb(x, y)
+    return r <= 45 and g <= 45 and b <= 45
+
+
+def runs_on_row(y, x0, x1, min_len):
+    runs = []
+    start = None
+    for x in range(x0, x1):
+        if is_bar(x, y):
+            if start is None:
+                start = x
+        elif start is not None:
+            if x - start >= min_len:
+                runs.append((start, x - 1))
+            start = None
+    if start is not None and x1 - start >= min_len:
+        runs.append((start, x1 - 1))
+    return runs
+
+
+def bands_in(x0, x1, row_min, min_height):
+    selected = []
+    for y in range(int(H * 0.04), int(H * 0.80)):
+        runs = runs_on_row(y, x0, x1, max(8, int(W * 0.05)))
+        if sum(r - l + 1 for l, r in runs) >= row_min:
+            selected.append(y)
+    bands = []
+    if selected:
+        start = prev = selected[0]
+        for y in selected[1:]:
+            if y == prev + 1:
+                prev = y
+            else:
+                bands.append((start, prev))
+                start = prev = y
+        bands.append((start, prev))
+    return [b for b in bands if b[1] - b[0] + 1 >= min_height]
+
+
+def close(c1, c2, tol=60):
+    return sum(abs(c1[i] - c2[i]) for i in range(3)) <= tol
+
+
+x_mid0, x_mid1 = int(W * 0.25), int(W * 0.75)
+bands = bands_in(x_mid0, x_mid1, int(W * 0.12), max(12, int(H * 0.01)))
+if not bands:
+    raise SystemExit("no dark app bar found in the running task card")
+live_top, bar_bottom = max(bands, key=lambda b: b[1] - b[0])
+
+runtime_l, runtime_r = None, None
+for y in range(max(live_top, bar_bottom - max(20, int(H * 0.02))), bar_bottom + 1):
+    for l, r in runs_on_row(y, 0, W, max(20, int(W * 0.10))):
+        if r < x_mid0 or l > x_mid1:
+            continue
+        if runtime_l is None or (r - l) > (runtime_r - runtime_l):
+            runtime_l, runtime_r = l, r
+if runtime_l is None:
+    raise SystemExit("could not determine running app width")
+live_left, live_right = runtime_l, runtime_r
+
+side = None
+neighbor = None
+for name, x0, x1 in (("left", 0, int(W * 0.15)), ("right", int(W * 0.85), W)):
+    sbands = bands_in(x0, x1, int(W * 0.04), max(12, int(H * 0.01)))
+    for top, bottom in sorted(sbands, key=lambda b: b[1] - b[0], reverse=True):
+        if abs(top - live_top) > H * 0.25:
+            continue
+        sx = max(5, int(W * 0.05)) if name == "left" else min(W - 6, W - 1 - int(W * 0.05))
+        bgx = W - 6 if name == "left" else 5
+        bot = top
+        gap = 0
+        for y in range(bottom + 1, int(H * 0.94)):
+            if not close(rgb(sx, y), rgb(bgx, y)):
+                bot = y
+                gap = 0
+            else:
+                gap += 1
+                if gap >= 4:
+                    break
+        nl, nr = None, None
+        for y in range(top, bottom + 1):
+            for l, r in runs_on_row(y, x0, x1, max(8, int(W * 0.03))):
+                if nl is None:
+                    nl, nr = l, r
+                else:
+                    nl = min(nl, l)
+                    nr = max(nr, r)
+        width = None if nl is None or nl <= 0 or nr >= W - 1 else nr - nl + 1
+        neighbor = (top, bot, width)
+        side = name
+        break
+    if side is not None:
+        break
+
+if side is None:
+    raise SystemExit("no neighbour task card found at the screen edge")
+
+bgx = W - 6 if side == "left" else 5
+live_width = live_right - live_left + 1
+cx = (live_left + live_right) // 2
+sample_xs = (live_left + live_width // 5, cx, live_right - live_width // 5)
+live_bottom = bar_bottom
+gap = 0
+for y in range(bar_bottom + 1, int(H * 0.94)):
+    bg = rgb(bgx, y)
+    background_cols = sum(1 for sx in sample_xs if close(rgb(sx, y), bg))
+    if background_cols < 2:
+        live_bottom = y
+        gap = 0
+    else:
+        gap += 1
+        if gap >= 4:
+            break
+
+live_height = live_bottom - live_top + 1
+neighbor_top, neighbor_bottom, neighbor_width = neighbor
+neighbor_height = neighbor_bottom - neighbor_top + 1
+top_diff = live_top - neighbor_top
+height_diff = live_height - neighbor_height
+width_diff = None if neighbor_width is None else live_width - neighbor_width
+max_diff = 2
+ok = (
+    abs(top_diff) <= max_diff
+    and abs(height_diff) <= max_diff
+    and (width_diff is None or abs(width_diff) <= max_diff)
+)
+print(
+    "live=top:%d bottom:%d width:%d height:%d neighbor=%s:top:%d bottom:%d height:%d "
+    "neighbor_width=%s top_diff=%d height_diff=%d width_diff=%s %s"
+    % (
+        live_top,
+        live_bottom,
+        live_width,
+        live_height,
+        side,
+        neighbor_top,
+        neighbor_bottom,
+        neighbor_height,
+        "clipped" if neighbor_width is None else str(neighbor_width),
+        top_diff,
+        height_diff,
+        "n/a" if width_diff is None else str(width_diff),
+        "PASS" if ok else "FAIL",
+    )
+)
+sys.exit(0 if ok else 1)
+PY
+    ); then
+        pass "$label: live tile aligns with the neighbour card ($output)"
+    else
+        printf 'FAIL: %s: live tile does not align with the neighbour card (%s)\n' \
+            "$label" "$output" >&2
+        ALIGNMENT_FAILURES=$((ALIGNMENT_FAILURES + 1))
+        return 1
+    fi
+}
+
 verify_running_task_page() {
     local image=$1 label=$2 recents
     recents=$(adb_timeout 20 shell dumpsys activity recents 2>/dev/null |
@@ -436,6 +678,47 @@ swipe_to_overview() {
     return 1
 }
 
+launch_dummy_pair() {
+    local package component
+    for package in org.upbox.dummy.p001 org.upbox.dummy.p002; do
+        if ! adb_timeout 20 shell pm path "$package" >/dev/null 2>&1; then
+            fail "dummy app $package is not installed on $AVD_NAME"
+        fi
+        component="$package/org.upbox.dummy.DummyActivity"
+        if ! adb_timeout 30 shell am start -W -n "$component" >/dev/null 2>&1; then
+            fail "could not launch dummy app $package"
+        fi
+        if ! wait_for_prefix "$package/" 20; then
+            fail "dummy app $package did not reach the foreground (top: $(top_component || true))"
+        fi
+        sleep 1
+    done
+}
+
+run_alignment_scenario() {
+    local name=$1 label=$2 x=$3 start_y=$4 overview_end_y=$5 home_end_y=$6
+    local image="$SHOT_DIR/alignment-$name.png"
+    launch_dummy_pair
+    check_launcher_alive
+    if ! swipe_to_overview "$x" "$start_y" "$overview_end_y" "$label"; then
+        screencap "$image" || true
+        check_launcher_alive || true
+        report_overview_failure "$label"
+    fi
+    # Wait for the Overview transition and live tile placement to settle.
+    sleep 3
+    screencap "$image"
+    check_launcher_alive
+    if check_alignment "$image" "$label"; then
+        pass "$label: alignment cycle verified ($image)"
+    fi
+    adb_timeout 30 shell input swipe "$x" "$start_y" "$x" "$home_end_y" 150 \
+        >/dev/null || fail "$label: input swipe to Home failed"
+    if ! wait_for_home 15; then
+        fail "$label: Home swipe did not reach Home (top activity: $(top_component || true))"
+    fi
+}
+
 run_scenario() {
     local name=$1 label=$2 x=$3 start_y=$4 overview_end_y=$5 home_end_y=$6
     local image
@@ -462,6 +745,41 @@ run_scenario() {
     screencap "$image"
     check_launcher_alive
     pass "$label: Home cycle verified ($image)"
+}
+
+run_alignment_matrix() {
+    local x=$1 start_y=$2 overview_end_y=$3 home_end_y=$4
+    ALIGNMENT_FAILURES=0
+    say "==> alignment matrix: live tile versus neighbour task card"
+    configure_launcher standard - false false
+    run_alignment_scenario no-extras "Alignment no extras" \
+        "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard minimal false false
+    run_alignment_scenario info-minimal "Alignment info bar minimal" \
+        "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard icons_pill false false
+    run_alignment_scenario info-icons "Alignment info bar icons pill" \
+        "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard bar_meter false false
+    run_alignment_scenario info-bar "Alignment info bar meter" \
+        "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard dashboard_mini false false
+    run_alignment_scenario info-dashboard "Alignment info bar mini dashboard" \
+        "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard - true false
+    run_alignment_scenario search "Alignment search and sort bar" \
+        "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard - false true
+    run_alignment_scenario strip "Alignment icon strip" \
+        "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard dashboard_mini true true
+    run_alignment_scenario all-chrome "Alignment all chrome combined" \
+        "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    configure_launcher standard - false false
+    if (( ALIGNMENT_FAILURES > 0 )); then
+        fail "alignment matrix failed: $ALIGNMENT_FAILURES scenario(s) misaligned"
+    fi
+    pass "alignment matrix passed: no extras, every info bar style, search, strip and all chrome"
 }
 
 cmd_smoke() {
@@ -505,6 +823,10 @@ cmd_smoke() {
     start_y=$((height - 20))
     overview_end_y=$((height * 80 / 100))
     home_end_y=$((height / 4))
+    if [[ ${1:-} == alignment ]]; then
+        run_alignment_matrix "$x" "$start_y" "$overview_end_y" "$home_end_y"
+        return 0
+    fi
 
     say "==> smoke test: 10 Overview swipes, then 5 Home/Overview cycles"
     for i in $(seq 1 10); do
@@ -573,13 +895,15 @@ cmd_smoke() {
     configure_launcher standard - false false
     run_scenario back-to-standard "Back to Standard layout" "$x" "$start_y" "$overview_end_y" "$home_end_y"
     pass "configuration matrix passed: info styles, search, strip, all layout styles and Standard reset"
+    run_alignment_matrix "$x" "$start_y" "$overview_end_y" "$home_end_y"
 }
 
 case "${1:-}" in
 smoke | "") cmd_smoke ;;
+alignment) cmd_smoke alignment ;;
 help | -h | --help)
     cat <<'EOF'
-usage: scripts/emu-recents-smoke.sh
+usage: scripts/emu-recents-smoke.sh [alignment]
 
 Runs the gesture-navigation smoke test on the running upbox-recents AVD
 after scripts/emu-recents.sh setup. It opens Settings, swipes up to
@@ -588,7 +912,12 @@ tiles and launcher crashes, then swipes to Home five times and asserts
 Overview reopens on the running-task page. It then repeats a real swipe
 cycle for each info bar style, the search bar, the icon strip, every
 layout style with all chrome enabled, and returns to Standard.
-Screenshots go to out/emu-recents/.
+The alignment matrix launches two dummy apps, swipes to Overview and
+compares the running app's live tile with the visible neighbour task card
+for no extras, every info bar style, search, strip and all chrome combined
+(top edge, height and, when visible, width within 2 px). Pass `alignment`
+to run only that matrix. Screenshots go to out/emu-recents/.
+The dummy apps org.upbox.dummy.p001 and p002 must be installed.
 EOF
     ;;
 *)

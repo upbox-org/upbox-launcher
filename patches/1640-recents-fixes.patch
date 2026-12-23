@@ -1,5 +1,5 @@
 diff --git a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
-index dbf27a1003..4be0a2e73b 100644
+index dbf27a1003..cb802b61b1 100644
 --- a/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
 +++ b/lawnchair/src/app/lawnchair/overview/LawnchairOverviewActionsView.kt
 @@ -73,15 +73,11 @@ class LawnchairOverviewActionsView @JvmOverloads constructor(
@@ -35,7 +35,7 @@ index 0fe8bf5f32..6f78e90afe 100644
                      setCallbacks(OverlayUICallbacksImpl(isRealSnapshot, task))
                      updateLockAction(TaskUtilLockState.isTaskLocked(mApplicationContext, task))
 diff --git a/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt b/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
-index 0c543624e9..c3285203d6 100644
+index 5fcdea7895..36d22a381f 100644
 --- a/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
 +++ b/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt
 @@ -107,7 +107,7 @@ fun PreferencesDashboard(
@@ -47,8 +47,17 @@ index 0c543624e9..c3285203d6 100644
      }
  
      PreferenceLayout(
+diff --git a/quickstep/src/com/android/quickstep/BaseContainerInterface.java b/quickstep/src/com/android/quickstep/BaseContainerInterface.java
+index 0c7fbcc40e..01a6faccbb 100644
+--- a/quickstep/src/com/android/quickstep/BaseContainerInterface.java
++++ b/quickstep/src/com/android/quickstep/BaseContainerInterface.java
+@@ -294,3 +294,4 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
+                     orientationHandler);
+         }
++        app.upbox.recents.RecentsChromeLayout.adjustTaskRect(context, dp, outRect); // upbox: adjust once for every caller
+     }
 diff --git a/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java b/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
-index b929ebbe5c..14d6d35177 100644
+index b929ebbe5c..fe4d7f65ff 100644
 --- a/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
 +++ b/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
 @@ -33,6 +33,6 @@ public class TaskCornerRadius {
@@ -60,7 +69,7 @@ index b929ebbe5c..14d6d35177 100644
      }
  }
 diff --git a/quickstep/src/com/android/quickstep/views/OverviewActionsView.java b/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
-index 7ce6a9bba5..d2cb7f6056 100644
+index 7ce6a9bba5..ceba4a3900 100644
 --- a/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
 +++ b/quickstep/src/com/android/quickstep/views/OverviewActionsView.java
 @@ -225,6 +225,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
@@ -125,18 +134,10 @@ index aabd285046..4bbd756bf0 100644
              onDismissAnimationEnds()
              mTaskViewsDismissPrimaryTranslations.clear()
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 0f2334eb30..ad76592b2a 100644
+index 0f2334eb30..ac9630a324 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
-@@ -2445,6 +2445,7 @@ public abstract class RecentsView<
-     public void getTaskSize(Rect outRect) {
-         mContainerInterface.calculateTaskSize(mContainer, mContainer.getDeviceProfile(), outRect,
-                 getPagedOrientationHandler());
-+        app.upbox.recents.RecentsChromeLayout.adjustTaskRect(mContainer, mContainer.getDeviceProfile(), outRect); // upbox: fit task cards
-     }
- 
-     /**
-@@ -5870,6 +5871,7 @@ public abstract class RecentsView<
+@@ -5870,6 +5870,7 @@ public abstract class RecentsView<
          updateCurrentTaskActionsVisibility();
          loadVisibleTaskData(TaskView.FLAG_UPDATE_ALL);
          updateEnabledOverlays();
@@ -145,7 +146,7 @@ index 0f2334eb30..ad76592b2a 100644
              mUtils.updateCentralTask();
          }
 diff --git a/quickstep/src/com/android/quickstep/views/TaskView.kt b/quickstep/src/com/android/quickstep/views/TaskView.kt
-index 1364821676..f865a4654a 100644
+index 1364821676..106ee73706 100644
 --- a/quickstep/src/com/android/quickstep/views/TaskView.kt
 +++ b/quickstep/src/com/android/quickstep/views/TaskView.kt
 @@ -883,6 +883,7 @@ constructor(

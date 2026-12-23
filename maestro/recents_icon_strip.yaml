@@ -1,5 +1,8 @@
 appId: app.lawnchair.upbox
 ---
+- launchApp:
+    appId: app.lawnchair.upbox
+    clearState: true
 - openLink: "lawnchair://settings/quickstep"
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -12,24 +15,8 @@ appId: app.lawnchair.upbox
       text: "App icon quick strip"
     direction: DOWN
     centerElement: true
-- runFlow:
-    when:
-      visible:
-        checked: true
-        rightOf: "App icon quick strip"
-        above: "One-handed reach"
-    commands:
-      - tapOn: "App icon quick strip"
-      - waitForAnimationToEnd
-- runFlow:
-    when:
-      visible:
-        checked: false
-        rightOf: "App icon quick strip"
-        above: "One-handed reach"
-    commands:
-      - tapOn: "App icon quick strip"
-      - waitForAnimationToEnd
+- tapOn: "App icon quick strip"
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element:
       text: "Layout style"
@@ -45,24 +32,8 @@ appId: app.lawnchair.upbox
       text: "Show search & sort bar"
     direction: DOWN
     centerElement: true
-- runFlow:
-    when:
-      visible:
-        checked: true
-        rightOf: "Show search & sort bar"
-        above: "Default sort order"
-    commands:
-      - tapOn: "Show search & sort bar"
-      - waitForAnimationToEnd
-- runFlow:
-    when:
-      visible:
-        checked: false
-        rightOf: "Show search & sort bar"
-        above: "Default sort order"
-    commands:
-      - tapOn: "Show search & sort bar"
-      - waitForAnimationToEnd
+- tapOn: "Show search & sort bar"
+- waitForAnimationToEnd
 - launchApp:
     appId: org.upbox.dummy.p001
 - waitForAnimationToEnd

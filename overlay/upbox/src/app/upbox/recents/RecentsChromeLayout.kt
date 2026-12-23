@@ -14,7 +14,6 @@ import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
-import kotlin.math.max
 
 /**
  * Shared Recents chrome geometry bridge.
@@ -77,39 +76,33 @@ object RecentsChromeLayout {
     }
 
     /**
-     * Fits the layout task rect below the status bar, info bar and search bar
-     * and above the action buttons and optional icon strip. The app's live
-     * tile follows this layout rect, so no view-only transform is needed.
+     * Fits the task rect below the status bar, info bar and search bar and
+     * above the action buttons and optional icon strip, then applies optional
+     * phone taskbar clearance. BaseContainerInterface.calculateTaskSize calls
+     * this once for every consumer, so the RecentsView layout, TaskViewSimulator
+     * live tile, swipe lengths and shelf tracking all share the same rect.
      */
     @JvmStatic
     fun adjustTaskRect(context: Context, dp: DeviceProfile, outRect: Rect) {
-        val shift = RecentsActionBarLayout.taskShiftPx(dp, outRect)
-        if (shift != 0) outRect.offset(0, -shift)
         val appContext = context.applicationContext
         val config = RecentsViewPrefs.get(appContext).snapshot()
         val power = RecentsPowerPrefs.get(appContext).snapshot()
-        val density = context.resources.displayMetrics.density
-        val clearance = RecentsActionBarLayout.phoneTaskbarClearancePx(dp)
-        val bottomInset = max(dp.insets.bottom, clearance)
-        val metrics = RecentsChromeGeometry.chromeMetrics(
-            statusBarInsetPx = dp.insets.top,
-            navBarInsetPx = bottomInset,
+        val fit = RecentsChromeGeometry.adjustTaskRect(
+            leftPx = outRect.left,
+            topPx = outRect.top,
+            rightPx = outRect.right,
+            bottomPx = outRect.bottom,
             displayHeightPx = dp.deviceProperties.heightPx,
-            density = density,
+            statusBarInsetPx = dp.insets.top,
+            navBarInsetPx = dp.insets.bottom,
+            density = context.resources.displayMetrics.density,
+            taskbarClearancePx = RecentsActionBarLayout.phoneTaskbarClearancePx(dp),
             showInfoBar = power.showInfoBar,
             infoBarStyle = power.infoBarStyle,
             showSearchBar = config.showSearchAndSort,
             showIconStrip = power.showIconStrip,
             actionBarTopMarginPx = dp.overviewProfile.actionsTopMarginPx,
             actionBarHeightPx = dp.overviewProfile.actionsHeight,
-        )
-        val fit = RecentsChromeGeometry.fitTaskRect(
-            leftPx = outRect.left,
-            topPx = outRect.top,
-            rightPx = outRect.right,
-            bottomPx = outRect.bottom,
-            contentTopPx = metrics.contentTopPx,
-            contentBottomPx = metrics.contentBottomPx,
         )
         outRect.set(
             fit.finalLeftPx,
