@@ -9,7 +9,7 @@ enum class DrawerSearchBarBackground(val storageKey: String) {
 
     companion object {
         fun fromStorageKey(key: String?): DrawerSearchBarBackground =
-            entries.firstOrNull { it.storageKey == key } ?: TRANSPARENT
+            entries.firstOrNull { it.storageKey == key } ?: PILL
     }
 }
 
@@ -17,9 +17,9 @@ enum class DrawerSearchBarBackground(val storageKey: String) {
  * Returns the Compose QSB background alpha (0 transparent, 100 opaque pill).
  *
  * The top search bar keeps the stock rule: transparent while focused or while
- * a query is shown, pill when idle. At the bottom the default is transparent;
- * Pill keeps the opaque pill surface at all times so it stays visible above
- * the gesture bar and the keyboard.
+ * a query is shown, pill when idle. At the bottom the default is Pill, matching
+ * release v0.2.0; Pill keeps the opaque pill surface at all times so it stays
+ * visible above the gesture bar and the keyboard, Transparent draws no surface.
  */
 object DrawerSearchBarBackgroundPolicy {
     const val ALPHA_TRANSPARENT = 0

@@ -1,5 +1,11 @@
 package app.upbox.recents.model
 
+/** Where the Recents search field is hosted. */
+enum class RecentsSearchHost {
+    OVERLAY_WINDOW,
+    IN_OVERLAY,
+}
+
 /**
  * Saved window flags for the detached Recents search window.
  *
@@ -49,6 +55,10 @@ object RecentsSearchWindowPolicy {
 
     /** Returns the exact saved flags, or null when nothing was saved. */
     fun restore(state: RecentsSearchWindowFlagState): Int? = state.savedFlags
+
+    /** Falls back to the in-overlay search field when the overlay window cannot be added. */
+    fun hostForAddResult(addSucceeded: Boolean): RecentsSearchHost =
+        if (addSucceeded) RecentsSearchHost.OVERLAY_WINDOW else RecentsSearchHost.IN_OVERLAY
 
     fun isImeFocusable(flags: Int): Boolean =
         (flags and FOCUS_BLOCKING_MASK) == 0

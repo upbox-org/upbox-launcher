@@ -85,6 +85,19 @@ need CE state are guarded by `LockedUserState.isUserUnlocked` (for example
 `onConfigurationChanged`, `resetHomeBounceSeenOnQuickstepEnabledFirstTime`). No
 change to upstream Quickstep files was needed.
 
+## Emulator test
+
+On the `upbox-recents` AVD with the `/system_ext` system copy, run:
+
+```bash
+scripts/emu-directboot.sh
+```
+
+The script sets a PIN, reboots without unlocking, requires user 0 to be `RUNNING_LOCKED` with a live
+`app.lawnchair.upbox` process and no `app.lawnchair.upbox` entry in `logcat -b crash`, then unlocks
+with the PIN, checks the launcher and Overview, and clears the PIN. It prints PASS/FAIL lines and
+exits nonzero when the proof is void.
+
 ## Manual on-device test (only Dennis can verify)
 
 Direct Boot cannot be proven by a green build or by tests on an unlocked

@@ -202,6 +202,18 @@ else
     fail_check "MANAGE_ACTIVITY_TASKS: granted=true missing for $PACKAGE"
 fi
 
+# Overlay window permissions for the Recents search window are install-granted.
+if grep -Fq 'android.permission.INTERNAL_SYSTEM_WINDOW: granted=true' <<<"$pkg_dump"; then
+    pass "android.permission.INTERNAL_SYSTEM_WINDOW: granted=true"
+else
+    fail_check "android.permission.INTERNAL_SYSTEM_WINDOW: granted=true missing for $PACKAGE"
+fi
+if grep -Fq 'android.permission.SYSTEM_APPLICATION_OVERLAY: granted=true' <<<"$pkg_dump"; then
+    pass "android.permission.SYSTEM_APPLICATION_OVERLAY: granted=true"
+else
+    fail_check "android.permission.SYSTEM_APPLICATION_OVERLAY: granted=true missing for $PACKAGE"
+fi
+
 # Module boot log recorded at least one PASS line.
 if ((module_checks_skipped == 1)); then
     skip_check "module log PASS check skipped (needs KernelSU-Next module; emulator)"

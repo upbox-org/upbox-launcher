@@ -113,7 +113,7 @@ else
             --out "$out_dir" \
             "${FALLBACK_MAESTRO[@]}"
     else
-        say "SKIP: Maestro fallback comparison (out/maestro/screens is absent)"
+        warn "Maestro fallback images missing: skipped ${#FALLBACK_MAESTRO[@]} of ${#FALLBACK_MAESTRO[@]} (out/maestro/screens is absent)"
     fi
     say "PASS: screenshot verification"
 fi

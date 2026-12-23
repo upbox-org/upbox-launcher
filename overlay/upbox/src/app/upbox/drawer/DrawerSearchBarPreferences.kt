@@ -93,7 +93,7 @@ object DrawerSearchBarPreferences {
     @JvmStatic
     fun drawerSearchBarBackground(context: Context): DrawerSearchBarBackground {
         if (!LockedUserState.get(context).isUserUnlocked) {
-            return DrawerSearchBarBackground.TRANSPARENT
+            return DrawerSearchBarBackground.PILL
         }
         ensureLegacyMigration(context)
         return store(context).readBackgroundCurrent()

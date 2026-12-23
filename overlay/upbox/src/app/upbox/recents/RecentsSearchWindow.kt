@@ -1,20 +1,34 @@
 package app.upbox.recents
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import app.upbox.recents.model.RecentsSearchHost
 import app.upbox.recents.model.RecentsSearchWindowFlagState
 import app.upbox.recents.model.RecentsSearchWindowPolicy
+
+private fun findActivityWindow(context: Context?): Window? {
+    var current = context
+    while (current is ContextWrapper) {
+        if (current is Activity) return current.window
+        current = current.baseContext
+    }
+    return null
+}
 
 /**
  * Small application-overlay window that hosts the Recents search bar.
@@ -34,9 +48,11 @@ internal class RecentsSearchWindow(
 ) {
     interface Callbacks {
         fun onSearchWindowFocusChanged(hasFocus: Boolean)
+        fun onSearchWindowFallback()
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val hostWindow: Window? = runCatching { findActivityWindow(hostContext) }.getOrNull()
     private val windowContext: Context = createOverlayContext(hostContext)
     private val windowManager: WindowManager =
         windowContext.getSystemService(WindowManager::class.java)
@@ -54,6 +70,8 @@ internal class RecentsSearchWindow(
     private var shown = false
     private var bound = false
     private var generation = 0
+    private var host = RecentsSearchHost.OVERLAY_WINDOW
+    private var addFailureLogged = false
 
     init {
         root.setBackgroundColor(Color.TRANSPARENT)
@@ -68,6 +86,9 @@ internal class RecentsSearchWindow(
             ),
         )
     }
+
+    val usesOverlayWindow: Boolean
+        get() = host == RecentsSearchHost.OVERLAY_WINDOW
 
     fun bind() {
         bound = true
@@ -109,9 +130,13 @@ internal class RecentsSearchWindow(
             return
         }
         shown = true
-        ensureAdded()
-        if (!added) return
-        if (root.visibility != View.VISIBLE) root.visibility = View.VISIBLE
+        if (usesOverlayWindow) {
+            ensureAdded()
+        }
+        if (usesOverlayWindow && !added) return
+        if (usesOverlayWindow && root.visibility != View.VISIBLE) {
+            root.visibility = View.VISIBLE
+        }
         searchBar.visibility = View.VISIBLE
         searchBar.alpha = alpha
     }
@@ -119,6 +144,21 @@ internal class RecentsSearchWindow(
     fun isFocusActive(): Boolean = flagState.isActive
 
     fun activateFocus(): Boolean {
+        if (!usesOverlayWindow) {
+            val window = hostWindow ?: return false
+            val currentFlags = window.attributes.flags
+            val (nextFlags, nextState) =
+                RecentsSearchWindowPolicy.activate(currentFlags, flagState)
+            flagState = nextState
+            if (currentFlags != nextFlags) {
+                runCatching {
+                    val attrs = window.attributes
+                    attrs.flags = nextFlags
+                    window.setAttributes(attrs)
+                }
+            }
+            return true
+        }
         if (!added) return false
         val params = layoutParams ?: return false
         val (nextFlags, nextState) =
@@ -135,6 +175,20 @@ internal class RecentsSearchWindow(
         val saved = RecentsSearchWindowPolicy.restore(flagState)
         flagState = RecentsSearchWindowFlagState()
         if (saved == null) return
+        if (!usesOverlayWindow) {
+            val window = hostWindow ?: return
+            runCatching {
+                val attrs = window.attributes
+                val restored = (attrs.flags and
+                    RecentsSearchWindowPolicy.FOCUS_BLOCKING_MASK.inv()) or
+                    (saved and RecentsSearchWindowPolicy.FOCUS_BLOCKING_MASK)
+                if (attrs.flags != restored) {
+                    attrs.flags = restored
+                    window.setAttributes(attrs)
+                }
+            }
+            return
+        }
         val params = layoutParams ?: return
         if (params.flags != saved) {
             params.flags = saved
@@ -147,7 +201,12 @@ internal class RecentsSearchWindow(
     fun requestIme(target: View) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching {
-                target.windowInsetsController?.show(WindowInsets.Type.ime())
+                val controller = if (usesOverlayWindow) {
+                    target.windowInsetsController
+                } else {
+                    hostWindow?.insetsController ?: target.windowInsetsController
+                }
+                controller?.show(WindowInsets.Type.ime())
             }
         }
         runCatching {
@@ -186,7 +245,7 @@ internal class RecentsSearchWindow(
     }
 
     private fun ensureAdded() {
-        if (added) return
+        if (added || !usesOverlayWindow) return
         if (geometry.isEmpty) {
             val metrics = hostContext.resources.displayMetrics
             val height = (44f * metrics.density + 0.5f).toInt().coerceAtLeast(1)
@@ -195,13 +254,29 @@ internal class RecentsSearchWindow(
         val params = buildLayoutParams()
         layoutParams = params
         if (shown) root.visibility = View.VISIBLE
-        runCatching {
+        val result = runCatching {
             windowManager.addView(root, params)
-            added = true
-        }.onFailure {
-            root.visibility = View.GONE
-            layoutParams = null
         }
+        if (result.isSuccess) {
+            added = true
+            host = RecentsSearchWindowPolicy.hostForAddResult(addSucceeded = true)
+            return
+        }
+        if (!addFailureLogged) {
+            addFailureLogged = true
+            Log.w(
+                TAG,
+                "Recents search overlay window unavailable; falling back to in-overlay field",
+                result.exceptionOrNull(),
+            )
+        }
+        host = RecentsSearchWindowPolicy.hostForAddResult(addSucceeded = false)
+        root.visibility = View.GONE
+        layoutParams = null
+        if (searchBar.parent === root) {
+            root.removeView(searchBar)
+        }
+        callbacks.onSearchWindowFallback()
     }
 
     private fun buildLayoutParams(): WindowManager.LayoutParams {
@@ -242,4 +317,8 @@ internal class RecentsSearchWindow(
         } else {
             host.applicationContext
         }
+
+    companion object {
+        private const val TAG = "RecentsSearchWindow"
+    }
 }

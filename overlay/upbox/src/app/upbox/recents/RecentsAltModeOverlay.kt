@@ -32,6 +32,7 @@ import app.upbox.recents.model.RecentsQueryPolicy
 import app.upbox.recents.model.RecentsSortOrder
 import app.upbox.recents.model.RecentsViewConfig
 import app.upbox.recents.model.RecentsViewMode
+import com.android.launcher3.InsettableFrameLayout
 import com.android.launcher3.R
 import com.android.quickstep.util.TaskCornerRadius
 import com.android.quickstep.views.AddDesktopButton
@@ -195,6 +196,10 @@ object RecentsAltModeOverlay {
             callbacks = object : RecentsSearchWindow.Callbacks {
                 override fun onSearchWindowFocusChanged(hasFocus: Boolean) {
                     handleSearchWindowFocus(hasFocus)
+                }
+
+                override fun onSearchWindowFallback() {
+                    scheduleRefresh(rebuildEntries = false, geometry = true)
                 }
             },
         )
@@ -497,6 +502,15 @@ object RecentsAltModeOverlay {
                 val index = parent.indexOfChild(actions)
                 parent.addView(overlayHost, if (index >= 0) index else -1, lp)
             }
+            if (!searchWindow.usesOverlayWindow && searchBar.parent == null) {
+                val lp = RecentsDragLayerLayout.create(
+                    parent = parent,
+                    width = ViewGroup.LayoutParams.MATCH_PARENT,
+                    height = dp(44f),
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                )
+                parent.addView(searchBar, lp)
+            }
         }
 
         fun onVisibility(visible: Boolean) {
@@ -598,7 +612,11 @@ object RecentsAltModeOverlay {
             val view = viewRef.get() ?: return
             val actions = actionsRef.get() ?: return
             if (!bound) return
-            if (overlayHost.parent == null) attachToParent(actions)
+            if (overlayHost.parent == null ||
+                (!searchWindow.usesOverlayWindow && searchBar.parent == null)
+            ) {
+                attachToParent(actions)
+            }
 
             val latest = prefs.snapshot()
             if (latest != config) config = latest
@@ -826,14 +844,32 @@ object RecentsAltModeOverlay {
             val searchHeight = RecentsChromeGeometry.searchBarHeightPx(density)
             val left = RecentsChromeGeometry.searchBarLeftPx(insets.left, density)
             val right = RecentsChromeGeometry.searchBarRightMarginPx(insets.right, density)
-            val parentLocation = IntArray(2)
-            parent.getLocationOnScreen(parentLocation)
-            searchWindow.updateGeometry(
-                parentLocation[0] + left,
-                parentLocation[1] + searchTop,
-                (metricsWidth - left - right).coerceAtLeast(1),
-                searchHeight,
-            )
+            if (searchWindow.usesOverlayWindow) {
+                val parentLocation = IntArray(2)
+                parent.getLocationOnScreen(parentLocation)
+                searchWindow.updateGeometry(
+                    parentLocation[0] + left,
+                    parentLocation[1] + searchTop,
+                    (metricsWidth - left - right).coerceAtLeast(1),
+                    searchHeight,
+                )
+            } else {
+                val searchLp = searchBar.layoutParams as? InsettableFrameLayout.LayoutParams
+                if (searchLp != null) {
+                    val top = searchTop
+                    if (searchLp.leftMargin != left ||
+                        searchLp.rightMargin != right ||
+                        searchLp.topMargin != top ||
+                        searchLp.height != searchHeight
+                    ) {
+                        searchLp.leftMargin = left
+                        searchLp.rightMargin = right
+                        searchLp.topMargin = top
+                        searchLp.height = searchHeight
+                        searchBar.layoutParams = searchLp
+                    }
+                }
+            }
             val contentTop = metrics.contentTopPx
             val contentBottom = metrics.contentBottomPx
             val padLeft = insets.left + dp(12f)

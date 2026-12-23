@@ -65,6 +65,8 @@ class UpboxDefaultOffTest {
             "Default secret keyword is inert while the privacy screen switch is off.",
         "default_search_provider" to
             "Google-free build intentionally defaults web and dock search to Brave.",
+        "upbox_drawer_search_bar_background" to
+            "Matches v0.2.0: unset bottom search bar background defaults to Pill.",
     )
 
     @Test
@@ -177,8 +179,25 @@ class UpboxDefaultOffTest {
         }).read()
         assertFalse(searchBar)
         assertEquals(
-            app.upbox.drawer.model.DrawerSearchBarBackground.TRANSPARENT,
+            app.upbox.drawer.model.DrawerSearchBarBackground.PILL,
             app.upbox.drawer.model.DrawerSearchBarBackground.fromStorageKey(null),
+        )
+        assertEquals(
+            app.upbox.drawer.model.DrawerSearchBarBackground.PILL,
+            DrawerSearchBarStore(object : DrawerSearchBarPrefs {
+                override fun contains(key: String): Boolean = false
+                override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+                    defaultValue
+                override fun putBoolean(key: String, value: Boolean) = Unit
+                override fun getString(key: String, defaultValue: String?): String? =
+                    defaultValue
+                override fun putString(key: String, value: String) = Unit
+                override fun legacyFileExists(): Boolean = false
+                override fun legacyContains(key: String): Boolean = false
+                override fun legacyGetBoolean(key: String, defaultValue: Boolean): Boolean =
+                    defaultValue
+                override fun deleteLegacyFile() = Unit
+            }).readBackground(),
         )
 
         val fallback = FallbackStore(object : FallbackKeyValue {

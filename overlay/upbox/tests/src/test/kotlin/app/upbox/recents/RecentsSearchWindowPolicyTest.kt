@@ -1,5 +1,6 @@
 package app.upbox.recents
 
+import app.upbox.recents.model.RecentsSearchHost
 import app.upbox.recents.model.RecentsSearchWindowFlagState
 import app.upbox.recents.model.RecentsSearchWindowPolicy
 import kotlin.test.Test
@@ -82,6 +83,18 @@ class RecentsSearchWindowPolicyTest {
         assertNotNull(restored)
         assertEquals(original, restored)
         assertNull(RecentsSearchWindowPolicy.restore(RecentsSearchWindowFlagState()))
+    }
+
+    @Test
+    fun `addView failure falls back to the in-overlay search field`() {
+        assertEquals(
+            RecentsSearchHost.OVERLAY_WINDOW,
+            RecentsSearchWindowPolicy.hostForAddResult(addSucceeded = true),
+        )
+        assertEquals(
+            RecentsSearchHost.IN_OVERLAY,
+            RecentsSearchWindowPolicy.hostForAddResult(addSucceeded = false),
+        )
     }
 
     @Test

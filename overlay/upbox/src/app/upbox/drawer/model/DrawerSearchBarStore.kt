@@ -51,7 +51,7 @@ class DrawerSearchBarStore(private val prefs: DrawerSearchBarPrefs) {
         migrateLegacy()
         return prefs.getString(BACKGROUND_KEY, null)
             ?.let { DrawerSearchBarBackground.fromStorageKey(it) }
-            ?: DrawerSearchBarBackground.TRANSPARENT
+            ?: DrawerSearchBarBackground.PILL
     }
 
     fun writeBackground(background: DrawerSearchBarBackground) {

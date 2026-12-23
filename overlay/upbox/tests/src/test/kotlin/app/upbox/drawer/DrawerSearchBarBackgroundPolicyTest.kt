@@ -79,7 +79,7 @@ class DrawerSearchBarBackgroundPolicyTest {
     }
 
     @Test
-    fun `storage keys round trip and unknown values fall back to transparent`() {
+    fun `storage keys round trip and unset or unknown values fall back to pill`() {
         assertEquals(
             DrawerSearchBarBackground.TRANSPARENT,
             DrawerSearchBarBackground.fromStorageKey("transparent"),
@@ -89,17 +89,17 @@ class DrawerSearchBarBackgroundPolicyTest {
             DrawerSearchBarBackground.fromStorageKey("pill"),
         )
         assertEquals(
-            DrawerSearchBarBackground.TRANSPARENT,
+            DrawerSearchBarBackground.PILL,
             DrawerSearchBarBackground.fromStorageKey(null),
         )
         assertEquals(
-            DrawerSearchBarBackground.TRANSPARENT,
+            DrawerSearchBarBackground.PILL,
             DrawerSearchBarBackground.fromStorageKey("other"),
         )
     }
 
     @Test
-    fun `store defaults to transparent and roundtrips pill without touching legacy`() {
+    fun `store defaults to pill and keeps explicit choices without touching legacy`() {
         val strings = mutableMapOf<String, String>()
         var legacyChecks = 0
         val prefs = object : DrawerSearchBarPrefs {
@@ -123,8 +123,14 @@ class DrawerSearchBarBackgroundPolicyTest {
             override fun deleteLegacyFile() = Unit
         }
         val store = DrawerSearchBarStore(prefs)
-        assertEquals(DrawerSearchBarBackground.TRANSPARENT, store.readBackgroundCurrent())
+        assertEquals(DrawerSearchBarBackground.PILL, store.readBackgroundCurrent())
         assertEquals(0, legacyChecks)
+        store.writeBackgroundCurrent(DrawerSearchBarBackground.TRANSPARENT)
+        assertEquals(
+            DrawerSearchBarBackground.TRANSPARENT,
+            store.readBackgroundCurrent(),
+        )
+        assertEquals("transparent", strings[DrawerSearchBarStore.BACKGROUND_KEY])
         store.writeBackgroundCurrent(DrawerSearchBarBackground.PILL)
         assertEquals(DrawerSearchBarBackground.PILL, store.readBackgroundCurrent())
         assertEquals("pill", strings[DrawerSearchBarStore.BACKGROUND_KEY])

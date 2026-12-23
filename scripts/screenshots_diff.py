@@ -238,6 +238,7 @@ def main() -> int:
 
     goldens = Path(args.goldens)
     source = Path(args.source)
+    total = len(args.names)
     failed = 0
     skipped = 0
     for name in args.names:
@@ -261,6 +262,12 @@ def main() -> int:
         else:
             print(f"FAIL: maestro {name}: {message}")
             failed += 1
+    if skipped:
+        print(
+            f"WARN: skipped {skipped} of {total} Maestro screenshot(s) "
+            "(source images missing)",
+            file=sys.stderr,
+        )
     if failed:
         print(f"FAIL: {failed} Maestro golden(s) changed; diffs in {args.out}")
         return 1
