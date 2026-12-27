@@ -2,12 +2,10 @@ package app.upbox.recents.model
 
 /**
  * Pure activation, settle threshold and cross-fade rules for the alternate
- * Recents overlay and its search/sort state.
+ * Recents overlay.
  *
- * Overlay-only styles are always active once Overview settles; horizontal
- * styles only activate the overlay for a non-blank search query or after the
- * user explicitly toggles Sort in the current session. A persisted default
- * sort order never activates the overlay on its own.
+ * The overlay draws the Vertical stack and the Miniature grid, which includes
+ * the search results of the horizontal styles. A sort order never activates it.
  */
 object RecentsOverlayActivationPolicy {
     /** Overview progress at which the alternate overlay may begin to appear. */
@@ -21,24 +19,12 @@ object RecentsOverlayActivationPolicy {
         if (!value.isFinite()) 0f else value.coerceIn(0f, 1f)
 
     @JvmStatic
-    fun isOverlayActive(
-        viewMode: RecentsViewMode,
-        query: String,
-        sessionSortToggled: Boolean,
-    ): Boolean = viewMode.isOverlayMode || query.isNotBlank() || sessionSortToggled
-
-    @JvmStatic
     fun isNearSettled(progress: Float): Boolean =
         clampProgress(progress) >= SETTLE_THRESHOLD
 
     @JvmStatic
-    fun shouldShowOverlay(
-        progress: Float,
-        viewMode: RecentsViewMode,
-        query: String,
-        sessionSortToggled: Boolean,
-    ): Boolean = isNearSettled(progress) &&
-        isOverlayActive(viewMode, query, sessionSortToggled)
+    fun shouldShowOverlay(progress: Float, presentation: RecentsPresentation): Boolean =
+        isNearSettled(progress) && presentation != RecentsPresentation.CARDS
 
     /**
      * Smooth alpha for the overlay from 0 at [SETTLE_THRESHOLD] to 1 at full

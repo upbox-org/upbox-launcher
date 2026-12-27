@@ -23,6 +23,7 @@ RECENTS_FLOWS=(
     recents_layouts
     recents_icon_strip
     recents_search_ime
+    recents_sort_menu
 )
 
 say() { printf '%s\n' "$*"; }
@@ -44,7 +45,7 @@ Runs the Maestro UI flows in maestro/ against an emulator.
   --recents      boot upbox-recents through scripts/emu-recents.sh (system
                  priv-app copy, never /data/app) and run the Recents flows:
                  recents_swipe_up, recents_home_return, recents_layouts,
-                 recents_icon_strip, recents_search_ime
+                 recents_icon_strip, recents_search_ime, recents_sort_menu
   flow           run only that flow (without .yaml); Recents flows require
                  --recents and stock flows are only run without --recents
 

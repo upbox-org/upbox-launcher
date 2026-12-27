@@ -187,6 +187,8 @@ screencap() {
 }
 
 configure_launcher() {
+    # Optional: RECENTS_IMAGE=true, RECENTS_SORT=<default order>, RECENTS_LOCK=true
+    # for the App locking button.
     local mode=$1 style=$2 search=$3 strip=$4
     local prefs_file="$SHOT_DIR/prefs/com.android.launcher3.prefs.xml"
     local owner mode_bits
@@ -205,13 +207,14 @@ configure_launcher() {
         printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>\n" \
             >"$prefs_file"
     fi
-    python3 - "$prefs_file" "$mode" "$style" "$search" "$strip" "${RECENTS_IMAGE:-false}" <<'PY'
+    python3 - "$prefs_file" "$mode" "$style" "$search" "$strip" "${RECENTS_IMAGE:-false}" \
+        "${RECENTS_SORT:-}" "${RECENTS_LOCK:-false}" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 path = Path(sys.argv[1])
-mode, style, search, strip, image = sys.argv[2:7]
+mode, style, search, strip, image, sort, lock = sys.argv[2:9]
 tree = ET.parse(path)
 root = tree.getroot()
 keys = {
@@ -235,6 +238,7 @@ keys = {
     "upbox_recents_blur_strength",
     "pref_recentsTranslucentBackground",
     "pref_recentTranslucentBackgroundAlpha",
+    "pref_lockedAsAction",
 }
 for element in list(root):
     if element.get("name") in keys:
@@ -258,6 +262,9 @@ add_bool("upbox_recents_show_gpu_load", "false")
 add_bool("upbox_recents_show_icon_strip", strip)
 add_bool("upbox_recents_show_search_and_sort", search)
 add_string("upbox_recents_view_mode", mode)
+if sort:
+    add_string("upbox_recents_default_sort_order", sort)
+add_bool("pref_lockedAsAction", lock)
 if image == "true":
     # Custom image without scrim and blur, so its exact colour is visible.
     add_bool("upbox_recents_custom_image_enabled", "true")
@@ -817,7 +824,7 @@ chrome_check() {
         pass "$label ($output)"
     else
         printf 'FAIL: %s (%s)\n' "$label" "$output" >&2
-        FULLSCREEN_FAILURES=$((FULLSCREEN_FAILURES + 1))
+        CHECK_FAILURES=$((CHECK_FAILURES + 1))
     fi
 }
 
@@ -903,7 +910,7 @@ capture_state() {
 
 run_fullscreen_checks() {
     local rotation base extras info strip search bars count label
-    FULLSCREEN_FAILURES=0
+    CHECK_FAILURES=0
     say "==> full-screen background and bar placement in portrait and landscape"
     trap restore_wallpaper EXIT
     prepare_solid_colors
@@ -962,10 +969,353 @@ run_fullscreen_checks() {
     configure_launcher standard - false false
     restore_wallpaper
     trap - EXIT
-    if ((FULLSCREEN_FAILURES > 0)); then
-        fail "full-screen checks failed: $FULLSCREEN_FAILURES check(s)"
+    if ((CHECK_FAILURES > 0)); then
+        fail "full-screen checks failed: $CHECK_FAILURES check(s)"
     fi
     pass "full-screen checks passed: background edges and bars in portrait, landscape and seascape"
+}
+
+# Sort checks: the open dummy apps from the latest to the oldest and the locked one.
+SORT_RECENT=()
+SORT_LOCKED=006
+
+sort_forget() {
+    local app rest=()
+    for app in "${SORT_RECENT[@]}"; do
+        [[ $app == "$1" ]] || rest+=("$app")
+    done
+    SORT_RECENT=("${rest[@]}")
+}
+
+sort_used() {
+    sort_forget "$1"
+    SORT_RECENT=("$1" "${SORT_RECENT[@]}")
+}
+
+sort_start() {
+    start_dummy "p$1"
+    sort_used "$1"
+}
+
+sort_apps() {
+    # The open apps in the order named in the sort menu.
+    case $1 in
+    Recent) printf '%s\n' "${SORT_RECENT[@]}" ;;
+    "A to Z") printf '%s\n' "${SORT_RECENT[@]}" | sort ;;
+    "Locked first")
+        printf '%s\n' "${SORT_RECENT[@]}" | grep -x "$SORT_LOCKED" || true
+        printf '%s\n' "${SORT_RECENT[@]}" | grep -vx "$SORT_LOCKED" || true
+        ;;
+    esac
+}
+
+dump_windows() {
+    adb_timeout 40 shell "uiautomator dump --windows /sdcard/upbox-recents-ui.xml >/dev/null
+        cat /sdcard/upbox-recents-ui.xml" >"$1" 2>/dev/null || true
+}
+
+find_node() {
+    # find_node <find or find-last> <attribute> <regex>: middle of the match in any window.
+    local point
+    dump_windows "$SHOT_DIR/sort-find.xml"
+    point=$(PYTHONDONTWRITEBYTECODE=1 python3 "$CHROME_CHECK" "$1" \
+        "$SHOT_DIR/sort-find.xml" "$2" "$3") || fail "$point"
+    printf '%s\n' "$point"
+}
+
+tap_node() {
+    local point
+    point=$(find_node "$@")
+    # shellcheck disable=SC2086
+    adb_timeout 20 shell input tap $point >/dev/null
+}
+
+sort_open() {
+    # Swipe up from the latest app until the sort chip is there.
+    local width height attempt
+    read -r width height <<<"$(display_size)"
+    for attempt in 1 2 3; do
+        adb_timeout 30 shell input swipe $((width / 2)) $((height - 20)) \
+            $((width / 2)) $((height * 80 / 100)) 8000 >/dev/null || fail "$1: input swipe failed"
+        sleep 2
+        dump_windows "$SHOT_DIR/sort-open.xml"
+        if grep -q 'Change sort order' "$SHOT_DIR/sort-open.xml"; then
+            return 0
+        fi
+        warn "$1: swipe $attempt did not open Recents"
+        start_dummy "p${SORT_RECENT[0]}"
+    done
+    report_overview_failure "$1"
+}
+
+sort_choose() {
+    tap_node find content-desc 'Change sort order.*'
+    sleep 1
+    tap_node find text "$1"
+    sleep 2
+}
+
+sort_check() {
+    # sort_check <label> <view> <order> <app in the middle, - or covered> [search text]
+    local label=$1 view=$2 order=$3 centre=$4 base apps
+    base="$SHOT_DIR/sort-$(tr -cs 'a-zA-Z0-9\n' '-' <<<"$label")"
+    mapfile -t apps < <(sort_apps "$order" | sed 's/^/Upbox Dummy /')
+    [[ $centre == - || $centre == covered ]] || centre="Upbox Dummy $centre"
+    screencap "$base.png"
+    dump_windows "$base.xml"
+    chrome_check "$label" order "$base.xml" "$view" "$order" "$centre" "${5:--}" "${apps[@]}"
+}
+
+sort_check_equal() {
+    # sort_check_equal <label> <found> <expected>
+    if [[ $2 == "$3" ]]; then
+        pass "$1: $2"
+    else
+        printf 'FAIL: %s: %s, expected %s\n' "$1" "$2" "$3" >&2
+        CHECK_FAILURES=$((CHECK_FAILURES + 1))
+    fi
+}
+
+sort_check_tasks() {
+    # The system has exactly the expected apps left, latest first.
+    local tasks
+    tasks=$(adb_timeout 20 shell dumpsys activity recents 2>/dev/null | tr -d '\r' |
+        sed -n 's/^ *\* Recent #.*:org\.upbox\.dummy\.p\([0-9]*\)}.*/\1/p' | xargs || true)
+    sort_check_equal "$1, open apps" "$tasks" "${SORT_RECENT[*]}"
+}
+
+sort_scroll() {
+    # One card further, slow enough for the emulator.
+    adb_timeout 20 shell input swipe 300 1200 900 1200 600 >/dev/null
+    sleep 2
+}
+
+sort_drag() {
+    # sort_drag <x> <y> <to x> <to y>: rest before lifting the finger. A busy emulator
+    # drops the end of an "input swipe", and the card springs back.
+    local step events="input motionevent DOWN $1 $2"
+    for step in 1 2 3 4 5 6 7 8; do
+        events+="; input motionevent MOVE $(($1 + ($3 - $1) * step / 8)) $(($2 + ($4 - $2) * step / 8))"
+    done
+    adb_timeout 40 shell "$events; sleep 0.5; input motionevent UP $3 $4" >/dev/null
+}
+
+sort_swipe_aside() {
+    # To the side with more room, clearly more than half of the list width.
+    if (($1 > 500)); then
+        sort_drag $(($1 + 100)) "$2" 10 "$2"
+    else
+        sort_drag "$1" "$2" 1070 "$2"
+    fi
+}
+
+sort_swipe_away() {
+    # sort_swipe_away <view> <app>: up in the row, to the side in the stack and the grid
+    local point
+    if [[ $1 == cards ]]; then
+        sort_drag 540 1500 540 200
+    else
+        point=$(find_node find content-desc "Upbox Dummy $2.*")
+        sort_swipe_aside "${point% *}" "${point#* }"
+    fi
+    sleep 3
+}
+
+sort_reveal() {
+    # The stack shows three cards at a time and does not follow the icon strip.
+    local attempt
+    for attempt in 1 2 3 4; do
+        dump_windows "$SHOT_DIR/sort-find.xml"
+        if (($(grep -o "content-desc=\"Upbox Dummy $PICKED" "$SHOT_DIR/sort-find.xml" |
+            wc -l) > 1)); then
+            return 0
+        fi
+        sort_drag 540 1700 540 1000
+        sleep 2
+    done
+    fail "$1: no card of $PICKED"
+}
+
+sort_pick() {
+    # The second app of the order <name> that is neither running nor locked. The
+    # cards scroll to it through its icon.
+    PICKED=$(sort_apps "$2" | grep -vx -e "$SORT_LOCKED" -e "${SORT_RECENT[0]}" | sed -n 2p)
+    if [[ $3 != cards ]]; then
+        sort_reveal "$1"
+        return 0
+    fi
+    tap_node find-last content-desc "Upbox Dummy $PICKED"
+    sleep 2
+    sort_check "$1, scrolled to $PICKED" "$3" "$2" "$PICKED"
+}
+
+sort_prepare() {
+    # Six open apps in layout $1. The launcher forgets locks when it restarts.
+    local app
+    RECENTS_LOCK=true configure_launcher "$1" - true true
+    clear_app_tasks
+    SORT_RECENT=()
+    sort_start "$SORT_LOCKED"
+    sort_open "$1"
+    if ! grep -q "Dummy $SORT_LOCKED, locked" "$SHOT_DIR/sort-open.xml"; then
+        tap_node find text Lock
+    fi
+    for app in 004 002 001 005 003; do
+        sort_start "$app"
+    done
+}
+
+sort_tap() {
+    # sort_tap <label> <order> <view>: open an app through its card
+    sort_pick "$1, tap" "$2" "$3"
+    tap_node find content-desc "Upbox Dummy $PICKED"
+    wait_for_prefix "org.upbox.dummy.p$PICKED/" 15 || true
+    sort_check_equal "$1, tap on $PICKED opens" "$(top_component || true)" \
+        "org.upbox.dummy.p$PICKED/org.upbox.dummy.DummyActivity"
+    sort_used "$PICKED"
+    sleep 1
+    sort_check_tasks "$1, after the tap"
+}
+
+sort_check_left() {
+    # sort_check_left <label>: Recents is closed and its bar is gone
+    sleep 2
+    dump_windows "$SHOT_DIR/sort-left.xml"
+    sort_check_equal "$1 left, sort chips" \
+        "$(grep -c 'Change sort order' "$SHOT_DIR/sort-left.xml" || true)" 0
+}
+
+run_sort_search() {
+    # run_sort_search <layout> <view>: the horizontal layouts show results as the grid
+    local label="$1, search" view=$2 results=$2
+    [[ $view == cards ]] && results=grid
+    sort_open "$label"
+    sort_choose "A to Z"
+    tap_node find class android.widget.EditText
+    sleep 2
+    adb_timeout 20 shell input text 00 >/dev/null
+    sleep 2
+    sort_check "$label, all found" "$results" "A to Z" covered 00
+    sort_drag 540 1400 540 200
+    sleep 2
+    sort_check_tasks "$label, results dragged up"
+    adb_timeout 20 shell input text 3 >/dev/null
+    sleep 2
+    sort_check "$label, one found" "$results" "A to Z" covered 003
+    adb_timeout 20 shell input keyevent KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL >/dev/null
+    sleep 2
+    sort_check "$label, cleared" "$view" "A to Z" covered
+    # The first Back closes the keyboard, the second one Recents.
+    adb_timeout 20 shell input keyevent KEYCODE_BACK >/dev/null
+    sleep 2
+    sort_check "$label, keyboard closed" "$view" "A to Z" "${SORT_RECENT[0]}"
+    adb_timeout 20 shell input keyevent KEYCODE_BACK >/dev/null
+    sort_check_left "$label"
+}
+
+run_sort_layout() {
+    # Every order of one layout: what is shown, which app opens and which one closes.
+    local mode=$1 view=cards order label point
+    [[ $mode == vertical_stack ]] && view=stack
+    [[ $mode == mini_grid ]] && view=grid
+    sort_prepare "$mode"
+    for order in Recent "A to Z" "Locked first"; do
+        label="$mode, $order"
+        sort_open "$label"
+        sort_check "$label, just opened" "$view" Recent "${SORT_RECENT[0]}"
+        if [[ $order == Recent && $view != cards ]]; then
+            # The stock cards hidden below the list must not take these drags.
+            sort_drag 540 1700 540 400
+            sleep 2
+            sort_check_tasks "$label, list dragged up"
+            sort_drag 540 500 540 1800
+            sleep 2
+            sort_check "$label, list dragged down" "$view" Recent "${SORT_RECENT[0]}"
+        fi
+        sort_choose "$order"
+        sort_check "$label, chosen" "$view" "$order" "${SORT_RECENT[0]}"
+        sort_tap "$label" "$order" "$view"
+
+        sort_open "$label"
+        # A touched card must not keep the cards from being sorted.
+        [[ $order == Recent ]] && sort_choose "A to Z"
+        [[ $view == cards ]] && sort_scroll
+        sort_choose "$order"
+        sort_check "$label, chosen after scrolling" "$view" "$order" "${SORT_RECENT[0]}"
+        if [[ $order == "Locked first" ]]; then
+            # The locked app stays open and keeps its card.
+            if [[ $view == cards ]]; then
+                tap_node find-last content-desc "Upbox Dummy $SORT_LOCKED.*"
+                sleep 2
+            fi
+            sort_swipe_away "$view" "$SORT_LOCKED"
+            sort_check_tasks "$label, locked $SORT_LOCKED swiped"
+            sort_check "$label, locked $SORT_LOCKED still there" "$view" "$order" -
+        fi
+        sort_pick "$label, swipe" "$order" "$view"
+        sort_swipe_away "$view" "$PICKED"
+        # Back to the first card, which the next check expects at the top.
+        [[ $view == cards ]] || sort_drag 540 500 540 1800
+        sleep 1
+        sort_forget "$PICKED"
+        sort_check_tasks "$label, $PICKED swiped away"
+        sort_check "$label, without $PICKED" "$view" "$order" -
+        sort_start "$PICKED"
+    done
+    run_sort_search "$mode" "$view"
+
+    # The default order is there as soon as Recents opens, also for a card that was tapped.
+    label="$mode, A to Z by default"
+    RECENTS_SORT=alpha_asc configure_launcher "$mode" - true true
+    sort_start "${SORT_RECENT[2]}"
+    sort_open "$label"
+    sort_check "$label" "$view" "A to Z" "${SORT_RECENT[0]}"
+    sort_tap "$label" "A to Z" "$view"
+    sort_open "$label"
+    sort_check "$label, next visit" "$view" "A to Z" "${SORT_RECENT[0]}"
+    check_launcher_alive
+}
+
+run_sort_visits() {
+    # Ten visits in a row: each one starts with the default order and a live card.
+    local visit order label
+    local orders=("A to Z" "Locked first" Recent)
+    sort_prepare standard
+    for visit in $(seq 1 10); do
+        label="Visit $visit"
+        sort_start "${SORT_RECENT[2]}"
+        sort_open "$label"
+        sort_check "$label opened" cards Recent "${SORT_RECENT[0]}"
+        sort_check_equal "$label, live card" \
+            "$(grep -c task_thumbnail_live_tile "$SHOT_DIR/sort-open.xml" || true)" 1
+        order=${orders[visit % 3]}
+        sort_choose "$order"
+        sort_check "$label $order" cards "$order" "${SORT_RECENT[0]}"
+        # Home, Back and an app follow each of the orders once.
+        case $(((visit + visit / 3) % 3)) in
+        0) adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null ;;
+        1) adb_timeout 20 shell input keyevent KEYCODE_BACK >/dev/null ;;
+        2) adb_timeout 20 shell input tap 540 1300 >/dev/null ;;
+        esac
+        sort_check_left "$label"
+        check_launcher_alive
+    done
+}
+
+run_sort_checks() {
+    local mode layouts
+    layouts=${SORT_LAYOUTS:-standard carousel card_fan compact_stack vertical_stack mini_grid}
+    say "==> sort order: the layout stays, the right app opens and closes"
+    CHECK_FAILURES=0
+    for mode in $layouts; do
+        run_sort_layout "$mode"
+    done
+    run_sort_visits
+    configure_launcher standard - false false
+    if ((CHECK_FAILURES > 0)); then
+        fail "sort checks failed: $CHECK_FAILURES check(s)"
+    fi
+    pass "sort checks passed: 3 orders and a default order in $layouts, then 10 visits"
 }
 
 cmd_smoke() {
@@ -1015,6 +1365,10 @@ cmd_smoke() {
     fi
     if [[ ${1:-} == fullscreen ]]; then
         run_fullscreen_checks
+        return 0
+    fi
+    if [[ ${1:-} == sort ]]; then
+        run_sort_checks
         return 0
     fi
 
@@ -1093,9 +1447,10 @@ case "${1:-}" in
 smoke | "") cmd_smoke ;;
 alignment) cmd_smoke alignment ;;
 fullscreen) cmd_smoke fullscreen ;;
+sort) cmd_smoke sort ;;
 help | -h | --help)
     cat <<'EOF'
-usage: scripts/emu-recents-smoke.sh [alignment|fullscreen]
+usage: scripts/emu-recents-smoke.sh [alignment|fullscreen|sort]
 
 Runs the gesture-navigation smoke test on the running upbox-recents AVD
 after scripts/emu-recents.sh setup. It opens Settings, swipes up to
@@ -1117,6 +1472,14 @@ of the cards, and the search bar must be hidden while the content is rotated.
 Pass `fullscreen` to run only these checks. They reset the home wallpaper of
 the AVD to the default at the end. Screenshots go to out/emu-recents/.
 The dummy apps org.upbox.dummy.p001, p002 and p003 must be installed.
+Pass `sort` to run only the sort order checks, which are not part of the full
+run because they take up to an hour. With six open apps, one of them locked,
+every layout is opened in every order of the sort menu: the layout stays, cards
+and icon strip follow the order, a tap opens and a swipe closes the right app,
+and the locked app stays.
+Ten more visits in a row must start with the default order and a live card.
+SORT_LAYOUTS="standard carousel" limits the layouts. The dummy apps p001 to p006
+must be installed.
 EOF
     ;;
 *)

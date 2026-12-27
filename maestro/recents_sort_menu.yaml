@@ -1,0 +1,93 @@
+appId: app.lawnchair.upbox
+---
+- launchApp:
+    appId: app.lawnchair.upbox
+    clearState: true
+- openLink: "lawnchair://settings/quickstep"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "Recents provider status"
+    direction: UP
+- assertVisible: "Recents provider status"
+- scrollUntilVisible:
+    element:
+      text: "Show search & sort bar"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Show search & sort bar"
+- waitForAnimationToEnd
+- launchApp:
+    appId: org.upbox.dummy.p002
+- waitForAnimationToEnd
+- launchApp:
+    appId: org.upbox.dummy.p003
+- waitForAnimationToEnd
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible: "Change sort order. Current order: Recent"
+- assertVisible:
+    id: ".*:id/task_view_single"
+# The menu lists all three orders and marks the current one.
+- tapOn: "Change sort order.*"
+- waitForAnimationToEnd
+- assertVisible:
+    text: "Recent"
+    checked: true
+- assertVisible:
+    text: "A to Z"
+    checked: false
+- assertVisible:
+    text: "Locked first"
+    checked: false
+- takeScreenshot: recents_sort_menu_open
+# Every order keeps the stock cards of the Standard layout.
+- tapOn: "A to Z"
+- waitForAnimationToEnd
+- assertVisible: "Change sort order. Current order: A to Z"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_sort_menu_alpha
+- tapOn: "Change sort order.*"
+- waitForAnimationToEnd
+- assertVisible:
+    text: "A to Z"
+    checked: true
+- tapOn: "Locked first"
+- waitForAnimationToEnd
+- assertVisible: "Change sort order. Current order: Locked first"
+- assertVisible:
+    id: ".*:id/task_view_single"
+# Back closes only the menu.
+- tapOn: "Change sort order.*"
+- waitForAnimationToEnd
+- assertVisible: "A to Z"
+- back
+- waitForAnimationToEnd
+- assertNotVisible: "A to Z"
+- assertVisible: "Change sort order. Current order: Locked first"
+- assertVisible:
+    id: ".*:id/task_view_single"
+# Home ends the session, so the next visit starts with the default order.
+- pressKey: Home
+- waitForAnimationToEnd
+- launchApp:
+    appId: org.upbox.dummy.p001
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 99%
+    end: 50%, 80%
+    duration: 8000
+- waitForAnimationToEnd
+- assertVisible: "Change sort order. Current order: Recent"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- assertVisible: "Upbox Dummy 001"
+- takeScreenshot: recents_sort_menu_reopened

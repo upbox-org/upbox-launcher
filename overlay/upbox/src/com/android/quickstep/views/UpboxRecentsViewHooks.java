@@ -1,11 +1,18 @@
-// upbox: shared RecentsView recovery, snapshot reload and dismiss helpers.
+// upbox: shared RecentsView recovery, snapshot reload, dismiss and card order helpers.
 package com.android.quickstep.views;
+
+import android.view.View;
 
 import app.lawnchair.util.TaskUtilLockState;
 import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy;
 import com.android.launcher3.Flags;
+import com.android.launcher3.LauncherState;
+import com.android.launcher3.statemanager.StateManager;
 import com.android.quickstep.RecentsAnimationController;
 import com.android.quickstep.RecentsAnimationTargets;
+import com.android.quickstep.fallback.RecentsState;
+
+import java.util.List;
 
 public final class UpboxRecentsViewHooks {
     private static final long DISMISS_TASK_DURATION_MS = 300L;
@@ -63,5 +70,50 @@ public final class UpboxRecentsViewHooks {
                 view.mRecentsViewModel.refreshAllTaskData();
             }
         }
+    }
+
+    public static void addStateListener(RecentsView view, StateManager.StateListener listener) {
+        view.getStateManager().addStateListener(listener);
+    }
+
+    public static void removeStateListener(RecentsView view, StateManager.StateListener listener) {
+        view.getStateManager().removeStateListener(listener);
+    }
+
+    /** Whether the launcher shows Recents itself in this state. */
+    public static boolean isOverview(Object state) {
+        return state == LauncherState.OVERVIEW || state == RecentsState.DEFAULT;
+    }
+
+    /** Whether the cards are visible for a swipe between apps, not because Recents is open. */
+    public static boolean isQuickSwitching(RecentsView view) {
+        Object state = view.getStateManager().getState();
+        return state == LauncherState.QUICK_SWITCH_FROM_HOME
+                || state == LauncherState.BACKGROUND_APP
+                || state == RecentsState.BACKGROUND_APP;
+    }
+
+    /**
+     * Puts the {@code moved} children behind the ones that stay and shows {@code shown}. The cards
+     * keep their parent and their binding, so a running live tile goes on.
+     */
+    public static void arrangeCards(
+            RecentsView view, List<View> moved, View shown, TaskView first, boolean midSwipe) {
+        int fingerOffset = midSwipe
+                ? view.getPagedOrientationHandler().getPrimaryScroll(view)
+                        - view.getScrollForPage(view.getNextPage())
+                : 0;
+        for (View child : moved) {
+            view.bringChildToFront(child);
+        }
+        if (view.getRunningTaskView() == null && view.getFocusedTaskView() != null
+                && !view.showAsGrid()) {
+            // Without a running app RecentsView returns to the focused card, which is the first one.
+            view.setFocusedTaskViewId(first.getTaskViewId());
+        }
+        view.updateTaskSize();
+        view.updateScrollSynchronously();
+        view.setCurrentPageScrollDiff(fingerOffset);
+        view.setCurrentPage(view.indexOfChild(shown));
     }
 }

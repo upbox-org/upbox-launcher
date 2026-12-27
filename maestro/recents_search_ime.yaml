@@ -37,9 +37,12 @@ appId: app.lawnchair.upbox
 - inputText: "Upbox Dummy 001"
 - waitForAnimationToEnd
 - assertVisible: "Upbox Dummy 001"
-- tapOn: "Recent"
+- tapOn: "Change sort order.*"
 - waitForAnimationToEnd
-- assertVisible: "A-Z"
+- tapOn: "A to Z"
+- waitForAnimationToEnd
+- assertVisible: "Change sort order. Current order: A to Z"
+- assertVisible: "Upbox Dummy 001"
 - tapOn: "Grid"
 - waitForAnimationToEnd
 - assertVisible: "Upbox Dummy 001"

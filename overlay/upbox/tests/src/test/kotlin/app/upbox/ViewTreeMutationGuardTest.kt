@@ -12,11 +12,12 @@ import kotlin.test.fail
  * onViewAttachedToWindow, onAttachedToWindow, onLayout, onMeasure or a dispatch
  * callback is running can shift an active child iteration and skip attaching
  * sibling views. Every such mutation must be deferred with post and guarded by
- * isAttachedToWindow.
+ * isAttachedToWindow. Sorting the Recents cards moves children as well, so
+ * bringChildToFront and arrangeCards follow the same rule.
  */
 class ViewTreeMutationGuardTest {
     private val mutationCall = Regex(
-        """\b(addView|addViewInLayout|removeView|removeViewInLayout|removeAllViews|removeAllViewsInLayout|addOnAttachStateChangeListener)\s*\(""",
+        """\b(addView|addViewInLayout|removeView|removeViewInLayout|removeAllViews|removeAllViewsInLayout|addOnAttachStateChangeListener|bringChildToFront|arrangeCards)\s*\(""",
     )
 
     @Test
@@ -58,6 +59,18 @@ class ViewTreeMutationGuardTest {
         assertTrue(findViolations(wrapped).isEmpty(), "post-wrapped addView must be allowed")
     }
 
+    @Test
+    fun `guard detects cards that are sorted in layout, attach and draw callbacks`() {
+        for (callback in listOf("onLayout", "onAttachedToWindow", "onDraw", "dispatchDraw")) {
+            val direct = """
+                override fun $callback(view: View) {
+                    arrangeCards(view)
+                }
+            """.trimIndent()
+            assertTrue(findViolations(direct).size == 1, "$callback must not sort the cards")
+        }
+    }
+
     private data class Violation(
         val method: String,
         val call: String,
@@ -96,6 +109,7 @@ class ViewTreeMutationGuardTest {
         "onDetachedFromWindow",
         "onLayout",
         "onMeasure",
+        "onDraw",
     )
 
     private fun isCallbackName(name: String): Boolean =

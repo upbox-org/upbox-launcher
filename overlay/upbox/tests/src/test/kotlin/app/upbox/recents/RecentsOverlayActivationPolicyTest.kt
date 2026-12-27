@@ -1,6 +1,7 @@
 package app.upbox.recents
 
 import app.upbox.recents.model.RecentsOverlayActivationPolicy
+import app.upbox.recents.model.RecentsPresentation
 import app.upbox.recents.model.RecentsViewMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,94 +11,23 @@ import kotlin.test.assertTrue
 class RecentsOverlayActivationPolicyTest {
 
     @Test
-    fun `persisted default sort alone never activates the overlay`() {
-        assertFalse(
-            RecentsOverlayActivationPolicy.isOverlayActive(
-                viewMode = RecentsViewMode.STANDARD,
-                query = "",
-                sessionSortToggled = false,
-            ),
-        )
-        assertFalse(
-            RecentsOverlayActivationPolicy.isOverlayActive(
-                viewMode = RecentsViewMode.CAROUSEL,
-                query = "   ",
-                sessionSortToggled = false,
-            ),
-        )
-        for (mode in listOf(
-            RecentsViewMode.VERTICAL_STACK,
-            RecentsViewMode.MINI_GRID,
-        )) {
-            assertTrue(
-                RecentsOverlayActivationPolicy.isOverlayActive(
-                    viewMode = mode,
-                    query = "",
-                    sessionSortToggled = false,
-                ),
-            )
+    fun `overlay only appears for its own layouts once Overview is nearly settled`() {
+        for (presentation in RecentsPresentation.entries) {
+            val drawsOverlay = presentation != RecentsPresentation.CARDS
+            for (progress in listOf(Float.NaN, 0f, 0.002f, 0.84f)) {
+                assertFalse(
+                    RecentsOverlayActivationPolicy.shouldShowOverlay(progress, presentation),
+                    "$presentation at $progress",
+                )
+            }
+            for (progress in listOf(0.85f, 0.999f, 1f, 1.5f)) {
+                assertEquals(
+                    drawsOverlay,
+                    RecentsOverlayActivationPolicy.shouldShowOverlay(progress, presentation),
+                    "$presentation at $progress",
+                )
+            }
         }
-    }
-
-    @Test
-    fun `non-blank query or explicit session sort toggle activates horizontal overlay`() {
-        assertTrue(
-            RecentsOverlayActivationPolicy.isOverlayActive(
-                viewMode = RecentsViewMode.STANDARD,
-                query = "camera",
-                sessionSortToggled = false,
-            ),
-        )
-        assertTrue(
-            RecentsOverlayActivationPolicy.isOverlayActive(
-                viewMode = RecentsViewMode.CARD_FAN,
-                query = "",
-                sessionSortToggled = true,
-            ),
-        )
-        assertTrue(
-            RecentsOverlayActivationPolicy.isOverlayActive(
-                viewMode = RecentsViewMode.COMPACT_STACK,
-                query = "  maps ",
-                sessionSortToggled = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `overlay only appears once Overview is nearly settled`() {
-        assertFalse(
-            RecentsOverlayActivationPolicy.shouldShowOverlay(
-                progress = 0.002f,
-                viewMode = RecentsViewMode.VERTICAL_STACK,
-                query = "",
-                sessionSortToggled = false,
-            ),
-        )
-        assertFalse(
-            RecentsOverlayActivationPolicy.shouldShowOverlay(
-                progress = 0.84f,
-                viewMode = RecentsViewMode.MINI_GRID,
-                query = "phone",
-                sessionSortToggled = true,
-            ),
-        )
-        assertTrue(
-            RecentsOverlayActivationPolicy.shouldShowOverlay(
-                progress = 0.85f,
-                viewMode = RecentsViewMode.MINI_GRID,
-                query = "",
-                sessionSortToggled = false,
-            ),
-        )
-        assertTrue(
-            RecentsOverlayActivationPolicy.shouldShowOverlay(
-                progress = 1f,
-                viewMode = RecentsViewMode.STANDARD,
-                query = "phone",
-                sessionSortToggled = false,
-            ),
-        )
     }
 
     @Test

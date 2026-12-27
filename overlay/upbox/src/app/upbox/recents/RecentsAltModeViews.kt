@@ -9,6 +9,7 @@ import android.content.res.ColorStateList
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -289,6 +290,26 @@ internal class RecentsAltCardView(context: Context) : FrameLayout(context) {
     }
 }
 
+/**
+ * Holds the list above the hidden stock cards.
+ *
+ * The launcher still offers every vertical drag to the cards below. They would take it from the
+ * list: a swipe up closes the hidden app and a swipe down opens it, whichever card is touched.
+ */
+internal class RecentsAltModeHost(context: Context) : FrameLayout(context) {
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && isOverContent(ev.x, ev.y)) {
+            requestDisallowInterceptTouchEvent(true)
+        }
+        return false
+    }
+
+    /** The bars around the list lie in the padding and keep their gestures. */
+    private fun isOverContent(x: Float, y: Float): Boolean =
+        x >= paddingLeft && x < width - paddingRight &&
+            y >= paddingTop && y < height - paddingBottom
+}
+
 internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(context) {
     var callbacks: RecentsAltCallbacks? = null
         set(value) {
@@ -364,7 +385,7 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
         }
         addOnScrollListener(object : OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (effectiveGridMode()) updateStackDepth()
+                updateStackDepth()
             }
         })
     }
@@ -377,10 +398,15 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
         post { updateStackDepth() }
     }
 
-    fun refreshPosition(position: Int) {
-        if (position in overlayAdapter.entries.indices) {
-            overlayAdapter.notifyItemChanged(position)
-        }
+    /** Brings a card back whose app must stay open. */
+    fun snapBack(position: Int) {
+        val row = findViewHolderForAdapterPosition(position)?.itemView ?: return
+        val swipedTo = row.translationX
+        // There is no item animator, so the helper would hold the card outside the list for good.
+        itemTouchHelper.attachToRecyclerView(null)
+        itemTouchHelper.attachToRecyclerView(this)
+        row.translationX = swipedTo
+        row.animate().translationX(0f).setDuration(SNAP_BACK_MS).start()
     }
 
     fun removeEntryAt(position: Int) {
@@ -621,6 +647,7 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
     companion object {
         private const val STACK_DEPTH_SCALE_RANGE = 0.08f
         private const val STACK_DEPTH_ALPHA_RANGE = 0.18f
+        private const val SNAP_BACK_MS = 200L
         private val NO_CALLBACKS = object : RecentsAltCallbacks {
             override fun onTaskClick(entry: RecentsAltEntry) = Unit
             override fun onTaskLongClick(entry: RecentsAltEntry, anchor: View) = Unit

@@ -51,6 +51,9 @@ internal class RecentsSearchWindow(
 ) {
     interface Callbacks {
         fun onSearchWindowFocusChanged(hasFocus: Boolean)
+
+        /** The keyboard is gone, for example after Back. Not reported on Android 10. */
+        fun onSearchKeyboardClosed()
         fun onSearchWindowFallback()
         fun onDisplayConfigurationChanged()
     }
@@ -65,6 +68,17 @@ internal class RecentsSearchWindow(
             super.onWindowFocusChanged(hasFocus)
             callbacks.onSearchWindowFocusChanged(hasFocus)
         }
+
+        override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val wasVisible = imeVisible
+                imeVisible = insets.isVisible(WindowInsets.Type.ime())
+                if (wasVisible && !imeVisible) {
+                    mainHandler.post { if (!imeVisible) callbacks.onSearchKeyboardClosed() }
+                }
+            }
+            return super.onApplyWindowInsets(insets)
+        }
     }
 
     private var layoutParams: WindowManager.LayoutParams? = null
@@ -72,6 +86,7 @@ internal class RecentsSearchWindow(
     private var flagState = RecentsSearchWindowFlagState()
     private var added = false
     private var shown = false
+    private var imeVisible = false
     private var bound = false
     private var generation = 0
     private var host = RecentsSearchHost.OVERLAY_WINDOW
@@ -152,6 +167,7 @@ internal class RecentsSearchWindow(
             searchBar.alpha = 0f
             searchBar.visibility = View.GONE
             shown = false
+            imeVisible = false
             return
         }
         shown = true

@@ -1,5 +1,6 @@
 package app.upbox.recents.model
 
+import java.text.Collator
 import java.util.Locale
 
 /** Minimal task data needed for live Recents filtering and sorting. */
@@ -30,22 +31,26 @@ object RecentsQueryPolicy {
 
     @JvmStatic
     fun sort(items: List<RecentsQueryItem>, order: RecentsSortOrder): List<RecentsQueryItem> =
-        when (order) {
-            RecentsSortOrder.RECENT -> items.sortedWith(
-                compareBy<RecentsQueryItem> { it.recencyRank }.thenBy { it.taskId },
-            )
-            RecentsSortOrder.ALPHA_ASC -> items.sortedWith(
-                compareBy<RecentsQueryItem, String>(String.CASE_INSENSITIVE_ORDER) { it.label }
-                    .thenBy { it.recencyRank }
-                    .thenBy { it.packageName.lowercase(Locale.ROOT) }
-                    .thenBy { it.taskId },
-            )
-            RecentsSortOrder.LOCKED_FIRST -> items.sortedWith(
-                compareBy<RecentsQueryItem> { if (it.isLocked) 0 else 1 }
-                    .thenBy { it.recencyRank }
-                    .thenBy { it.taskId },
-            )
-        }
+        items.sortedWith(comparator(order))
+
+    @JvmStatic
+    fun comparator(order: RecentsSortOrder): Comparator<RecentsQueryItem> = when (order) {
+        RecentsSortOrder.RECENT ->
+            compareBy<RecentsQueryItem> { it.recencyRank }.thenBy { it.taskId }
+        RecentsSortOrder.ALPHA_ASC ->
+            compareBy<RecentsQueryItem, String>(labelOrder()) { it.label }
+                .thenBy { it.recencyRank }
+                .thenBy { it.packageName.lowercase(Locale.ROOT) }
+                .thenBy { it.taskId }
+        RecentsSortOrder.LOCKED_FIRST ->
+            compareBy<RecentsQueryItem> { if (it.isLocked) 0 else 1 }
+                .thenBy { it.recencyRank }
+                .thenBy { it.taskId }
+    }
+
+    /** As in the app drawer an umlaut goes with its base letter. Case makes no difference. */
+    private fun labelOrder(): Collator =
+        Collator.getInstance().apply { strength = Collator.SECONDARY }
 
     @JvmStatic
     fun query(

@@ -23,18 +23,25 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import app.lawnchair.util.TaskUtilLockState
+import app.upbox.recents.model.RecentsCardPhase
 import app.upbox.recents.model.RecentsChromeGeometry
 import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsOverlayActivationPolicy
+import app.upbox.recents.model.RecentsPresentation
 import app.upbox.recents.model.RecentsQueryItem
 import app.upbox.recents.model.RecentsQueryPolicy
 import app.upbox.recents.model.RecentsRotatedChromePolicy
+import app.upbox.recents.model.RecentsSession
 import app.upbox.recents.model.RecentsSortOrder
 import app.upbox.recents.model.RecentsViewConfig
 import app.upbox.recents.model.RecentsViewMode
 import com.android.launcher3.InsettableFrameLayout
 import com.android.launcher3.R
+import com.android.launcher3.statemanager.StateManager
+import com.android.quickstep.GestureState.GestureEndTarget
+import com.android.quickstep.util.GroupTask
 import com.android.quickstep.util.TaskCornerRadius
 import com.android.quickstep.views.AddDesktopButton
 import com.android.quickstep.views.ClearAllButton
@@ -42,15 +49,15 @@ import com.android.quickstep.views.OverviewActionsView
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.TaskContainer
 import com.android.quickstep.views.TaskView
-import com.android.systemui.shared.recents.model.Task
+import com.android.quickstep.views.UpboxRecentsViewHooks
 import java.lang.ref.WeakReference
 import java.util.IdentityHashMap
 import java.util.WeakHashMap
 
 /**
  * Switchable Recents overlay layer: Vertical stack and Miniature grid modes,
- * plus clean filtered/sorted task display for live Search & Sort across all
- * modes.
+ * plus the search results of the horizontal modes. It also owns the sort order
+ * of a visit, which the stock cards follow through [RecentsCardOrder].
  *
  * Attached from RecentsView.init and driven by minimal visibility, progress,
  * layout and task change hooks. It owns a RecyclerView sibling above the
@@ -102,6 +109,29 @@ object RecentsAltModeOverlay {
         RecentsChromeLayout.onTasksChanged(view)
     }
 
+    /** Orders a new task list, whose last entry becomes the first card. */
+    @JvmStatic
+    fun sortTaskList(view: RecentsView<*, *>, groups: List<GroupTask>): List<GroupTask> =
+        controllerFor(view)?.sortTaskList(groups) ?: groups
+
+    /**
+     * Follows a swipe from an app. Runs before the other cards slide in, so
+     * that they appear in the order of the visit already.
+     */
+    @JvmStatic
+    fun onSwipe(
+        view: RecentsView<*, *>,
+        target: GestureEndTarget?,
+        paused: Boolean,
+        neighboursSeen: Boolean,
+    ) {
+        controllerFor(view)?.onSwipe(target, paused, neighboursSeen)
+    }
+
+    /** The app used before the running one, or null while that is the next card anyway. */
+    @JvmStatic
+    fun previousApp(view: RecentsView<*, *>): TaskView? = controllerFor(view)?.previousApp()
+
     @JvmStatic
     fun onTasksChanged(view: RecentsView<*, *>) {
         controllerFor(view)?.onTasksChanged()
@@ -143,9 +173,10 @@ object RecentsAltModeOverlay {
         private val powerPrefs = RecentsPowerPrefs.get(appContext)
         private val previewBlurPrefs = RecentsPreviewBlurPrefs.get(appContext)
         private val mainHandler = Handler(Looper.getMainLooper())
-        private val labels = HashMap<String, String>()
+        private val cardOrder = RecentsCardOrder(hostContext)
+        private val sortMenu = RecentsSortMenu(hostContext, ::chooseOrder)
 
-        private val overlayHost = FrameLayout(hostContext).apply {
+        private val overlayHost = RecentsAltModeHost(hostContext).apply {
             visibility = View.GONE
             alpha = 0f
             clipChildren = true
@@ -189,14 +220,19 @@ object RecentsAltModeOverlay {
             background = roundedDrawable(Color.argb(46, 255, 255, 255), dp(17f).toFloat(), 0)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         }
-        private val sortChip = createChip()
-        private val gridChip = createChip()
+        private val sortChip = createChip(R.drawable.pixelart_arrow_down_wide_narrow)
+        private val gridChip = createChip(R.drawable.pixelart_grid_2x2_2)
         private val searchWindow = RecentsSearchWindow(
             hostContext = hostContext,
             searchBar = searchBar,
             callbacks = object : RecentsSearchWindow.Callbacks {
                 override fun onSearchWindowFocusChanged(hasFocus: Boolean) {
                     handleSearchWindowFocus(hasFocus)
+                }
+
+                override fun onSearchKeyboardClosed() {
+                    // A field that keeps the focus would swallow the next Back.
+                    if (!sortMenu.isShowing) clearSearchFocus()
                 }
 
                 override fun onSearchWindowFallback() {
@@ -213,12 +249,10 @@ object RecentsAltModeOverlay {
         private var windowVisible = view.windowVisibility == View.VISIBLE
         private var progress = view.contentAlpha.coerceIn(0f, 1f)
         private var config: RecentsViewConfig = prefs.snapshot()
-        private var activeSort: RecentsSortOrder = config.defaultSortOrder
-        private var sessionSortActive = false
-        private var preserveStandardSession = false
+        private var session = RecentsSession().withConfig(config)
+        private var shownChips: Pair<RecentsSortOrder, Boolean>? = null
         private var screenshotRequested = false
         private var lastRotation = -1
-        private var query = ""
         private var lastNonGridMode: RecentsViewMode =
             if (config.viewMode == RecentsViewMode.MINI_GRID) {
                 RecentsViewMode.STANDARD
@@ -237,36 +271,24 @@ object RecentsAltModeOverlay {
         private var hiddenStock = IdentityHashMap<View, Int>()
 
         private val prefsListener = RecentsViewListener { next ->
-            val previousMode = config.viewMode
-            val queryShouldClear = !next.showSearchAndSort && query.isNotEmpty()
-            config = next
-            if (!sessionSortActive) activeSort = next.defaultSortOrder
-            if (next.viewMode != RecentsViewMode.MINI_GRID) {
-                lastNonGridMode = next.viewMode
-            }
-            if (next.viewMode == RecentsViewMode.STANDARD &&
-                previousMode != RecentsViewMode.STANDARD
-            ) {
-                if (preserveStandardSession) {
-                    preserveStandardSession = false
-                    updateChipLabels()
-                    scheduleRefresh(rebuildEntries = true, geometry = true)
-                    return@RecentsViewListener
-                }
-                sessionSortActive = false
-                activeSort = next.defaultSortOrder
-                if (query.isNotEmpty()) clearQueryField()
-                updateChipLabels()
-                applyStandardResetImmediate()
-                scheduleRefresh(rebuildEntries = true, geometry = true)
-                return@RecentsViewListener
-            }
-            preserveStandardSession = false
-            if (queryShouldClear) {
-                clearQueryField()
-            }
-            updateChipLabels()
+            applyConfig(next)
             scheduleRefresh(rebuildEntries = true, geometry = true)
+        }
+
+        /**
+         * Runs before the first frame of a state change, so opening Recents from Home fades in the
+         * cards in the order of the visit. A swipe from Home only tells here where it ends.
+         */
+        private val stateListener = object : StateManager.StateListener<Any> {
+            override fun onStateTransitionStart(toState: Any) {
+                val view = viewRef.get() ?: return
+                if (UpboxRecentsViewHooks.isOverview(toState)) {
+                    followVisit(view, visible = windowVisible && !launching, rebuild = false)
+                } else if (session.isOpen && progress <= HIDDEN_PROGRESS) {
+                    resetSession()
+                }
+                scheduleRefresh(rebuildEntries = true, geometry = false)
+            }
         }
 
         private val powerListener = RecentsPowerListener {
@@ -283,14 +305,9 @@ object RecentsAltModeOverlay {
             override fun afterTextChanged(s: Editable?) {
                 if (updatingQuery) return
                 val next = s?.toString().orEmpty()
-                if (next == query) return
-                val hadQuery = query.isNotBlank()
-                query = next
-                if (hadQuery && next.isBlank()) {
-                    sessionSortActive = false
-                    activeSort = config.defaultSortOrder
-                    updateChipLabels()
-                }
+                if (next == session.query) return
+                session = session.withQuery(next)
+                overlayRecycler.scrollToPosition(0)
                 scheduleRefresh(rebuildEntries = true, geometry = false)
             }
         }
@@ -360,8 +377,7 @@ object RecentsAltModeOverlay {
             }
         }
 
-        private fun createChip(): TextView = TextView(hostContext).apply {
-            setTextColor(Color.WHITE)
+        private fun createChip(@DrawableRes icon: Int): TextView = TextView(hostContext).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
             includeFontPadding = false
@@ -369,10 +385,25 @@ object RecentsAltModeOverlay {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(10f), 0, dp(10f), 0)
+            compoundDrawablePadding = dp(5f)
+            val glyph = hostContext.getDrawable(icon)?.mutate()
+            glyph?.setBounds(0, 0, dp(CHIP_ICON_DP), dp(CHIP_ICON_DP))
+            setCompoundDrawablesRelative(glyph, null, null, null)
             isClickable = true
             isFocusable = true
-            background = chipBackground(false)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            styleChip(this, active = false)
+        }
+
+        private fun styleChip(chip: TextView, active: Boolean) {
+            val content = if (active) Color.rgb(14, 22, 40) else Color.WHITE
+            chip.setTextColor(content)
+            chip.compoundDrawableTintList = ColorStateList.valueOf(content)
+            chip.background = roundedDrawable(
+                if (active) Color.rgb(140, 180, 255) else Color.argb(60, 255, 255, 255),
+                dp(17f).toFloat(),
+                if (active) 0 else 0x24FFFFFF,
+            )
         }
 
         private fun setupSearchBar() {
@@ -411,20 +442,9 @@ object RecentsAltModeOverlay {
                 searchInput,
                 LinearLayout.LayoutParams(0, dp(34f), 1f),
             )
-            sortChip.setOnClickListener {
-                val next = when (activeSort) {
-                    RecentsSortOrder.RECENT -> RecentsSortOrder.ALPHA_ASC
-                    RecentsSortOrder.ALPHA_ASC -> RecentsSortOrder.LOCKED_FIRST
-                    RecentsSortOrder.LOCKED_FIRST -> RecentsSortOrder.RECENT
-                }
-                activeSort = next
-                sessionSortActive = true
-                updateChipLabels()
-                scheduleRefresh(rebuildEntries = true, geometry = true)
-            }
+            sortChip.setOnClickListener { sortMenu.show(sortChip, session.shownOrder) }
             gridChip.setOnClickListener {
                 if (config.viewMode == RecentsViewMode.MINI_GRID) {
-                    preserveStandardSession = true
                     prefs.setViewMode(lastNonGridMode)
                 } else {
                     lastNonGridMode = config.viewMode
@@ -453,10 +473,11 @@ object RecentsAltModeOverlay {
             val actions = actionsRef.get()
             if (actions != null) {
                 attachToParent(actions)
-                updateChipLabels()
+                updateChips()
                 refreshNow(rebuild = true, geometry = true)
             }
             searchWindow.bind()
+            viewRef.get()?.let { UpboxRecentsViewHooks.addStateListener(it, stateListener) }
             prefs.addListener(prefsListener)
             powerPrefs.addListener(powerListener)
             previewBlurPrefs.addListener(previewBlurListener)
@@ -466,6 +487,7 @@ object RecentsAltModeOverlay {
         private fun unbind() {
             if (!bound) return
             bound = false
+            viewRef.get()?.let { UpboxRecentsViewHooks.removeStateListener(it, stateListener) }
             prefs.removeListener(prefsListener)
             powerPrefs.removeListener(powerListener)
             previewBlurPrefs.removeListener(previewBlurListener)
@@ -473,7 +495,8 @@ object RecentsAltModeOverlay {
             mainHandler.removeCallbacks(launchTimeoutRunnable)
             refreshPosted = false
             launching = false
-            sessionSortActive = false
+            sortMenu.dismiss()
+            updateSession(session.closed())
             screenshotRequested = false
             restoreStockCards(forceVisible = true)
             overlayRecycler.cancelRequests()
@@ -532,14 +555,14 @@ object RecentsAltModeOverlay {
         fun onProgress(value: Float) {
             val clamped = RecentsOverlayActivationPolicy.clampProgress(value)
             val previous = progress
-            val wasHidden = previous <= 0.001f
+            val wasHidden = previous <= HIDDEN_PROGRESS
             val wasVisible = !wasHidden
             val wasNearSettled = RecentsOverlayActivationPolicy.isNearSettled(previous)
             val nearSettled = RecentsOverlayActivationPolicy.isNearSettled(clamped)
             progress = clamped
-            if (clamped <= 0.001f) {
+            if (clamped <= HIDDEN_PROGRESS) {
                 screenshotRequested = false
-                if (wasVisible || launching || query.isNotEmpty() || sessionSortActive ||
+                if (wasVisible || launching || session != session.closed() ||
                     showOverlay || showSearchBar || hiddenStock.isNotEmpty()
                 ) {
                     launching = false
@@ -586,9 +609,104 @@ object RecentsAltModeOverlay {
             scheduleRefresh(rebuildEntries = true, geometry = false)
         }
 
+        fun sortTaskList(groups: List<GroupTask>): List<GroupTask> {
+            val view = viewRef.get() ?: return groups
+            return cardOrder.sortTaskList(view, groups, session.cardOrder)
+        }
+
+        fun previousApp(): TaskView? = viewRef.get()?.let(cardOrder::previousApp)
+
+        fun onSwipe(target: GestureEndTarget?, paused: Boolean, neighboursSeen: Boolean) {
+            val fingerDown = target == null
+            val next = when {
+                target == GestureEndTarget.RECENTS || (fingerDown && paused) ->
+                    session.opened(neighboursSeen)
+                fingerDown -> session.swiping()
+                else -> return
+            }
+            if (next == session) return
+            val view = viewRef.get() ?: return
+            // Only a new swipe gets here with a launch still pending, which is over by now.
+            launching = false
+            updateSession(next)
+            arrangeCards(
+                view,
+                if (fingerDown) {
+                    RecentsCardOrder.Focus.CURRENT_MID_SWIPE
+                } else {
+                    RecentsCardOrder.Focus.CURRENT
+                },
+            )
+            scheduleRefresh(rebuildEntries = true, geometry = false)
+        }
+
+        /** The user picked [order] in the sort menu. The layout stays what it is. */
+        private fun chooseOrder(order: RecentsSortOrder) {
+            // The current order again only closes the menu.
+            if (order == session.shownOrder) return
+            val view = viewRef.get() ?: return
+            updateSession(session.withOrder(order))
+            arrangeCards(view, RecentsCardOrder.Focus.RUNNING_OR_FIRST)
+            overlayRecycler.scrollToPosition(0)
+            scheduleRefresh(rebuildEntries = true, geometry = true)
+        }
+
+        /** Starts the visit once its cards are [visible] and keeps them in its order. */
+        private fun followVisit(view: RecentsView<*, *>, visible: Boolean, rebuild: Boolean) {
+            val before = session
+            if (visible) {
+                updateSession(session.visible(UpboxRecentsViewHooks.isQuickSwitching(view)))
+            }
+            if (!rebuild && session == before) return
+            // Opened from Home, and at rest, Recents stands on its first card.
+            val resting = before.phase == RecentsCardPhase.CLOSED && view.runningTaskView == null
+            arrangeCards(
+                view,
+                if (resting) {
+                    RecentsCardOrder.Focus.RUNNING_OR_FIRST
+                } else {
+                    RecentsCardOrder.Focus.CURRENT
+                },
+            )
+        }
+
+        /** Brings the stock cards into the order of the visit. Never called in a layout pass. */
+        private fun arrangeCards(view: RecentsView<*, *>, focus: RecentsCardOrder.Focus) {
+            if (launching || view.isSplitSelectionActive) return
+            // isBeingDraggedForDismissal is no help here: it stays set after any touch of a card.
+            if (view.taskViews.any { it.isBeingDismissed }) {
+                // The next swipe sorts a closed row anyway.
+                if (session.isOpen) refreshAfterDismiss()
+                return
+            }
+            cardOrder.arrange(view, session.cardOrder, focus)
+        }
+
+        private fun refreshAfterDismiss() {
+            mainHandler.postDelayed(
+                { scheduleRefresh(rebuildEntries = true, geometry = true) },
+                DISMISS_REFRESH_DELAY_MS,
+            )
+        }
+
+        private fun applyConfig(next: RecentsViewConfig) {
+            config = next
+            if (next.viewMode != RecentsViewMode.MINI_GRID) lastNonGridMode = next.viewMode
+            updateSession(session.withConfig(next))
+            updateChips()
+        }
+
+        /** Takes over [next] and shows it in the search field and on the chips. */
+        private fun updateSession(next: RecentsSession) {
+            if (next == session) return
+            session = next
+            syncQueryText()
+            updateChips()
+        }
+
         fun beforeLaunch() {
             launching = true
-            preserveStandardSession = false
+            sortMenu.dismiss()
             screenshotRequested = false
             mainHandler.removeCallbacks(launchTimeoutRunnable)
             mainHandler.postDelayed(launchTimeoutRunnable, LAUNCH_RESET_DELAY_MS)
@@ -624,26 +742,21 @@ object RecentsAltModeOverlay {
             }
 
             val latest = prefs.snapshot()
-            if (latest != config) config = latest
-            val active = windowVisible && progress > 0.001f && !launching
+            if (latest != config) applyConfig(latest)
+            val active = windowVisible && progress > HIDDEN_PROGRESS && !launching
+            followVisit(view, visible = active, rebuild = rebuild)
             val rotation = RecentsChromeLayout.rotationOf(view.pagedOrientationHandler)
             val searchVisible = active && RecentsRotatedChromePolicy.showSearchBar(
                 enabled = config.showSearchAndSort,
                 rotation = rotation,
                 windowMatchesDisplay = windowMatchesDisplay(),
             )
-            if (active && rotation.isRotated && (query.isNotEmpty() || sessionSortActive)) {
-                // Without its bar a query or sort order could not be undone.
-                sessionSortActive = false
-                activeSort = config.defaultSortOrder
-                clearQueryField()
+            if (active && rotation.isRotated) {
+                // Without its bar a search could not be undone.
+                updateSession(session.withQuery(""))
             }
-            val overlayActive = active && RecentsOverlayActivationPolicy.shouldShowOverlay(
-                progress = progress,
-                viewMode = config.viewMode,
-                query = query,
-                sessionSortToggled = sessionSortActive,
-            )
+            val overlayActive = active &&
+                RecentsOverlayActivationPolicy.shouldShowOverlay(progress, session.presentation)
             if (overlayActive && !screenshotRequested) {
                 screenshotRequested = true
                 runCatching { view.switchToScreenshot {} }
@@ -660,6 +773,7 @@ object RecentsAltModeOverlay {
                     restoreStockCards()
                 }
                 if (rebuild || wasOverlayVisible != overlayActive) {
+                    if (!wasOverlayVisible) overlayRecycler.scrollToPosition(0)
                     entries = buildEntries(view)
                     overlayRecycler.submit(entries)
                     updateEmptyState()
@@ -673,10 +787,10 @@ object RecentsAltModeOverlay {
                 updateEmptyState()
             }
 
-            val effectiveMode = if (config.viewMode == RecentsViewMode.MINI_GRID) {
-                RecentsViewMode.MINI_GRID
-            } else {
+            val overlayMode = if (session.presentation == RecentsPresentation.VERTICAL_STACK) {
                 RecentsViewMode.VERTICAL_STACK
+            } else {
+                RecentsViewMode.MINI_GRID
             }
             val radius = runCatching { TaskCornerRadius.get(appContext) }.getOrDefault(18f * density)
             val clearanceScale = RecentsIconStripPolicy.cardClearanceScale(
@@ -684,7 +798,7 @@ object RecentsAltModeOverlay {
                 progress,
             )
             overlayRecycler.layoutConfig = RecentsAltLayoutConfig(
-                mode = effectiveMode,
+                mode = overlayMode,
                 gridColumns = config.miniGridColumns,
                 gridRows = config.miniGridRows,
                 gridScalePct = config.miniGridCardScalePct,
@@ -693,7 +807,7 @@ object RecentsAltModeOverlay {
                 clearanceScale = clearanceScale,
             )
             updateGeometry(view, actions, overlayActive)
-            updateChipLabels()
+            updateChips()
             syncQueryText()
             if (overlayActive) {
                 RecentsHorizontalStyles.reset(view)
@@ -702,6 +816,7 @@ object RecentsAltModeOverlay {
             }
             updateFade()
             if (wasSearchVisible && !showSearchBar) {
+                sortMenu.dismiss()
                 clearSearchFocus()
             }
             if (geometry) {
@@ -767,13 +882,14 @@ object RecentsAltModeOverlay {
 
         private fun resetSession() {
             launching = false
-            sessionSortActive = false
-            preserveStandardSession = false
             screenshotRequested = false
             mainHandler.removeCallbacks(launchTimeoutRunnable)
-            if (query.isNotEmpty()) clearQueryField()
-            activeSort = config.defaultSortOrder
-            updateChipLabels()
+            sortMenu.dismiss()
+            updateSession(session.closed())
+            if (cardOrder.applied != RecentsSortOrder.RECENT) {
+                // The next swipe starts with the stock order again.
+                scheduleRefresh(rebuildEntries = true, geometry = false)
+            }
             restoreStockCards(forceVisible = true)
             showOverlay = false
             showSearchBar = false
@@ -787,51 +903,30 @@ object RecentsAltModeOverlay {
             emptyView.visibility = View.GONE
             clearSearchFocus()
             viewRef.get()?.let { RecentsHorizontalStyles.reset(it) }
-        }
-
-        private fun applyStandardResetImmediate() {
-            screenshotRequested = false
-            restoreStockCards(forceVisible = true)
-            showOverlay = false
-            showSearchBar = false
-            entries = emptyList()
-            overlayRecycler.cancelRequests()
-            overlayHost.visibility = View.GONE
-            overlayHost.alpha = 0f
-            emptyView.visibility = View.GONE
-            searchBar.visibility = View.GONE
-            searchBar.alpha = 0f
-            searchWindow.setShown(false, 0f)
-            clearSearchFocus()
-            viewRef.get()?.let { RecentsHorizontalStyles.reset(it) }
-        }
-
-        private fun clearQueryField() {
-            query = ""
-            updatingQuery = true
-            searchInput.setText("")
-            updatingQuery = false
         }
 
         private fun syncQueryText() {
             val current = searchInput.text?.toString().orEmpty()
-            if (current == query) return
+            if (current == session.query) return
             updatingQuery = true
-            searchInput.setText(query)
+            searchInput.setText(session.query)
             searchInput.setSelection(searchInput.text?.length ?: 0)
             updatingQuery = false
         }
 
-        private fun updateChipLabels() {
-            sortChip.text = hostContext.getString(sortLabelRes(activeSort))
+        private fun updateChips() {
+            val order = session.shownOrder
+            val gridActive = config.viewMode == RecentsViewMode.MINI_GRID
+            if (shownChips == order to gridActive) return
+            shownChips = order to gridActive
+            sortChip.setText(order.shortNameRes)
             sortChip.contentDescription = hostContext.getString(
                 R.string.upbox_recents_sort_chip_description,
-                sortChip.text,
+                hostContext.getString(order.nameRes),
             )
-            gridChip.text = hostContext.getString(R.string.upbox_recents_grid_chip)
-            val gridActive = config.viewMode == RecentsViewMode.MINI_GRID
+            gridChip.setText(R.string.upbox_recents_grid_chip)
             gridChip.isSelected = gridActive
-            gridChip.background = chipBackground(gridActive)
+            styleChip(gridChip, gridActive)
             gridChip.contentDescription = hostContext.getString(
                 if (gridActive) {
                     R.string.upbox_recents_grid_chip_description_on
@@ -839,12 +934,6 @@ object RecentsAltModeOverlay {
                     R.string.upbox_recents_grid_chip_description_off
                 },
             )
-        }
-
-        private fun sortLabelRes(order: RecentsSortOrder): Int = when (order) {
-            RecentsSortOrder.RECENT -> R.string.upbox_recents_sort_recent
-            RecentsSortOrder.ALPHA_ASC -> R.string.upbox_recents_sort_alpha
-            RecentsSortOrder.LOCKED_FIRST -> R.string.upbox_recents_sort_locked
         }
 
         private fun updateGeometry(
@@ -856,6 +945,7 @@ object RecentsAltModeOverlay {
             val rotation = runCatching { viewRef.get()?.display?.rotation }.getOrNull()
             if (rotation != null) {
                 if (lastRotation >= 0 && rotation != lastRotation) {
+                    sortMenu.dismiss()
                     clearSearchFocus()
                     restoreFocusableWindowFlags()
                 }
@@ -925,13 +1015,12 @@ object RecentsAltModeOverlay {
         private fun buildEntries(view: RecentsView<*, *>): List<RecentsAltEntry> {
             val sources = ArrayList<RecentsAltEntry>()
             val taskViews = runCatching { view.taskViews.toList() }.getOrDefault(emptyList())
-            var rank = 0
             for (taskView in taskViews) {
                 val containers = runCatching { taskView.taskContainers }.getOrNull() ?: continue
                 for (container in containers) {
                     val task = container.task
-                    val packageName = packageNameOf(task) ?: continue
-                    val label = appLabel(packageName, task)
+                    val packageName = RecentsAppLabels.packageNameOf(task) ?: continue
+                    val label = RecentsAppLabels.of(appContext, task)
                     val locked = runCatching {
                         TaskUtilLockState.isTaskLocked(appContext, task)
                     }.getOrDefault(task.isLocked)
@@ -942,10 +1031,9 @@ object RecentsAltModeOverlay {
                         label = label,
                         packageName = packageName,
                         isLocked = locked,
-                        recencyRank = rank,
+                        recencyRank = cardOrder.rankOf(task.key.id),
                         accentColor = task.colorPrimary,
                     )
-                    rank++
                 }
             }
             if (sources.isEmpty()) return emptyList()
@@ -960,7 +1048,7 @@ object RecentsAltModeOverlay {
                     recencyRank = entry.recencyRank,
                 )
             }
-            return RecentsQueryPolicy.query(queryItems, query, activeSort)
+            return RecentsQueryPolicy.query(queryItems, session.query, session.shownOrder)
                 .mapNotNull { byId[it.taskId] }
         }
 
@@ -995,7 +1083,7 @@ object RecentsAltModeOverlay {
             }.getOrDefault(entry.isLocked)
             if (locked) {
                 toast(hostContext.getString(R.string.upbox_recents_overlay_locked, entry.label))
-                overlayRecycler.refreshPosition(position)
+                overlayRecycler.snapBack(position)
                 return
             }
             overlayRecycler.removeEntryAt(position)
@@ -1007,10 +1095,7 @@ object RecentsAltModeOverlay {
             if (!dismissed) {
                 scheduleRefresh(rebuildEntries = true, geometry = true)
             } else {
-                mainHandler.postDelayed(
-                    { scheduleRefresh(rebuildEntries = true, geometry = true) },
-                    DISMISS_REFRESH_DELAY_MS,
-                )
+                refreshAfterDismiss()
             }
         }
 
@@ -1105,23 +1190,6 @@ object RecentsAltModeOverlay {
             hiddenStock.clear()
         }
 
-        private fun packageNameOf(task: Task): String? =
-            task.key.baseActivity?.packageName
-                ?: task.key.component?.packageName
-                ?: task.key.packageName
-                ?: task.key.baseIntent.component?.packageName
-
-        private fun appLabel(packageName: String, task: Task): String {
-            task.title?.takeIf { it.isNotBlank() }?.let { return it }
-            labels[packageName]?.let { return it }
-            val label = runCatching {
-                val manager = appContext.packageManager
-                manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
-            }.getOrDefault(packageName)
-            labels[packageName] = label
-            return label
-        }
-
         private fun focusSearchInput() {
             searchInput.isFocusable = true
             searchInput.isFocusableInTouchMode = true
@@ -1153,7 +1221,8 @@ object RecentsAltModeOverlay {
 
         private fun handleSearchWindowFocus(hasFocus: Boolean) {
             if (!hasFocus) {
-                if (searchWindow.isFocusActive()) clearSearchFocus()
+                // The sort menu only borrows the focus, so typing goes on afterwards.
+                if (searchWindow.isFocusActive() && !sortMenu.isShowing) clearSearchFocus()
                 return
             }
             if (!bound || !showSearchBar || !searchWindow.isFocusActive()) return
@@ -1190,13 +1259,6 @@ object RecentsAltModeOverlay {
             Toast.makeText(appContext, text, Toast.LENGTH_SHORT).show()
         }
 
-        private fun chipBackground(active: Boolean): GradientDrawable =
-            roundedDrawable(
-                if (active) Color.rgb(84, 140, 255) else Color.argb(60, 255, 255, 255),
-                dp(17f).toFloat(),
-                if (active) 0 else 0x24FFFFFF,
-            )
-
         private fun roundedDrawable(color: Int, radius: Float, strokeColor: Int): GradientDrawable =
             GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -1210,9 +1272,11 @@ object RecentsAltModeOverlay {
         private fun dp(value: Float): Int = (value * density + 0.5f).toInt().coerceAtLeast(1)
 
         companion object {
+            private const val HIDDEN_PROGRESS = 0.001f
             private const val LAUNCH_RESET_DELAY_MS = 900L
             private const val DISMISS_REFRESH_DELAY_MS = 700L
             private const val IME_FALLBACK_DELAY_MS = 120L
+            private const val CHIP_ICON_DP = 16f
         }
     }
 }

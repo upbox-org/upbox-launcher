@@ -74,6 +74,16 @@ class RecentsQueryPolicyTest {
     }
 
     @Test
+    fun `alpha sort keeps umlauts and accents next to their base letter`() {
+        val german = listOf("YouTube", "Übersetzer", "Uhr", "Öffi", "Notizen", "Éditeur", "Fotos")
+            .mapIndexed { rank, label -> RecentsQueryItem(rank, label, "pkg.$rank", recencyRank = rank) }
+        assertEquals(
+            listOf("Éditeur", "Fotos", "Notizen", "Öffi", "Übersetzer", "Uhr", "YouTube"),
+            RecentsQueryPolicy.sort(german, RecentsSortOrder.ALPHA_ASC).map { it.label },
+        )
+    }
+
+    @Test
     fun `locked first keeps locked tasks ahead and recency as tie breaker`() {
         assertEquals(
             listOf(2, 4, 1, 3, 5),

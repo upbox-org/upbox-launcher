@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pixel and bounds checks for the Recents screen, used by emu-recents-smoke.sh.
+"""Pixel, bounds and order checks for the Recents screen, used by emu-recents-smoke.sh.
 
 Commands:
   raw2png RAW PNG               convert `screencap` raw output into a PNG
@@ -15,6 +15,17 @@ Commands:
                                 launcher coordinates: on the solid background BG there
                                 are COUNT bars, each one separate from every card (blobs
                                 with a CARD colour) and no search window
+  order UI_XML VIEW CHIP CENTRE QUERY APP...
+                                in a dump of all windows Recents draws its apps as VIEW
+                                (cards, stack or grid) and in no other way, the sort chip
+                                names CHIP, the icon strip lists the APPs in this order,
+                                the cards do so for all apps that contain QUERY (- for no
+                                search), and the icon of the card in the middle is marked,
+                                which is the app CENTRE (- for any app, covered while
+                                the keyboard hides the icon strip)
+  find UI_XML ATTRIBUTE REGEX   print the middle of the first node with this attribute
+  find-last UI_XML ATTRIBUTE REGEX
+                                the same for the last one, which is the icon of an app
 
 Every command prints one summary line and exits with status 1 on a finding.
 """
@@ -26,6 +37,7 @@ import zlib
 
 EDGE = 5
 TOLERANCE = 24
+CHIP_TEXT = "Change sort order. Current order: "
 
 
 def png_write(path, width, height, rows):
@@ -149,6 +161,12 @@ def overlaps(a, b):
     return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
 
 
+def node_box(node):
+    """Bounds of a UI node, or None without them."""
+    match = re.fullmatch(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", node.get("bounds") or "")
+    return tuple(int(v) for v in match.groups()) if match else None
+
+
 def search_window(dump):
     """Frame of the visible search window in display coordinates, or None."""
     for block in re.split(r"\n(?=  Window #\d+ )", dump):
@@ -168,10 +186,9 @@ def cmd_overlap(xml_path, dump_path, state):
     expected = {name for name in state.split(",") if name != "none"}
     bars, cards, actions, screen = {}, [], [], [0, 0, 0, 0]
     for node in root.iter("node"):
-        match = re.fullmatch(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", node.get("bounds") or "")
-        if not match:
+        box = node_box(node)
+        if not box:
             continue
-        box = tuple(int(v) for v in match.groups())
         screen = [min(screen[0], box[0]), min(screen[1], box[1]),
                   max(screen[2], box[2]), max(screen[3], box[3])]
         name = (node.get("resource-id") or "").rsplit("/", 1)[-1]
@@ -259,6 +276,66 @@ def cmd_blobs(path, dump_path, background, count, *card_colours):
                                                % (width, height, bars, cards)])
 
 
+def apps_in(node):
+    """Label, box and mark of the apps below a node. Labels lose states such as "locked"."""
+    return [((item.get("content-desc") or "").split(",")[0], node_box(item),
+             item.get("selected") == "true")
+            for item in node.iter("node") if item.get("content-desc") and node_box(item)]
+
+
+def cmd_order(xml_path, view, chip, centre, query, *apps):
+    views, strip, chips, middle = {}, [], [], 0
+    for node in ET.parse(xml_path).getroot().iter("node"):
+        name = (node.get("resource-id") or "").rsplit("/", 1)[-1]
+        text = node.get("content-desc") or ""
+        if text.startswith(CHIP_TEXT):
+            chips.append(text[len(CHIP_TEXT):])
+        if name == "drag_layer":
+            middle = node_box(node)[2] // 2
+        if name == "task_view_single":
+            views.setdefault("cards", []).extend(apps_in(node)[:1])
+        for child in node:
+            kind = (child.get("class") or "").rsplit(".", 1)[-1]
+            if kind == "RecyclerView" and name == "drag_layer":
+                strip = apps_in(child)
+            elif kind in ("RecyclerView", "GridView"):
+                views["stack" if kind == "RecyclerView" else "grid"] = apps_in(child)
+    # The first card of the row is on the right, the lists start at the top left.
+    seen = {kind: [app for app, _, _ in sorted(
+        items, key=lambda item: -sum(item[1][::2]) if kind == "cards" else (item[1][1], item[1][0]))]
+        for kind, items in views.items() if items}
+    findings = []
+    if set(seen) != {view}:
+        findings.append("Recents draws %s, expected %s" % (sorted(seen) or "no cards", view))
+    if chips != [chip]:
+        findings.append("sort chip %s, expected %s" % (chips, chip))
+    wanted = [app for app in apps if query == "-" or query.lower() in app.lower()]
+    cards = seen.get(view, [])
+    start = wanted.index(cards[0]) if cards and cards[0] in wanted else 0
+    if not cards or cards != wanted[start:start + len(cards)] or (view != "cards" and start):
+        findings.append("cards %s, expected %s" % (cards, wanted))
+    covered = centre == "covered"
+    if not covered and [app for app, _, _ in strip] != list(apps):
+        findings.append("icon strip %s, expected %s" % ([app for app, _, _ in strip], list(apps)))
+    marked = [app for app, _, mark in strip if mark]
+    front = [app for app, box, _ in views.get("cards", []) if box[0] < middle < box[2]]
+    if not covered and (len(marked) != 1 or centre not in ("-", marked[0])):
+        findings.append("marked icon %s, expected %s" % (marked, centre))
+    if view == "cards" and not covered and front != marked:
+        findings.append("middle card %s, marked icon %s" % (front, marked))
+    summary = "%s %s, chip %s, marked %s" % (view, cards, chips, marked)
+    return not findings, "; ".join(findings + [summary])
+
+
+def cmd_find(xml_path, attribute, wanted, which=0):
+    boxes = [node_box(node) for node in ET.parse(xml_path).getroot().iter("node")
+             if node_box(node) and re.fullmatch(wanted, node.get(attribute) or "")]
+    if not boxes:
+        return False, "no node with %s %s" % (attribute, wanted)
+    left, top, right, bottom = boxes[which]
+    return True, "%d %d" % ((left + right) // 2, (top + bottom) // 2)
+
+
 def main(argv):
     commands = {
         "raw2png": (cmd_raw2png, 2),
@@ -268,10 +345,13 @@ def main(argv):
         "absent": (cmd_absent, 2),
         "overlap": (cmd_overlap, 3),
         "blobs": (cmd_blobs, 5),
+        "order": (cmd_order, 6),
+        "find": (cmd_find, 3),
+        "find-last": (lambda *args: cmd_find(*args, which=-1), 3),
     }
     given = len(argv) - 2
     if (given < 0 or argv[1] not in commands or given < commands[argv[1]][1] or
-            (argv[1] != "blobs" and given != commands[argv[1]][1])):
+            (argv[1] not in ("blobs", "order") and given != commands[argv[1]][1])):
         sys.stderr.write(__doc__)
         return 2
     ok, message = commands[argv[1]][0](*argv[2:])

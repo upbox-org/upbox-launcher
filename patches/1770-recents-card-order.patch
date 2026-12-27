@@ -1,0 +1,32 @@
+diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+index ceb0acc4f6..e46d859bab 100644
+--- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
++++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+@@ -791,6 +791,7 @@ public abstract class AbsSwipeUpHandler<
+      */
+     private void maybeUpdateRecentsAttachedState(
+             boolean animate, boolean moveRunningTask, boolean updateRunningTaskAlpha) {
++        UpboxRecentsHandlerHooks.sortCards(mRecentsView, mGestureState, mHasMotionEverBeenPaused, mAnimationFactory); // upbox: sort unseen cards
+         if ((!mDeviceState.isFullyGesturalNavMode() && !mGestureState.isTrackpadGesture())
+                 || mRecentsView == null) {
+             return;
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 33f1c5ecd0..67198bc4e9 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -2063,6 +2063,7 @@ public abstract class RecentsView<
+             taskGroups = mUtils.sortDesktopTasksToFront(taskGroups);
+         }
+         taskGroups = mUtils.sortExternalDisplayTasksToFront(taskGroups);
++        taskGroups = app.upbox.recents.RecentsAltModeOverlay.sortTaskList(this, taskGroups); // upbox: cards in the chosen order
+ 
+         if (mAddDesktopButton != null) {
+             // Add `mAddDesktopButton` as the first child.
+@@ -4766,6 +4767,7 @@ public abstract class RecentsView<
+ 
+     @Nullable
+     public TaskView getNextTaskView() {
++        if (app.upbox.recents.RecentsAltModeOverlay.previousApp(this) instanceof TaskView previous) return previous; // upbox: by recency
+         return getTaskViewAt(getRunningTaskIndex() + 1);
+     }
+ 
