@@ -13,6 +13,8 @@ DATA_DIR="/data/data/$PACKAGE"
 PROFILE_MENU="Superuser > Wobblechair > Custom > Umount modules"
 MONKEY_CMD="adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1"
 BOOT_TIMEOUT=${UPBOX_BOOT_TIMEOUT:-420}
+UNLOCK_TIMEOUT=${UPBOX_UNLOCK_TIMEOUT:-300}
+PACKAGE_CACHE=/data/system/package_cache
 
 say() { printf '%s\n' "$*"; }
 pass() { printf 'PASS: %s\n' "$*"; }
@@ -24,7 +26,7 @@ fail() {
 
 usage() {
     cat <<'EOF'
-Usage: scripts/device-install.sh <module.zip> [--rollback <old.zip>]
+Usage: scripts/device-install.sh <module.zip> [--rollback <old.zip> [--data <app-data.tar>]]
 
 Guided KernelSU-Next module install or upgrade for Wobblechair:
   1. Shows the plan and asks for y/N confirmation.
@@ -33,15 +35,21 @@ Guided KernelSU-Next module install or upgrade for Wobblechair:
   3. Removes a stale /data/local/tmp/upbox-recents-off kill switch.
   4. Detects a /data/app update shadow, asks, then runs
      pm uninstall-system-updates when confirmed.
-  5. Installs the module zip with ksud module install and reboots.
+  5. Installs the module zip with ksud module install, deletes the stale
+     PackageManager cache entries of Wobblechair and reboots.
   6. Waits for sys.boot_completed, prints the KernelSU-Next profile reset
      reminder with the monkey command, and runs scripts/device-check.sh.
 
-With --rollback <old.zip>, <old.zip> is installed instead of <module.zip>,
-the same steps run, and the app data backup is restored only after a separate
-explicit y/N confirmation. The backup is never stored inside the repository.
+With --rollback <old.zip>, <old.zip> is installed instead of <module.zip> and
+the same steps run. After the reboot the script offers to replace the app data
+with the newest backup that was made before an upgrade and whose data is not
+newer than <old.zip>. Pass --data <app-data.tar> to choose a backup yourself.
+The restore needs a separate explicit y/N confirmation and an unlocked phone.
+The backup of the newer data made in step 2 is always kept. Backups are never
+stored inside the repository.
 
-Set UPBOX_BOOT_TIMEOUT to change the 420 second boot wait.
+Set UPBOX_BOOT_TIMEOUT to change the 420 second boot wait and
+UPBOX_UNLOCK_TIMEOUT to change the 300 second wait for the first unlock.
 EOF
 }
 
@@ -80,6 +88,77 @@ validate_module_zip() {
     done
 }
 
+manifest_value() {
+    sed -n "s/^$2=//p" "$1" | head -n1
+}
+
+# A restorable archive holds only databases/, shared_prefs/ and files/.
+validate_data_tar() {
+    local names
+    names=$(tar -tf "$1" 2>/dev/null) || return 1
+    [[ -n $names ]] || return 1
+    ! grep -Evq '^(\./)?(databases|shared_prefs|files)(/|$)' <<<"$names" &&
+        ! grep -Eq '(^|/)\.\.(/|$)' <<<"$names"
+}
+
+# Choose the newest backup made before an upgrade whose data is not newer than
+# the rollback target. A backup records the version of its data as
+# previous_version_code; older manifests lack it, so it is inferred from the
+# version installed by the backup before it. Sets restore_tar and restore_note.
+restore_tar=
+restore_note=
+choose_backup() {
+    local target=$1 serial=$2
+    local manifest dir device created epoch code data_code data_note expected actual
+    local last_code='' rows='' candidates=()
+    for manifest in "$backup_root"/*/manifest.txt; do
+        [[ -f $manifest ]] || continue
+        [[ $(manifest_value "$manifest" package) == "$PACKAGE" ]] || continue
+        device=$(manifest_value "$manifest" device_serial)
+        [[ -z $device || $device == "$serial" ]] || continue
+        created=$(manifest_value "$manifest" created)
+        [[ -n $created ]] || continue
+        epoch=$(date -d "$created" +%s 2>/dev/null) || continue
+        rows+="$epoch"$'\t'"${manifest%/manifest.txt}"$'\n'
+    done
+    while IFS=$'\t' read -r epoch dir; do
+        [[ -n $dir ]] || continue
+        manifest="$dir/manifest.txt"
+        code=$(manifest_value "$manifest" module_version_code)
+        data_code=$(manifest_value "$manifest" previous_version_code)
+        data_note="data of $(manifest_value "$manifest" previous_version), versionCode $data_code"
+        if [[ ! $data_code =~ ^[0-9]+$ ]]; then
+            data_code=$last_code
+            data_note="data of versionCode $data_code, inferred from the backup before it"
+        fi
+        if [[ ! $data_code =~ ^[0-9]+$ ]]; then
+            data_note="data version unknown"
+        fi
+        last_code=$code
+        [[ $(manifest_value "$manifest" mode) == install ]] || continue
+        [[ $(manifest_value "$manifest" app_data_present) == 1 ]] || continue
+        if [[ $data_code =~ ^[0-9]+$ ]] && ((data_code > target)); then
+            continue
+        fi
+        candidates=("$dir"$'\t'"$(manifest_value "$manifest" created), $data_note" "${candidates[@]}")
+    done < <(printf '%s' "$rows" | sort -t $'\t' -k1,1n -k2,2V)
+
+    local candidate
+    for candidate in "${candidates[@]}"; do
+        dir=${candidate%%$'\t'*}
+        expected=$(awk 'NR == 1 { print $1 }' "$dir/app-data.tar.sha256" 2>/dev/null || true)
+        actual=$(sha256sum "$dir/app-data.tar" 2>/dev/null | awk '{ print $1 }' || true)
+        if [[ -z $actual || $actual != "$expected" ]] || ! validate_data_tar "$dir/app-data.tar"; then
+            warn "ignoring damaged backup $dir/"
+            continue
+        fi
+        restore_tar="$dir/app-data.tar"
+        restore_note=${candidate#*$'\t'}
+        return 0
+    done
+    return 1
+}
+
 adb_cmd() {
     if [[ -n ${ANDROID_SERIAL:-} ]]; then
         adb -s "$ANDROID_SERIAL" "$@" </dev/null
@@ -101,12 +180,19 @@ adb_timeout() {
 # Parse arguments.
 module_zip=
 rollback_zip=
+data_tar=
 while (( $# > 0 )); do
     case $1 in
         --rollback)
             (( $# >= 2 )) || fail "--rollback needs <old.zip>"
             [[ -z $rollback_zip ]] || fail "--rollback was given more than once"
             rollback_zip=$2
+            shift 2
+            ;;
+        --data)
+            (( $# >= 2 )) || fail "--data needs <app-data.tar>"
+            [[ -z $data_tar ]] || fail "--data was given more than once"
+            data_tar=$2
             shift 2
             ;;
         -h | --help)
@@ -131,6 +217,9 @@ if [[ -z $module_zip ]]; then
     usage >&2
     fail "missing <module.zip> argument"
 fi
+if [[ -n $data_tar && -z $rollback_zip ]]; then
+    fail "--data only works together with --rollback <old.zip>"
+fi
 
 # Local tool and archive validation before touching the device.
 for tool in adb unzip tar sha256sum timeout; do
@@ -139,6 +228,9 @@ done
 validate_module_zip "$module_zip" "module zip"
 if [[ -n $rollback_zip ]]; then
     validate_module_zip "$rollback_zip" "rollback zip"
+fi
+if [[ -n $data_tar ]] && ! validate_data_tar "$data_tar"; then
+    fail "--data is not a backup archive with databases, shared_prefs or files: $data_tar"
 fi
 
 if [[ -n $rollback_zip ]]; then
@@ -149,11 +241,19 @@ else
     install_zip=$module_zip
 fi
 
+# Current modules compile Wobblechair in service.sh; older rollback zips do not.
+compile_here=1
+if [[ $(unzip -p "$install_zip" status.sh 2>/dev/null || true) == *upbox_compile_once* ]]; then
+    compile_here=0
+fi
+
 install_sha=$(sha256sum "$install_zip" | awk '{print $1}')
 zip_version=$(read_zip_value "$install_zip" version)
 zip_version_code=$(read_zip_value "$install_zip" versionCode)
 [[ -n $zip_version && -n $zip_version_code ]] ||
     fail "could not read version and versionCode from $install_zip module.prop"
+[[ $zip_version_code =~ ^[0-9]+$ ]] ||
+    fail "versionCode in $install_zip module.prop is not a number: $zip_version_code"
 
 # Device and root preflight.
 device_state=$(adb_cmd get-state 2>/dev/null | tr -d '\r' | head -n1 || true)
@@ -247,6 +347,24 @@ else
     fail "ksud is not present or not reachable through root; refusing to install a KernelSU-Next module"
 fi
 
+# App data is readable only after the first unlock since boot.
+user_unlocked() {
+    [[ $(adb_timeout 10 shell am get-started-user-state 0 2>/dev/null | tr -d '\r') == RUNNING_UNLOCKED ]]
+}
+user_unlocked ||
+    fail "the phone was not unlocked since the last boot, so $DATA_DIR cannot be backed up; unlock it and run this script again"
+
+# Version whose app data is on the device. Prefer the installed module, because
+# PackageManager can still report the version before it (stale package cache).
+installed_prop=$(root_read "cat /data/adb/modules/upbox_recents/module.prop" || true)
+installed_version=$(sed -n 's/^version=//p' <<<"$installed_prop" | head -n1)
+installed_version_code=$(sed -n 's/^versionCode=//p' <<<"$installed_prop" | head -n1)
+if [[ -z $installed_version_code ]]; then
+    installed_dump=$(adb_cmd shell dumpsys package "$PACKAGE" 2>/dev/null | tr -d '\r' || true)
+    installed_version=$(sed -n 's/.*versionName=\([^[:space:]]*\).*/v\1/p' <<<"$installed_dump" | head -n1)
+    installed_version_code=$(sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' <<<"$installed_dump" | head -n1)
+fi
+
 # Detect a /data/app update shadow before plan and after confirmation.
 shadow_present=0
 detect_shadow() {
@@ -283,6 +401,13 @@ case "$backup_dir/" in
         ;;
 esac
 
+if [[ -n $data_tar ]]; then
+    restore_tar=$data_tar
+    restore_note="chosen with --data"
+elif [[ $mode == rollback ]]; then
+    choose_backup "$zip_version_code" "$device_serial" || true
+fi
+
 say "Wobblechair module install plan"
 if [[ $mode == rollback ]]; then
     say "  mode: rollback"
@@ -298,6 +423,7 @@ if ((is_emulator == 1)); then
     device_note=" (emulator)"
 fi
 say "  device: $device_serial$device_note"
+say "  installed now: ${installed_version:-unknown} (versionCode ${installed_version_code:-unknown})"
 say "  steps:"
 plan_step=0
 plan_step() {
@@ -312,13 +438,22 @@ else
     plan_step "No /data/app update shadow detected"
 fi
 if ((ksud_skip == 1)); then
+    compile_here=0
     plan_step "SKIP ksud module install (emulator without KernelSU-Next)"
 else
     plan_step "Push $install_zip to $REMOTE_ZIP and run ksud module install"
+    plan_step "Delete the Wobblechair and QuickSwitchOverlay entries in $PACKAGE_CACHE"
 fi
 plan_step "Reboot and wait for sys.boot_completed=1"
 if [[ $mode == rollback ]]; then
-    plan_step "Ask explicitly, then restore the host backup if confirmed"
+    if [[ -n $restore_tar ]]; then
+        plan_step "Ask explicitly, then replace the app data with $restore_tar ($restore_note)"
+    else
+        plan_step "Keep the app data: no backup made before an upgrade from $zip_version or older was found (choose one with --data)"
+    fi
+fi
+if ((compile_here == 1)); then
+    plan_step "Compile $PACKAGE, because this module version does not do it itself"
 fi
 plan_step "Print the KernelSU-Next app profile reset reminder (monkey command)"
 plan_step "Run scripts/device-check.sh"
@@ -337,7 +472,6 @@ case "$backup_dir_real/" in
 esac
 backup_dir=$backup_dir_real
 
-backup_has_data=0
 create_backup() {
     local data_present=0 dir
     local dirs=()
@@ -359,7 +493,6 @@ create_backup() {
         if ! tar -tf "$backup_dir/app-data.tar" >/dev/null 2>&1; then
             fail "backup archive is not a valid tar: $backup_dir/app-data.tar"
         fi
-        backup_has_data=1
     else
         tar -cf "$backup_dir/app-data.tar" -T /dev/null ||
             fail "could not create empty backup archive: $backup_dir/app-data.tar"
@@ -373,6 +506,9 @@ create_backup() {
         printf 'install_zip_sha256=%s\n' "$install_sha"
         printf 'module_version=%s\n' "$zip_version"
         printf 'module_version_code=%s\n' "$zip_version_code"
+        printf 'previous_version=%s\n' "$installed_version"
+        printf 'previous_version_code=%s\n' "$installed_version_code"
+        printf 'device_serial=%s\n' "$device_serial"
         printf 'app_data_present=%s\n' "$data_present"
         printf 'data_paths=%s\n' "$dirs_csv"
     } >"$backup_dir/manifest.txt"
@@ -417,7 +553,7 @@ else
     adb_cmd push "$install_zip" "$REMOTE_ZIP" >/dev/null ||
         fail "could not push $install_zip to $REMOTE_ZIP"
     say "==> installing module with ksud"
-    if ! install_output=$(root_run "ksud module install $REMOTE_ZIP" 2>&1); then
+    if ! install_output=$(root_run "$ksud_path module install $REMOTE_ZIP" 2>&1); then
         fail "ksud module install failed: ${install_output:-no output}"
     fi
     if [[ -n $install_output ]]; then
@@ -425,6 +561,12 @@ else
     fi
     pass "module installed: $install_zip"
     root_run "rm -f $REMOTE_ZIP" >/dev/null 2>&1 || true
+    # Current modules do this on their first boot; older rollback zips do not.
+    if root_run "rm -f $PACKAGE_CACHE/*/Wobblechair-* $PACKAGE_CACHE/*/QuickSwitchOverlay-*" >/dev/null; then
+        pass "package cache entries deleted"
+    else
+        warn "could not delete the package cache entries; Android may keep reporting the old version"
+    fi
 fi
 
 say "==> rebooting device"
@@ -450,35 +592,84 @@ done
     fail "device did not finish booting within ${BOOT_TIMEOUT}s"
 pass "device booted (sys.boot_completed=1)"
 
-# Rollback restores the backup only after a separate explicit confirmation.
-if [[ $mode == rollback ]]; then
-    if ((backup_has_data == 1)); then
-        if confirm "Restore the Wobblechair app data backup from $backup_dir/app-data.tar to the device?"; then
-            ensure_emulator_root
-            say "==> stopping $PACKAGE before restore"
-            root_run "am force-stop $PACKAGE" >/dev/null 2>&1 || true
-            root_run "mkdir -p $DATA_DIR" >/dev/null ||
-                fail "could not create $DATA_DIR on device"
-            owner=$(root_read "stat -c %u:%g $DATA_DIR" || true)
-            say "==> pushing backup archive to $REMOTE_RESTORE"
-            adb_cmd push "$backup_dir/app-data.tar" "$REMOTE_RESTORE" >/dev/null ||
-                fail "could not push backup archive to $REMOTE_RESTORE"
-            if ! root_run "tar -xf $REMOTE_RESTORE -C $DATA_DIR"; then
-                root_run "rm -f $REMOTE_RESTORE" >/dev/null 2>&1 || true
-                fail "failed to restore backup into $DATA_DIR"
-            fi
-            root_run "rm -f $REMOTE_RESTORE" >/dev/null 2>&1 || true
-            if [[ $owner =~ ^[0-9]+:[0-9]+$ ]]; then
-                root_run "chown -R $owner $DATA_DIR" >/dev/null ||
-                    warn "could not restore ownership $owner on $DATA_DIR"
-            fi
-            root_run "am force-stop $PACKAGE" >/dev/null 2>&1 || true
-            pass "app data restored from $backup_dir/"
-        else
-            say "Skipping app data restore; backup remains at $backup_dir/"
+wait_unlocked() {
+    user_unlocked && return 0
+    say "==> unlock the phone now; app data is encrypted until then (timeout ${UNLOCK_TIMEOUT}s)"
+    local unlock_deadline=$((SECONDS + UNLOCK_TIMEOUT))
+    while ((SECONDS < unlock_deadline)); do
+        sleep 2
+        user_unlocked && return 0
+    done
+    return 1
+}
+
+# Replace databases, shared_prefs and files completely with the archive.
+# Wobblechair is the Home app, so Android restarts it right after a force-stop.
+# The new data is therefore unpacked next to the old data first, and the swap
+# runs while all processes of the app are frozen. SIGKILL then ends them before
+# they can write their old state back.
+restore_app_data() {
+    local tar=$1 stage="$DATA_DIR/.upbox-restore" owner uid context
+    local data_dirs="databases shared_prefs files"
+    local hint="the app data was not changed; the newer data is also kept in $backup_dir/"
+    ensure_emulator_root
+    wait_unlocked ||
+        fail "the phone was not unlocked within ${UNLOCK_TIMEOUT}s; $hint"
+    owner=$(root_read "stat -c %u:%g $DATA_DIR" || true)
+    uid=${owner%%:*}
+    # At least five digits: only app user ids, never root or a system uid.
+    [[ $owner =~ ^[1-9][0-9]{4,}:[0-9]+$ ]] ||
+        fail "could not read the app owner of $DATA_DIR (got '${owner:-nothing}'); $hint"
+    context=$(root_read "ls -Zd $DATA_DIR" | awk '{ print $1 }' || true)
+    [[ $context == *:*:*:* ]] ||
+        fail "could not read the SELinux context of $DATA_DIR; $hint"
+
+    say "==> pushing backup archive to $REMOTE_RESTORE"
+    adb_cmd push "$tar" "$REMOTE_RESTORE" >/dev/null ||
+        fail "could not push $tar to $REMOTE_RESTORE; $hint"
+    if ! root_run "rm -rf $stage && mkdir -p $stage/new $stage/old && tar -xf $REMOTE_RESTORE -C $stage/new && chown -R $owner $stage"; then
+        root_run "rm -rf $stage $REMOTE_RESTORE" >/dev/null 2>&1 || true
+        fail "could not unpack the backup on the device; $hint"
+    fi
+    root_run "rm -f $REMOTE_RESTORE" >/dev/null 2>&1 || true
+    # -D is required below /data/data. Fall back to the label of the app
+    # directory when restorecon does not know the package.
+    if ! root_run "restorecon -RDF $stage && ! ls -RZ $stage/new | grep u:object_r: | grep -vF $context" >/dev/null 2>&1; then
+        warn "restorecon did not produce $context; setting it with chcon"
+        if ! root_run "chcon -R $context $stage"; then
+            root_run "rm -rf $stage" >/dev/null 2>&1 || true
+            fail "could not label the unpacked backup; $hint"
         fi
+    fi
+
+    say "==> stopping $PACKAGE and replacing $data_dirs"
+    if ! root_run "am force-stop $PACKAGE; pkill -STOP -u $uid; rc=0; for d in $data_dirs; do if [ -e $DATA_DIR/\$d ]; then mv $DATA_DIR/\$d $stage/old/\$d || { rc=1; continue; }; fi; if [ -e $stage/new/\$d ]; then mv $stage/new/\$d $DATA_DIR/\$d || rc=1; fi; done; pkill -KILL -u $uid; exit \$rc"; then
+        fail "the restore stopped halfway; the replaced data is in $stage/old on the device and in $backup_dir/ on this computer"
+    fi
+    root_run "rm -rf $stage" >/dev/null || warn "could not remove $stage"
+    pass "app data replaced with $tar"
+    say "The backup of the newer data stays in $backup_dir/"
+}
+
+if [[ $mode == rollback ]]; then
+    if [[ -z $restore_tar ]]; then
+        warn "no backup made before an upgrade from $zip_version or older was found; the app data was kept"
+        say "To restore a backup, run the rollback again with --data <app-data.tar>"
+    elif confirm "Replace the Wobblechair app data on the device with $restore_tar ($restore_note)?"; then
+        restore_app_data "$restore_tar"
     else
-        say "No app data backup to restore (only an empty archive exists at $backup_dir/)"
+        say "Skipping app data restore; the backup of the current data is in $backup_dir/"
+    fi
+fi
+
+if ((compile_here == 1)); then
+    ensure_emulator_root
+    say "==> compiling $PACKAGE (this module version does not do it itself)"
+    compile_output=$(root_read "pm compile -m speed -f $PACKAGE" || true)
+    if [[ $compile_output == Success* ]]; then
+        pass "$PACKAGE compiled"
+    else
+        warn "could not compile $PACKAGE: ${compile_output:-no output}"
     fi
 fi
 
@@ -491,6 +682,8 @@ say "Then set $PROFILE_MENU to OFF and run:"
 say "  adb shell am force-stop $PACKAGE"
 
 say "==> running scripts/device-check.sh"
+# adb root does not survive the reboot; without it the emulator skips module checks.
+ensure_emulator_root
 if "$SCRIPT_DIR/device-check.sh"; then
     check_status=0
 else

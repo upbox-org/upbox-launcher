@@ -796,6 +796,12 @@ module in [tools/kernelsu/upbox_recents](../tools/kernelsu/upbox_recents/README.
   `pm uninstall-system-updates app.lawnchair.upbox` was run. `customize.sh` detects `/data/app/` in
   `pm path app.lawnchair.upbox` and prints a warning without auto-uninstalling updates (data-loss
   risk). Back up Wobblechair first, then remove the update shadow manually.
+- After an update from 0.2.0-dev to 0.3.0-dev (2026-12-27) `dumpsys package` still reported 0.2.0-dev,
+  although the new APK was mounted. PackageManager reuses `/data/system/package_cache/*/Wobblechair-*`
+  while the package directory is older than the cache file, and the module carries fixed 1980 mtimes.
+  `post-fs-data.sh` now deletes the entries of Wobblechair and `QuickSwitchOverlay` on the first boot
+  after a module install, and `service.sh` compiles Wobblechair once per install, because Android does
+  not compile a replaced system app at boot (status `run-from-apk-fallback`).
 - `[x] xyz.paphonb.quickswitch.overlay` in `cmd overlay list android` is this module's own static
   overlay compiled from `overlay-src/AndroidManifest.xml`; it is not the removed QuickSwitch module.
 - KernelSU Next reads `description=` from `/data/adb/modules/upbox_recents/module.prop` dynamically

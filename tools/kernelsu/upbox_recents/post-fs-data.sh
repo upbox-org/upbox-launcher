@@ -3,7 +3,10 @@
 # The bind mount is not registered in Magic Mount-rs' try_umount list, so it
 # stays visible in every app process, even with "Umount modules" enabled.
 #
-# Kill switch: if /data/local/tmp/upbox-recents-off exists, do nothing.
+# On the first boot after a module install it also deletes the stale
+# PackageManager cache entries, so Android reads the new APK manifests.
+#
+# Kill switch: if /data/local/tmp/upbox-recents-off exists, skip the overlay.
 
 MODDIR=${0%/*}
 # shellcheck source=/dev/null
@@ -15,6 +18,9 @@ STAGE=/dev/upbox_recents_ov
 
 exec >"$LOG" 2>&1
 echo "start $(date)"
+
+# Before the kill switch: the priv-app copy stays mounted without the overlay.
+upbox_refresh_package_cache
 
 if [ -e "$UPBOX_KILL_SWITCH" ] || [ -L "$UPBOX_KILL_SWITCH" ]; then
     echo "SKIP: kill switch $UPBOX_KILL_SWITCH present"

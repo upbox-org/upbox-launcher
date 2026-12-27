@@ -8,6 +8,15 @@ UPBOX_KILL_SWITCH=/data/local/tmp/upbox-recents-off
 UPBOX_STATIC_OVERLAY=xyz.paphonb.quickswitch.overlay
 UPBOX_LEGACY_OVERLAY=app.lawnchair.upbox:UpboxRecents
 UPBOX_TIS_COMPONENT=$UPBOX_PACKAGE/com.android.quickstep.TouchInteractionService
+UPBOX_PACKAGE_CACHE=/data/system/package_cache
+UPBOX_PRIV_APP=/system_ext/priv-app/Wobblechair/
+
+# Per-install stamps in $MODDIR. A module install replaces the whole directory,
+# so a missing stamp means "first boot after this install".
+UPBOX_CACHE_STAMP=.package-cache-refreshed
+UPBOX_COMPILE_STAMP=.compiled
+UPBOX_COMPILE_ATTEMPTS=.compile-attempts
+UPBOX_COMPILE_MAX_ATTEMPTS=3
 
 UPBOX_STATUS_OK='[OK] Active: overlay mounted, MANAGE_ACTIVITY_TASKS granted'
 UPBOX_STATUS_WARN='[WARN] Active, shadowed by /data/app update (backup + pm uninstall-system-updates)'
@@ -67,6 +76,90 @@ upbox_set_description() {
         rm -f "$upbox_tmp"
         return 1
     fi
+}
+
+# Delete the PackageManager parser cache entries of the two packages shipped by
+# this module, once per module install. PackageManager reuses an entry while the
+# package directory mtime is older than the cache file. The module carries fixed
+# 1980 mtimes, so without this an update keeps the manifest of the old version.
+# Must run before zygote starts. Prints one PASS, FAIL or INFO line.
+upbox_refresh_package_cache() {
+    upbox_stamp=$MODDIR/$UPBOX_CACHE_STAMP
+    if [ -f "$upbox_stamp" ]; then
+        echo "INFO: package cache already refreshed for this module install"
+        return 0
+    fi
+    upbox_removed=0
+    upbox_failed=0
+    for upbox_entry in "$UPBOX_PACKAGE_CACHE"/*/Wobblechair-* \
+        "$UPBOX_PACKAGE_CACHE"/*/QuickSwitchOverlay-*; do
+        [ -e "$upbox_entry" ] || continue
+        if rm -rf "$upbox_entry"; then
+            upbox_removed=$((upbox_removed + 1))
+        else
+            upbox_failed=$((upbox_failed + 1))
+        fi
+    done
+    if [ "$upbox_failed" -gt 0 ]; then
+        echo "FAIL: could not delete $upbox_failed package cache entries; retrying on the next boot"
+        return 1
+    fi
+    if ! date >"$upbox_stamp"; then
+        echo "FAIL: package cache refreshed, but $upbox_stamp could not be written"
+        return 1
+    fi
+    echo "PASS: package cache refreshed, $upbox_removed entries deleted"
+}
+
+# Print the current dexopt status of Wobblechair, for example "speed".
+upbox_dexopt_status() {
+    dumpsys package dexopt 2>/dev/null |
+        sed -n "/^ *\\[$UPBOX_PACKAGE\\]\$/,/status=/s/.*\\[status=\\([^]]*\\)\\].*/\\1/p" |
+        head -n 1
+}
+
+# Compile Wobblechair once per module install. Android does not compile a
+# replaced system app at boot. A failed or interrupted run is retried on the
+# next boot, at most UPBOX_COMPILE_MAX_ATTEMPTS times per install.
+# Needs upbox_probe_status first. Prints one PASS, FAIL, WARN or INFO line.
+upbox_compile_once() {
+    if [ -f "$MODDIR/$UPBOX_COMPILE_STAMP" ]; then
+        echo "INFO: already compiled for this module install"
+        return 0
+    fi
+    case "$upbox_status_pm_path" in
+        *"$UPBOX_PRIV_APP"*) ;;
+        *)
+            echo "WARN: not compiled, $UPBOX_PACKAGE does not run from $UPBOX_PRIV_APP"
+            return 0
+            ;;
+    esac
+    upbox_attempts=0
+    if [ -f "$MODDIR/$UPBOX_COMPILE_ATTEMPTS" ]; then
+        read -r upbox_attempts <"$MODDIR/$UPBOX_COMPILE_ATTEMPTS"
+        case "$upbox_attempts" in
+            '' | *[!0-9]*) upbox_attempts=$UPBOX_COMPILE_MAX_ATTEMPTS ;;
+        esac
+    fi
+    if [ "$upbox_attempts" -ge "$UPBOX_COMPILE_MAX_ATTEMPTS" ]; then
+        echo "WARN: not compiled, gave up after $UPBOX_COMPILE_MAX_ATTEMPTS attempts for this module install"
+        return 0
+    fi
+    upbox_attempts=$((upbox_attempts + 1))
+    # Without this counter a failing compile would run on every boot.
+    if ! echo "$upbox_attempts" >"$MODDIR/$UPBOX_COMPILE_ATTEMPTS"; then
+        echo "FAIL: not compiled, could not write $MODDIR/$UPBOX_COMPILE_ATTEMPTS"
+        return 1
+    fi
+    upbox_output=$(pm compile -m speed -f "$UPBOX_PACKAGE" 2>&1)
+    upbox_result=$?
+    if [ "$upbox_result" -ne 0 ] || ! printf '%s\n' "$upbox_output" | grep -q '^Success'; then
+        echo "FAIL: compile attempt $upbox_attempts of $UPBOX_COMPILE_MAX_ATTEMPTS (exit $upbox_result):" \
+            "$(printf '%s' "$upbox_output" | tr '\n' ' ')"
+        return 1
+    fi
+    date >"$MODDIR/$UPBOX_COMPILE_STAMP"
+    echo "PASS: compiled $UPBOX_PACKAGE, dexopt status=$(upbox_dexopt_status)"
 }
 
 # Probe the device without changing package, permission or overlay state.

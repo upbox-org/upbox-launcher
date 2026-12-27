@@ -2,7 +2,8 @@
 # Late-start service script for the upbox_recents KernelSU-Next module.
 # Disables a leftover legacy fabricated overlay after boot when the static
 # overlay is mounted, probes the live device state, appends results to
-# upbox-recents.log and refreshes module.prop description=.
+# upbox-recents.log and refreshes module.prop description=. Compiles Wobblechair
+# in the background once per module install.
 
 MODDIR=${0%/*}
 # shellcheck source=/dev/null
@@ -39,3 +40,5 @@ if ! upbox_status_tis_ready; then
     upbox_probe_status
 fi
 upbox_log_status "$LOG"
+
+upbox_compile_once >>"$LOG" 2>&1 &

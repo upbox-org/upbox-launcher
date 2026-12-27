@@ -35,6 +35,13 @@ These failure modes were observed on Dennis's Fairphone 6 (Android 16 / iodeOS):
   that can lose Wobblechair data. Back up Wobblechair first, then run
   `su -c 'pm uninstall-system-updates app.lawnchair.upbox'` and reboot. `verify-device.sh` checks
   `codePath` and the package paths.
+- **Old version after a module update.** PackageManager keeps parsed manifests in
+  `/data/system/package_cache/*/Wobblechair-*` and reuses an entry while the package directory is
+  older than the cache file. The module carries fixed 1980 mtimes, so after an update Android kept
+  reporting the old version and ignored new manifest entries. On the first boot after a module
+  install `post-fs-data.sh` deletes only the entries of `Wobblechair` and `QuickSwitchOverlay`.
+- **Update not compiled.** Android does not compile a replaced system app at boot, so Wobblechair ran
+  with the status `run-from-apk-fallback`. `service.sh` compiles it once per module install.
 - **`[x] xyz.paphonb.quickswitch.overlay` is our static overlay.**
   `overlay-src/AndroidManifest.xml` keeps the historical package name
   `xyz.paphonb.quickswitch.overlay` for the RRO compiled into this module. When
@@ -75,12 +82,31 @@ These failure modes were observed on Dennis's Fairphone 6 (Android 16 / iodeOS):
   and legacy overlay states, and `TouchInteractionService` (`isDefaultHome` and
   `homeAndOverviewSame`), log the results to `upbox-recents.log`, and refresh `module.prop`
   `description=`.
+- Refreshes the package cache and compiles Wobblechair once per module install, see
+  [First boot after an install](#first-boot-after-an-install).
 - Ships `status.sh`, a shared POSIX sh helper that safely replaces `description=` in
   `$MODDIR/module.prop` using a temporary file and atomic rename while preserving every other key,
   probes the live device state, and formats the status lines.
 - Ships executable `action.sh` for KernelSU Next's module Action button. It is non-destructive,
   prints the exact overlay, permission, `pm path`, `codePath`, `UPDATED_SYSTEM_APP`,
   `TouchInteractionService` and legacy overlay state, and refreshes `module.prop` `description=`.
+
+### First boot after an install
+
+A module install replaces the whole module directory. Two stamp files in
+`/data/adb/modules/upbox_recents` therefore mark work that is needed only once per install. Every step
+writes one line to `upbox-recents.log`, and none of them can stop the boot.
+
+| Step | Script | Stamp | Log line |
+| --- | --- | --- | --- |
+| Delete `Wobblechair-*` and `QuickSwitchOverlay-*` in `/data/system/package_cache/*/`, before Android starts and also with the kill switch present | `post-fs-data.sh` | `.package-cache-refreshed` | `PASS: package cache refreshed, 2 entries deleted` |
+| `pm compile -m speed -f app.lawnchair.upbox` in the background after `sys.boot_completed=1` | `service.sh` | `.compiled` | `PASS: compiled app.lawnchair.upbox, dexopt status=speed` |
+
+Later boots log `INFO: package cache already refreshed for this module install` and
+`INFO: already compiled for this module install`. A failed step logs `FAIL`, writes no stamp and runs
+again on the next boot; the compile stops after three attempts per install
+(`.compile-attempts`). While a `/data/app` update shadow is active the compile is skipped with `WARN`.
+To repeat a step, delete its stamp and reboot.
 
 ### Live status and Action button
 
@@ -355,7 +381,7 @@ without changing it:
 ANDROID_SERIAL=<serial> ./scripts/device-check.sh
 ```
 
-It prints `PASS`, `FAIL`, `SKIP` or `MANUAL` lines and exits 0 only when no check reports `FAIL`:
+It prints `PASS`, `FAIL`, `WARN`, `SKIP` or `MANUAL` lines and exits 0 only when no check reports `FAIL`:
 
 - device reachable through adb;
 - `ksud` present and reachable through root (on the AOSP emulator without KernelSU-Next this is
@@ -363,13 +389,18 @@ It prints `PASS`, `FAIL`, `SKIP` or `MANUAL` lines and exits 0 only when no chec
 - `/data/adb/modules/upbox_recents` exists with no `disable` file and no
   `/data/local/tmp/upbox-recents-off` kill switch;
 - `module.prop` `version=v<versionName>` and `versionCode=<versionCode>` match the installed
-  `app.lawnchair.upbox` package;
+  `app.lawnchair.upbox` package; on a mismatch the check prints the likely cause and the command that
+  deletes the stale package cache entries:
+  `adb shell "su -c 'rm -f /data/system/package_cache/*/Wobblechair-* /data/system/package_cache/*/QuickSwitchOverlay-*'"`,
+  followed by a reboot;
+- the dexopt status is compiled (`speed` or `speed-profile`), otherwise `WARN`; right after a module
+  install the compile can still be running;
 - `dumpsys package app.lawnchair.upbox` reports a `codePath` under `/system_ext` and no
   `UPDATED_SYSTEM_APP` flag;
 - `cmd overlay lookup android android:string/config_recentsComponentName` returns
   `app.lawnchair.upbox/com.android.quickstep.RecentsActivity`;
 - `dumpsys package app.lawnchair.upbox` contains `MANAGE_ACTIVITY_TASKS: granted=true`;
-- `/data/adb/modules/upbox_recents/upbox-recents.log` contains `PASS`;
+- `/data/adb/modules/upbox_recents/upbox-recents.log` contains `PASS: overlay mounted`;
 - `logcat -b crash -d` has no `app.lawnchair.upbox` entry since boot;
 - KernelSU-Next `Umount modules` is OFF for `app.lawnchair.upbox`, read with the documented
   `ksud profile get app.lawnchair.upbox` command (prints JSON with `non_root.umount_modules`). If
@@ -386,14 +417,18 @@ Run [`scripts/device-install.sh`](../../../scripts/device-install.sh) with a mod
 ```bash
 ./scripts/device-install.sh out/upbox-recents-ksu-module.zip
 ./scripts/device-install.sh out/upbox-recents-ksu-module.zip --rollback out/upbox-recents-old.zip
+./scripts/device-install.sh out/upbox-recents-ksu-module.zip --rollback out/upbox-recents-old.zip \
+    --data ~/wobblechair-backups/<date>/app-data.tar
 ```
 
 The script shows its plan and asks `y/N` before changing anything:
 
 1. Backs up `/data/data/app.lawnchair.upbox` (`databases`, `shared_prefs`, `files`) with root tar
    to `~/wobblechair-backups/<date>/` on the host. The directory also gets `manifest.txt`,
-   `app-data.tar` and `app-data.tar.sha256`. The script refuses any backup path inside the
-   repository.
+   `app-data.tar` and `app-data.tar.sha256`. `manifest.txt` records the mode, the installed zip, the
+   version the data belongs to (`previous_version`, `previous_version_code`) and the device serial.
+   The script refuses any backup path inside the repository, and it stops when the phone was not
+   unlocked since the last boot, because the app data is still encrypted then.
 2. Removes a stale `/data/local/tmp/upbox-recents-off` kill switch.
 3. If a `/data/app` update shadow is detected (`pm path` under `/data/app/` or
    `UPDATED_SYSTEM_APP`), asks separately before running
@@ -401,15 +436,29 @@ The script shows its plan and asks `y/N` before changing anything:
 4. Pushes the zip to `/data/local/tmp/upbox-recents-install.zip` and runs
    `ksud module install /data/local/tmp/upbox-recents-install.zip`. On the emulator without
    KernelSU-Next this step prints `SKIP`.
-5. Reboots and waits for `sys.boot_completed=1`.
-6. Prints the KernelSU-Next profile reset reminder with
+5. Deletes the package cache entries of Wobblechair and `QuickSwitchOverlay`. Current modules do this
+   themselves on the next boot, older rollback zips do not.
+6. Reboots and waits for `sys.boot_completed=1`.
+7. Prints the KernelSU-Next profile reset reminder with
    `adb shell monkey -p com.rifsxd.ksunext -c android.intent.category.LAUNCHER 1` and the
    `Superuser > Wobblechair > Custom > Umount modules` fix path.
-7. Runs `scripts/device-check.sh` and returns its exit status.
+8. Runs `scripts/device-check.sh` and returns its exit status.
 
 With `--rollback <old.zip>`, `<old.zip>` is installed instead of the positional `<module.zip>`
-through the same steps. After the reboot the script asks separately `y/N` before restoring the
-backup taken during this run; without explicit confirmation the backup is left on the host only.
+through the same steps, and compiled by the script if that module version does not do it itself.
+The plan names the backup that will be offered for the app data:
+
+- It is the newest backup that was made before an install or upgrade (`mode=install`) and whose data
+  is not newer than `<old.zip>`. Backups of other devices, backups made by a rollback and damaged
+  archives are ignored. Manifests written before `previous_version_code` existed are judged by the
+  version of the backup before them; the plan then shows `inferred` or `data version unknown`.
+- `--data <app-data.tar>` selects a backup yourself.
+- Without a matching backup the app data stays as it is.
+
+After the reboot the script asks separately `y/N`, waits for the first unlock and replaces
+`databases`, `shared_prefs` and `files` completely, so nothing written by the newer version is left
+over. Wobblechair is stopped during the swap, and owner and SELinux labels are fixed. The backup of
+the newer data made in step 1 always stays on the host.
 
 ### Emulator test path
 
@@ -443,6 +492,8 @@ adb shell su -c reboot
 ```
 
 Alternatively use KernelSU-Next Manager to install `out/upbox-recents-ksu-module.zip` as an update.
+On the first boot the module makes Android read the new version and compiles it in the background, see
+[First boot after an install](#first-boot-after-an-install).
 The builder refreshes the overlay, priv-app APK, permissions XML, hidden-API whitelist and
 APK-derived `module.prop` `version`/`versionCode` from the new APK, so QuickSwitch does not need to
 be reinstalled or rerun. Reinstalling the module also runs
@@ -522,17 +573,18 @@ guide at <https://kernelsu.org/guide/rescue-from-bootloop.html> for the underlyi
 | Path | Purpose |
 | --- | --- |
 | [module.prop](module.prop) | Module id `upbox_recents`, name, author and description; `build-module.sh` derives the packaged `version=v<versionName>` and `versionCode=<versionCode>` from the bundled Wobblechair APK without modifying this tracked file, and `description=` is refreshed at runtime with the live status. |
-| [post-fs-data.sh](post-fs-data.sh) | Tmpfs bind mount for `/product/overlay`, SELinux context copy, kill switch, logging and early `[SKIP]`/`[ERR]` status update. |
+| [post-fs-data.sh](post-fs-data.sh) | Package cache refresh once per install, tmpfs bind mount for `/product/overlay`, SELinux context copy, kill switch, logging and early `[SKIP]`/`[ERR]` status update. |
 | [customize.sh](customize.sh) | Install-time checks: sets script modes (`0755` action/post-fs-data/service, `0644` status), clears stale kill switch, warns about `quickswitch` and `/data/app/` `UPDATED_SYSTEM_APP` shadow. |
-| [service.sh](service.sh) | Late-start script that disables the legacy fabricated overlay after boot, probes live state, logs results and refreshes `module.prop` `description=`. |
+| [service.sh](service.sh) | Late-start script that disables the legacy fabricated overlay after boot, probes live state, logs results, refreshes `module.prop` `description=` and compiles Wobblechair once per install. |
 | [action.sh](action.sh) | Executable KernelSU Next Action button handler: non-destructive status report for overlay, permission, `pm path`, `TouchInteractionService` and legacy overlay, plus `module.prop` refresh. |
-| [status.sh](status.sh) | Shared POSIX sh helper for atomic `module.prop` `description=` updates, live probes and status formatting. |
+| [status.sh](status.sh) | Shared POSIX sh helper for atomic `module.prop` `description=` updates, live probes, status formatting and the once-per-install package cache and compile steps. |
 | [verify-device.sh](verify-device.sh) | Host adb verification script for log, kill switch, mount, permission, overlays, `codePath`, `TouchInteractionService`, Action button files, dynamic `module.prop` status and optional APK SHA-256 plus `module.prop` version/versionCode match. |
 | [overlay-src/AndroidManifest.xml](overlay-src/AndroidManifest.xml) | Static RRO manifest targeting `android` with priority `9999` and package `xyz.paphonb.quickswitch.overlay`. |
 | [overlay-src/res/values/config.xml](overlay-src/res/values/config.xml) | `config_recentsComponentName` resource value. |
 | [build-module.sh](build-module.sh) | Reproducible module builder, APK `versionName`/`versionCode` derivation into `module.prop` and PASS/FAIL checks. |
-| [scripts/device-check.sh](../../../scripts/device-check.sh) | Read-only host health check with PASS/FAIL/SKIP/MANUAL lines, ksud-only SKIP on the emulator and exit 0 only without FAIL. |
-| [scripts/device-install.sh](../../../scripts/device-install.sh) | Guided host install, upgrade and rollback with host backup, shadow prompt, ksud install, reboot wait, profile reminder and explicit restore confirmation. |
+| [scripts/device-check.sh](../../../scripts/device-check.sh) | Read-only host health check with PASS/FAIL/WARN/SKIP/MANUAL lines, ksud-only SKIP on the emulator and exit 0 only without FAIL. |
+| [scripts/device-install.sh](../../../scripts/device-install.sh) | Guided host install, upgrade and rollback with host backup, shadow prompt, ksud install, reboot wait, profile reminder and explicit restore of the app data from before the upgrade. |
+| [scripts/test-module-update.sh](../../../scripts/test-module-update.sh) | Stub tests for the per-install stamps, the health check hints, the backup choice and the restore; part of `scripts/test.sh`. |
 | [README.md](README.md) | This document. |
 
 The generated `out/upbox-recents-ksu-module.zip` and `out/upbox-recents-overlay.keystore` are

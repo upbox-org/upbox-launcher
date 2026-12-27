@@ -9,7 +9,7 @@ usage() {
     cat <<'EOF'
 Usage: scripts/test.sh [gradle arguments]
 
-Runs the release-version shell tests and then the plain-JVM tests in
+Runs the release-version and module-update shell tests and then the plain-JVM tests in
 work/upbox/tests. They cover the badge preference
 defaults, the SharedPreferences-key round trip, reset and the image downscale
 sizing, plus all 13 gesture recognizer states ported from Fugueti Launcher.
@@ -29,6 +29,7 @@ python3 "$ROOT_DIR/scripts/check-strings.py"
 
 "$ROOT_DIR/scripts/patch-stats.sh"
 "$ROOT_DIR/scripts/test-release-version.sh"
+"$ROOT_DIR/scripts/test-module-update.sh"
 
 [[ -d $WORK_DIR/upbox/tests ]] ||
     fail "work/upbox/tests is missing; run scripts/apply.sh first"

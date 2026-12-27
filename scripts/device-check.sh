@@ -10,6 +10,7 @@ MODULE_DIR="/data/adb/modules/$MODULE_ID"
 MODULE_PROP="$MODULE_DIR/module.prop"
 MODULE_LOG="$MODULE_DIR/upbox-recents.log"
 KILL_SWITCH=/data/local/tmp/upbox-recents-off
+PACKAGE_CACHE=/data/system/package_cache
 PROFILE_MENU="KernelSU-Next Manager: Superuser > Wobblechair > Custom > Umount modules (OFF)"
 
 failures=0
@@ -21,8 +22,8 @@ Usage: scripts/device-check.sh
 Read-only Wobblechair health check for one authorized adb device.
 Set ANDROID_SERIAL to select a device when more than one is connected.
 
-Prints PASS, FAIL, SKIP or MANUAL lines and exits 0 only when no check
-reported FAIL.
+Prints PASS, FAIL, WARN, SKIP or MANUAL lines and exits 0 only when no check
+reported FAIL. WARN marks a state that works but should be looked at.
 EOF
 }
 
@@ -46,6 +47,7 @@ fail_check() {
     say "FAIL: $*"
     failures=$((failures + 1))
 }
+warn_check() { say "WARN: $*"; }
 skip_check() { say "SKIP: $*"; }
 manual_check() { say "MANUAL: $*"; }
 
@@ -149,6 +151,20 @@ pkg_version_name=$(printf '%s\n' "$pkg_dump" |
     sed -n 's/.*versionName=\([^[:space:]]*\).*/\1/p' | head -n1)
 pkg_version_code=$(printf '%s\n' "$pkg_dump" |
     sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' | head -n1)
+code_path=$(printf '%s\n' "$pkg_dump" |
+    sed -n 's/.*codePath=\([^[:space:]]*\).*/\1/p' | head -n1)
+
+print_version_mismatch_help() {
+    local adb_hint="adb${ANDROID_SERIAL:+ -s $ANDROID_SERIAL}"
+    if [[ $code_path != /system_ext/* ]]; then
+        say "  Likely cause: Android runs ${code_path:-no installed copy} instead of the module copy, see the codePath check below."
+        return
+    fi
+    say "  Likely cause: PackageManager reused a stale entry in $PACKAGE_CACHE, or the phone was not rebooted since the module install."
+    say "  Delete only the Wobblechair and QuickSwitchOverlay entries, then reboot:"
+    say "    $adb_hint shell \"su -c 'rm -f $PACKAGE_CACHE/*/Wobblechair-* $PACKAGE_CACHE/*/QuickSwitchOverlay-*'\""
+    say "    $adb_hint reboot"
+}
 
 if ((module_checks_skipped == 1)); then
     skip_check "module.prop version match with installed $PACKAGE skipped (needs KernelSU-Next module; emulator)"
@@ -167,12 +183,11 @@ else
         pass "module.prop version=$module_version versionCode=$module_version_code matches installed versionName=$pkg_version_name versionCode=$pkg_version_code"
     else
         fail_check "module.prop version=${module_version:-missing} versionCode=${module_version_code:-missing} does not match installed versionName=${pkg_version_name:-missing} versionCode=${pkg_version_code:-missing}"
+        print_version_mismatch_help
     fi
 fi
 
 # Active codePath under /system_ext and no UPDATED_SYSTEM_APP shadow flag.
-code_path=$(printf '%s\n' "$pkg_dump" |
-    sed -n 's/.*codePath=\([^[:space:]]*\).*/\1/p' | head -n1)
 if [[ $code_path == /system_ext/* ]]; then
     pass "codePath is under /system_ext: $code_path"
 else
@@ -184,6 +199,18 @@ if grep -Fq 'UPDATED_SYSTEM_APP' <<<"$pkg_dump"; then
 else
     pass "dumpsys package has no UPDATED_SYSTEM_APP flag"
 fi
+
+# Dexopt status: the module compiles once in the background after an install.
+dexopt_status=$(adb_cmd shell dumpsys package dexopt 2>/dev/null | tr -d '\r' |
+    sed -n "/^ *\\[$PACKAGE\\]\$/,/status=/s/.*\\[status=\\([^]]*\\)\\].*/\\1/p" | head -n1 || true)
+case $dexopt_status in
+    speed | speed-profile | everything | everything-profile)
+        pass "dexopt status is $dexopt_status (compiled)"
+        ;;
+    *)
+        warn_check "dexopt status is ${dexopt_status:-unknown} (not compiled); right after a module install wait a few minutes, otherwise run: adb${ANDROID_SERIAL:+ -s $ANDROID_SERIAL} shell pm compile -m speed -f $PACKAGE"
+        ;;
+esac
 
 # Boot-time static overlay supplies config_recentsComponentName.
 recents_component=$(adb_cmd shell cmd overlay lookup android \
@@ -214,15 +241,15 @@ else
     fail_check "android.permission.SYSTEM_APPLICATION_OVERLAY: granted=true missing for $PACKAGE"
 fi
 
-# Module boot log recorded at least one PASS line.
+# Module boot log recorded the overlay mount.
 if ((module_checks_skipped == 1)); then
     skip_check "module log PASS check skipped (needs KernelSU-Next module; emulator)"
 else
     module_log=$(root_shell "cat $MODULE_LOG" || true)
-    if grep -q 'PASS' <<<"$module_log"; then
-        pass "module log contains PASS: $MODULE_LOG"
+    if grep -Fq 'PASS: overlay mounted' <<<"$module_log"; then
+        pass "module log contains 'PASS: overlay mounted': $MODULE_LOG"
     else
-        fail_check "module log does not contain PASS: $MODULE_LOG"
+        fail_check "module log does not contain 'PASS: overlay mounted': $MODULE_LOG"
     fi
 fi
 
@@ -246,7 +273,7 @@ if ((ksud_available == 0)); then
         manual_check "KernelSU-Next Umount modules state unavailable without ksud; set $PROFILE_MENU"
     fi
 else
-    profile_json=$(root_shell "ksud profile get $PACKAGE" || true)
+    profile_json=$(root_shell "$ksud_path profile get $PACKAGE" || true)
     umount_modules=$(printf '%s\n' "$profile_json" |
         sed -n 's/.*"umount_modules"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' |
         head -n1)
