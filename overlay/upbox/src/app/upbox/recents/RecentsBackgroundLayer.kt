@@ -8,10 +8,10 @@ import android.graphics.Shader
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
-import android.widget.FrameLayout
 import android.widget.ImageView
 import app.lawnchair.preferences.PreferenceManager
 import app.upbox.recents.model.RecentsBackgroundConfig
@@ -397,9 +397,14 @@ internal class RecentsBackgroundLayer(
         }
         if (imageView.parent != null) return
         val index = parent.indexOfChild(scrimView).takeIf { it >= 0 } ?: parent.childCount
-        val params = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
+        // The drag layer adds the system bar insets as margins to every child that
+        // does not ignore them, which leaves strips of the home wallpaper visible.
+        val params = RecentsDragLayerLayout.create(
+            parent = parent,
+            width = ViewGroup.LayoutParams.MATCH_PARENT,
+            height = ViewGroup.LayoutParams.MATCH_PARENT,
+            gravity = Gravity.NO_GRAVITY,
+            ignoreInsets = true,
         )
         parent.addView(imageView, index, params)
         lifecycle.onImageViewAttached()

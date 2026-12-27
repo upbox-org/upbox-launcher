@@ -13,6 +13,7 @@ import app.upbox.recents.model.RecentsErgonomicsConfig
 import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsOneHandedMode
 import app.upbox.recents.model.RecentsOneHandedPolicy
+import app.upbox.recents.model.RecentsRotatedChromePolicy
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
@@ -190,10 +191,11 @@ object RecentsOneHanded {
                 applyOffset(view, 0f)
                 return
             }
-            val oneHandedActive = RecentsOneHandedPolicy.isActive(
-                config.oneHandedMode,
-                systemOneHandedActive,
-            )
+            // Rotated content pages along the vertical launcher axis, so an offset
+            // would push the cards sideways and away from the live app surface.
+            val rotation = RecentsChromeLayout.rotationOf(view.pagedOrientationHandler)
+            val oneHandedActive = RecentsRotatedChromePolicy.allowsOneHandedOffset(rotation) &&
+                RecentsOneHandedPolicy.isActive(config.oneHandedMode, systemOneHandedActive)
             if (!oneHandedActive) {
                 applyOffset(view, 0f)
                 return

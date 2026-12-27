@@ -205,13 +205,13 @@ configure_launcher() {
         printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>\n" \
             >"$prefs_file"
     fi
-    python3 - "$prefs_file" "$mode" "$style" "$search" "$strip" <<'PY'
+    python3 - "$prefs_file" "$mode" "$style" "$search" "$strip" "${RECENTS_IMAGE:-false}" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 path = Path(sys.argv[1])
-mode, style, search, strip = sys.argv[2:6]
+mode, style, search, strip, image = sys.argv[2:7]
 tree = ET.parse(path)
 root = tree.getroot()
 keys = {
@@ -228,6 +228,13 @@ keys = {
     "upbox_recents_mini_grid_card_scale_pct",
     "upbox_recents_one_handed_mode",
     "upbox_recents_swipe_down_action",
+    "upbox_recents_custom_image_enabled",
+    "upbox_recents_bg_filename",
+    "upbox_recents_bg_version",
+    "upbox_recents_custom_blur_enabled",
+    "upbox_recents_blur_strength",
+    "pref_recentsTranslucentBackground",
+    "pref_recentTranslucentBackgroundAlpha",
 }
 for element in list(root):
     if element.get("name") in keys:
@@ -251,6 +258,18 @@ add_bool("upbox_recents_show_gpu_load", "false")
 add_bool("upbox_recents_show_icon_strip", strip)
 add_bool("upbox_recents_show_search_and_sort", search)
 add_string("upbox_recents_view_mode", mode)
+if image == "true":
+    # Custom image without scrim and blur, so its exact colour is visible.
+    add_bool("upbox_recents_custom_image_enabled", "true")
+    add_string("upbox_recents_bg_filename", "solid.png")
+    add_bool("upbox_recents_custom_blur_enabled", "true")
+    add_bool("pref_recentsTranslucentBackground", "true")
+    for kind, name, value in (
+        ("long", "upbox_recents_bg_version", "1"),
+        ("int", "upbox_recents_blur_strength", "0"),
+        ("float", "pref_recentTranslucentBackgroundAlpha", "0.0"),
+    ):
+        ET.SubElement(root, kind, {"name": name, "value": value})
 tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
     adb_timeout 30 push "$prefs_file" "$PREFS_DEVICE" >/dev/null ||
@@ -782,6 +801,173 @@ run_alignment_matrix() {
     pass "alignment matrix passed: no extras, every info bar style, search, strip and all chrome"
 }
 
+# Solid colours for the full-screen checks: home wallpaper and Recents image.
+WALLPAPER_COLOR=FF00FF
+IMAGE_COLOR=00C800
+# Body colours of the dummy cards p001 to p003, their action bar and dark text.
+CARD_COLORS=(71bfef ba8eee 3b5ded 336699 1f1b1c)
+IMAGE_DEVICE="/data/data/$PACKAGE/files/upbox_recents_bg.webp"
+CHROME_CHECK="$ROOT_DIR/scripts/recents_chrome_check.py"
+
+chrome_check() {
+    # chrome_check <label> <command> <args...>: counts a failure, never exits.
+    local label=$1 output
+    shift
+    if output=$(PYTHONDONTWRITEBYTECODE=1 python3 "$CHROME_CHECK" "$@"); then
+        pass "$label ($output)"
+    else
+        printf 'FAIL: %s (%s)\n' "$label" "$output" >&2
+        FULLSCREEN_FAILURES=$((FULLSCREEN_FAILURES + 1))
+    fi
+}
+
+set_rotation() {
+    # The lock only survives the next app start when an app is in front.
+    adb_timeout 20 shell "cmd window user-rotation lock $1" >/dev/null 2>&1 ||
+        fail "could not lock the display rotation to $1"
+    sleep 2
+}
+
+display_size() {
+    adb_timeout 20 shell dumpsys window displays 2>/dev/null | tr -d '\r' |
+        sed -n 's/.* cur=\([0-9]*\)x\([0-9]*\).*/\1 \2/p' | head -n1
+}
+
+clear_app_tasks() {
+    local id
+    for id in $(adb_timeout 20 shell dumpsys activity recents 2>/dev/null | tr -d '\r' |
+        grep 'Recent #' | grep -v type=home |
+        sed -n 's/.*Task{[^ ]* #\([0-9]*\) .*/\1/p'); do
+        adb_timeout 20 shell am stack remove "$id" >/dev/null 2>&1 || true
+    done
+}
+
+start_dummy() {
+    local package="org.upbox.dummy.$1"
+    adb_timeout 30 shell am start -W -n "$package/org.upbox.dummy.DummyActivity" \
+        >/dev/null 2>&1 || fail "could not launch dummy app $package"
+    wait_for_prefix "$package/" 20 || fail "dummy app $package did not reach the foreground"
+    sleep 1
+}
+
+prepare_solid_colors() {
+    # Magenta home wallpaper, green Recents image, no scrim and no blur. The
+    # image is square, so CENTER_CROP cannot hide a view that is too short.
+    local apk image="$SHOT_DIR/solid.png" owner
+    apk=$(bash "$ROOT_DIR/scripts/build-wallpaper-dummy.sh" 2>/dev/null | tail -n1) ||
+        fail "could not build the wallpaper dummy app"
+    adb_timeout 120 install -r "$apk" >/dev/null || fail "could not install $apk"
+    adb_timeout 30 shell "am start -W -n org.upbox.dummy.wallpaper/.ColorActivity \
+        --es color '#$WALLPAPER_COLOR'" >/dev/null || fail "could not set the wallpaper"
+    sleep 3
+    python3 "$CHROME_CHECK" solid "$image" "$IMAGE_COLOR" 1200x1200 >/dev/null
+    owner=$(adb_timeout 20 shell "stat -c '%u:%g' '$PREFS_DEVICE'" | tr -d '\r')
+    adb_timeout 30 push "$image" "$IMAGE_DEVICE" >/dev/null || fail "could not push the image"
+    adb_timeout 20 shell "chown $owner '$IMAGE_DEVICE'; chmod 600 '$IMAGE_DEVICE'
+        restorecon '$IMAGE_DEVICE'" >/dev/null 2>&1 || true
+}
+
+restore_wallpaper() {
+    # Later screenshot comparisons expect the default wallpaper and its colours.
+    adb_timeout 30 shell am start -W -n org.upbox.dummy.wallpaper/.ColorActivity \
+        --es color default >/dev/null 2>&1 || warn "could not restore the default wallpaper"
+    sleep 3
+    adb_timeout 20 shell "rm -f '$IMAGE_DEVICE'" >/dev/null 2>&1 || true
+    adb_timeout 60 uninstall org.upbox.dummy.wallpaper >/dev/null 2>&1 || true
+}
+
+open_overview_now() {
+    # Swipe up in the current display orientation, with two retries.
+    local app=$1 label=$2 width height attempt
+    for attempt in 1 2 3; do
+        read -r width height <<<"$(display_size)"
+        adb_timeout 30 shell input swipe $((width / 2)) $((height - 20)) \
+            $((width / 2)) $((height * 80 / 100)) 8000 >/dev/null ||
+            fail "$label: input swipe failed"
+        sleep 3
+        if [[ $(ui_xml) == *':id/task_view_single"'* ]]; then
+            return 0
+        fi
+        warn "$label: swipe $attempt did not open Overview"
+        start_dummy "$app"
+    done
+    report_overview_failure "$label"
+}
+
+capture_state() {
+    # Screenshot, UI hierarchy and window list of one state.
+    screencap "$1.png"
+    ui_xml >"$1.xml"
+    adb_timeout 30 shell dumpsys window windows >"$1.win" 2>/dev/null || true
+}
+
+run_fullscreen_checks() {
+    local rotation base extras info strip search bars count label
+    FULLSCREEN_FAILURES=0
+    say "==> full-screen background and bar placement in portrait and landscape"
+    trap restore_wallpaper EXIT
+    prepare_solid_colors
+
+    RECENTS_IMAGE=true configure_launcher standard - false false
+    for rotation in 0 1 3; do
+        clear_app_tasks
+        start_dummy p001
+        set_rotation "$rotation"
+        open_overview_now p001 "Background rotation $rotation"
+        base="$SHOT_DIR/background-r$rotation"
+        capture_state "$base"
+        chrome_check "Background rotation $rotation: image reaches every screen edge" \
+            edges "$base.png" "$IMAGE_COLOR"
+        chrome_check "Background rotation $rotation: no home wallpaper in Recents" \
+            absent "$base.png" "$WALLPAPER_COLOR"
+        check_launcher_alive
+        adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null
+        wait_for_home 15 || fail "Background rotation $rotation: Home did not open"
+        screencap "$base-home.png"
+        chrome_check "Background rotation $rotation: no image on Home" \
+            absent "$base-home.png" "$IMAGE_COLOR"
+    done
+
+    for extras in none strip all; do
+        info=- strip=false search=false bars=none count=0
+        [[ $extras == strip ]] && strip=true bars=strip count=1
+        [[ $extras == all ]] &&
+            info=dashboard_mini strip=true search=true bars=search,info,strip count=2
+        RECENTS_IMAGE=true configure_launcher standard "$info" "$search" "$strip"
+        # Landscape first: the first Recents after a launcher start is rotated, and
+        # nothing of it may remain in the portrait layout.
+        for rotation in 1 3 0; do
+            label="Bars $extras rotation $rotation"
+            start_dummy p002
+            set_rotation "$rotation"
+            start_dummy p003
+            start_dummy p001
+            open_overview_now p001 "$label"
+            base="$SHOT_DIR/bars-$extras-r$rotation"
+            capture_state "$base"
+            if [[ $rotation == 0 ]]; then
+                chrome_check "$label: bars are clear of the cards" \
+                    overlap "$base.xml" "$base.win" "$bars"
+            else
+                chrome_check "$label: bars are clear of the cards, search hidden" \
+                    blobs "$base.png" "$base.win" "$IMAGE_COLOR" "$count" "${CARD_COLORS[@]}"
+            fi
+            chrome_check "$label: no home wallpaper in Recents" \
+                absent "$base.png" "$WALLPAPER_COLOR"
+            check_launcher_alive
+        done
+    done
+    start_dummy p001
+    set_rotation 0
+    configure_launcher standard - false false
+    restore_wallpaper
+    trap - EXIT
+    if ((FULLSCREEN_FAILURES > 0)); then
+        fail "full-screen checks failed: $FULLSCREEN_FAILURES check(s)"
+    fi
+    pass "full-screen checks passed: background edges and bars in portrait, landscape and seascape"
+}
+
 cmd_smoke() {
     setup_tools
     if [[ ! -d ${SDK_DIR}/platform-tools ]]; then
@@ -825,6 +1011,10 @@ cmd_smoke() {
     home_end_y=$((height / 4))
     if [[ ${1:-} == alignment ]]; then
         run_alignment_matrix "$x" "$start_y" "$overview_end_y" "$home_end_y"
+        return 0
+    fi
+    if [[ ${1:-} == fullscreen ]]; then
+        run_fullscreen_checks
         return 0
     fi
 
@@ -896,14 +1086,16 @@ cmd_smoke() {
     run_scenario back-to-standard "Back to Standard layout" "$x" "$start_y" "$overview_end_y" "$home_end_y"
     pass "configuration matrix passed: info styles, search, strip, all layout styles and Standard reset"
     run_alignment_matrix "$x" "$start_y" "$overview_end_y" "$home_end_y"
+    run_fullscreen_checks
 }
 
 case "${1:-}" in
 smoke | "") cmd_smoke ;;
 alignment) cmd_smoke alignment ;;
+fullscreen) cmd_smoke fullscreen ;;
 help | -h | --help)
     cat <<'EOF'
-usage: scripts/emu-recents-smoke.sh [alignment]
+usage: scripts/emu-recents-smoke.sh [alignment|fullscreen]
 
 Runs the gesture-navigation smoke test on the running upbox-recents AVD
 after scripts/emu-recents.sh setup. It opens Settings, swipes up to
@@ -916,8 +1108,15 @@ The alignment matrix launches two dummy apps, swipes to Overview and
 compares the running app's live tile with the visible neighbour task card
 for no extras, every info bar style, search, strip and all chrome combined
 (top edge, height and, when visible, width within 2 px). Pass `alignment`
-to run only that matrix. Screenshots go to out/emu-recents/.
-The dummy apps org.upbox.dummy.p001 and p002 must be installed.
+to run only that matrix.
+The full-screen checks set a solid magenta home wallpaper and a solid green
+Recents image. In portrait, landscape and seascape the first and last five
+pixel rows and columns must show the image and Home must not show it. With no
+extras, the icon strip and all extras the bars must stay on screen and clear
+of the cards, and the search bar must be hidden while the content is rotated.
+Pass `fullscreen` to run only these checks. They reset the home wallpaper of
+the AVD to the default at the end. Screenshots go to out/emu-recents/.
+The dummy apps org.upbox.dummy.p001, p002 and p003 must be installed.
 EOF
     ;;
 *)

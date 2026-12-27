@@ -8,8 +8,13 @@ import android.view.View
 import android.view.ViewGroup
 import app.upbox.recents.model.RecentsChromeGeometry
 import app.upbox.recents.model.RecentsChromeMetrics
+import app.upbox.recents.model.RecentsContentRotation
+import app.upbox.recents.model.RecentsRotatedChrome
+import app.upbox.recents.model.RecentsRotatedChromePolicy
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.R
+import com.android.launcher3.util.DisplayController
+import com.android.quickstep.orientation.RecentsPagedOrientationHandler
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
 import java.lang.ref.WeakReference
@@ -81,9 +86,38 @@ object RecentsChromeLayout {
      * phone taskbar clearance. BaseContainerInterface.calculateTaskSize calls
      * this once for every consumer, so the RecentsView layout, TaskViewSimulator
      * live tile, swipe lengths and shelf tracking all share the same rect.
+     *
+     * Content that is rotated for a landscape app has no search bar and carries
+     * the other bars along the long display edges, so only that axis is fitted.
      */
     @JvmStatic
-    fun adjustTaskRect(context: Context, dp: DeviceProfile, outRect: Rect) {
+    fun adjustTaskRect(
+        context: Context,
+        dp: DeviceProfile,
+        outRect: Rect,
+        orientationHandler: RecentsPagedOrientationHandler,
+    ) {
+        if (rotationOf(orientationHandler).isRotated) {
+            val rotated = RecentsRotatedChromePolicy.fitTaskRect(
+                leftPx = outRect.left,
+                topPx = outRect.top,
+                rightPx = outRect.right,
+                bottomPx = outRect.bottom,
+                chrome = rotatedChrome(
+                    context,
+                    dp,
+                    orientationHandler,
+                    dp.deviceProperties.widthPx,
+                ),
+            )
+            outRect.set(
+                rotated.finalLeftPx,
+                rotated.finalTopPx,
+                rotated.finalRightPx,
+                rotated.finalBottomPx,
+            )
+            return
+        }
         val appContext = context.applicationContext
         val config = RecentsViewPrefs.get(appContext).snapshot()
         val power = RecentsPowerPrefs.get(appContext).snapshot()
@@ -109,6 +143,62 @@ object RecentsChromeLayout {
             fit.finalTopPx,
             fit.finalRightPx,
             fit.finalBottomPx,
+        )
+    }
+
+    @JvmStatic
+    fun rotationOf(orientationHandler: RecentsPagedOrientationHandler?): RecentsContentRotation =
+        if (orientationHandler == null) {
+            RecentsContentRotation.NATURAL
+        } else {
+            RecentsRotatedChromePolicy.rotationFor(
+                orientationHandler.isLayoutNaturalToLauncher,
+                orientationHandler.degreesRotated,
+            )
+        }
+
+    /** Bar positions for the current content of [view], or null while it is upright. */
+    @JvmStatic
+    fun rotatedChromeFor(view: RecentsView<*, *>, launcherWidthPx: Int): RecentsRotatedChrome? {
+        val handler = view.pagedOrientationHandler ?: return null
+        if (!rotationOf(handler).isRotated || launcherWidthPx <= 0) return null
+        val dp = runCatching {
+            val c: RecentsViewContainer = RecentsViewContainer.containerFromContext(view.context)
+            c.deviceProfile
+        }.getOrNull()
+        return rotatedChrome(view.context, dp, handler, launcherWidthPx)
+    }
+
+    private fun rotatedChrome(
+        context: Context,
+        dp: DeviceProfile?,
+        orientationHandler: RecentsPagedOrientationHandler,
+        launcherWidthPx: Int,
+    ): RecentsRotatedChrome {
+        val rotation = rotationOf(orientationHandler)
+        val power = RecentsPowerPrefs.get(context.applicationContext).snapshot()
+        val density = context.resources.displayMetrics.density
+        // System bar insets of the rotated display, seen from the launcher layout.
+        val insets = Rect()
+        runCatching {
+            DisplayController.INSTANCE.get(context).info.currentBounds
+                ?.getOrNull(orientationHandler.rotation)
+                ?.let { orientationHandler.rotateInsets(it.insets, insets) }
+        }
+        val topIsLeft = rotation == RecentsContentRotation.SEASCAPE
+        val taskbarClearance = dp?.let { RecentsActionBarLayout.phoneTaskbarClearancePx(it) } ?: 0
+        return RecentsRotatedChromePolicy.layout(
+            rotation = rotation,
+            launcherWidthPx = launcherWidthPx,
+            displayTopInsetPx = if (topIsLeft) insets.left else insets.right,
+            displayBottomInsetPx = maxOf(
+                if (topIsLeft) insets.right else insets.left,
+                taskbarClearance,
+            ),
+            density = density,
+            showInfoBar = power.showInfoBar,
+            infoBarHeightPx = RecentsChromeGeometry.infoBarHeightPx(power.infoBarStyle, density),
+            showIconStrip = power.showIconStrip,
         )
     }
 
@@ -288,11 +378,37 @@ object RecentsChromeLayout {
             val actions = actionsRef.get() ?: container?.actionsView
             val parent = actions?.parent as? ViewGroup ?: container?.dragLayer ?: return
             val insets = RecentsIconStrip.insetRect(parent)
-            RecentsInfoBar.updatePlacement(actions, insets.top)
+            RecentsInfoBar.updatePlacement(actions, insets.top, view)
             if (layoutRefreshNeeded) {
                 layoutRefreshNeeded = false
                 setInsetsFromCurrentProfile()
             }
+            refreshActionBarPosition(view, container)
+        }
+
+        /**
+         * RecentsView hands the task size to the action bar only with new insets.
+         * When those arrive while the content is rotated, the bar would keep the
+         * rotated task bottom and cover the card once the content is upright.
+         */
+        private fun refreshActionBarPosition(
+            view: RecentsView<*, *>,
+            container: RecentsViewContainer?,
+        ) {
+            val actions = container?.actionsView ?: return
+            val dp = container.deviceProfile
+            val taskSize = view.lastComputedTaskSize
+            val current = actions.findViewById<View>(R.id.action_buttons)
+                ?.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+            val stale = RecentsRotatedChromePolicy.isActionBarStale(
+                rotation = rotationOf(view.pagedOrientationHandler),
+                isTablet = dp.deviceProperties.isTablet,
+                taskSizeKnown = !taskSize.isEmpty,
+                currentBottomMarginPx = current.bottomMargin,
+                expectedBottomMarginPx =
+                    RecentsActionBarLayout.bottomMarginPxForTask(dp, taskSize.bottom),
+            )
+            if (stale) actions.updateDimension(dp, taskSize)
         }
     }
 }

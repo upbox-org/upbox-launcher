@@ -1,8 +1,10 @@
 package app.upbox.recents
 
 import android.app.Activity
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -10,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.util.Size
 import android.view.Gravity
 import android.view.View
 import android.view.Window
@@ -49,6 +52,7 @@ internal class RecentsSearchWindow(
     interface Callbacks {
         fun onSearchWindowFocusChanged(hasFocus: Boolean)
         fun onSearchWindowFallback()
+        fun onDisplayConfigurationChanged()
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -90,7 +94,28 @@ internal class RecentsSearchWindow(
     val usesOverlayWindow: Boolean
         get() = host == RecentsSearchHost.OVERLAY_WINDOW
 
+    /** Follows the display, which can turn while the launcher window stays unchanged. */
+    private val displayCallbacks = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            mainHandler.post { if (bound) callbacks.onDisplayConfigurationChanged() }
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = Unit
+    }
+
+    /** Current display size, or an empty size when it is unknown. */
+    fun displaySize(): Size = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        runCatching {
+            val bounds = windowManager.maximumWindowMetrics.bounds
+            Size(bounds.width(), bounds.height())
+        }.getOrDefault(Size(0, 0))
+    } else {
+        Size(0, 0)
+    }
+
     fun bind() {
+        if (!bound) windowContext.registerComponentCallbacks(displayCallbacks)
         bound = true
         generation++
     }
@@ -230,6 +255,7 @@ internal class RecentsSearchWindow(
     }
 
     fun unbind() {
+        if (bound) windowContext.unregisterComponentCallbacks(displayCallbacks)
         bound = false
         restoreFocus()
         val token = ++generation

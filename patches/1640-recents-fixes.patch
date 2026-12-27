@@ -54,7 +54,7 @@ index 0c7fbcc40e..01a6faccbb 100644
 @@ -294,3 +294,4 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
                      orientationHandler);
          }
-+        app.upbox.recents.RecentsChromeLayout.adjustTaskRect(context, dp, outRect); // upbox: adjust once for every caller
++        app.upbox.recents.RecentsChromeLayout.adjustTaskRect(context, dp, outRect, orientationHandler); // upbox: adjust once for every caller
      }
 diff --git a/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java b/quickstep/src/com/android/quickstep/util/TaskCornerRadius.java
 index b929ebbe5c..fe4d7f65ff 100644

@@ -12,6 +12,7 @@ import android.widget.FrameLayout
 import app.lawnchair.util.TaskUtilLockState
 import app.upbox.recents.model.CpuStatSample
 import app.upbox.recents.model.RecentsChromeGeometry
+import app.upbox.recents.model.RecentsContentRotation
 import app.upbox.recents.model.RecentsInfoBarPolicy
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
@@ -255,20 +256,30 @@ object RecentsInfoBar {
         snapshot.forEach { (host, _) -> scheduleRefresh(host) }
     }
 
-    /** Updates the info bar top margin from the shared chrome geometry source. */
+    /**
+     * Updates the info bar position from the shared chrome geometry source. It
+     * follows the content of [view] to the upper display edge while rotated.
+     */
     @JvmStatic
-    fun updatePlacement(host: View?, statusBarInsetPx: Int) {
+    fun updatePlacement(host: View?, statusBarInsetPx: Int, view: RecentsView<*, *>) {
         val holder = findHolder(host ?: return) ?: return
         val pill = holder.pill
-        val lp = pill.layoutParams as? FrameLayout.LayoutParams ?: return
         val top = RecentsChromeGeometry.infoBarTopPx(
             statusBarInsetPx,
             pill.resources.displayMetrics.density,
         )
-        if (lp.topMargin != top) {
-            lp.topMargin = top
-            pill.layoutParams = lp
-        }
+        val chrome = RecentsChromeLayout.rotatedChromeFor(view, (pill.parent as? View)?.width ?: 0)
+        RecentsDragLayerLayout.placeBar(
+            bar = pill,
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+            margins = Rect(0, top, 0, 0),
+            rotation = if (chrome == null) {
+                RecentsContentRotation.NATURAL
+            } else {
+                RecentsChromeLayout.rotationOf(view.pagedOrientationHandler)
+            },
+            centerXPx = chrome?.infoBarCenterXPx ?: 0f,
+        )
     }
 
     /** Measured info bar height in pixels, or 0 before first layout. */

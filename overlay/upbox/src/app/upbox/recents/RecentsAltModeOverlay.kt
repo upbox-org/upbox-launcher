@@ -29,6 +29,7 @@ import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsOverlayActivationPolicy
 import app.upbox.recents.model.RecentsQueryItem
 import app.upbox.recents.model.RecentsQueryPolicy
+import app.upbox.recents.model.RecentsRotatedChromePolicy
 import app.upbox.recents.model.RecentsSortOrder
 import app.upbox.recents.model.RecentsViewConfig
 import app.upbox.recents.model.RecentsViewMode
@@ -199,6 +200,10 @@ object RecentsAltModeOverlay {
                 }
 
                 override fun onSearchWindowFallback() {
+                    scheduleRefresh(rebuildEntries = false, geometry = true)
+                }
+
+                override fun onDisplayConfigurationChanged() {
                     scheduleRefresh(rebuildEntries = false, geometry = true)
                 }
             },
@@ -621,7 +626,18 @@ object RecentsAltModeOverlay {
             val latest = prefs.snapshot()
             if (latest != config) config = latest
             val active = windowVisible && progress > 0.001f && !launching
-            val searchVisible = active && config.showSearchAndSort
+            val rotation = RecentsChromeLayout.rotationOf(view.pagedOrientationHandler)
+            val searchVisible = active && RecentsRotatedChromePolicy.showSearchBar(
+                enabled = config.showSearchAndSort,
+                rotation = rotation,
+                windowMatchesDisplay = windowMatchesDisplay(),
+            )
+            if (active && rotation.isRotated && (query.isNotEmpty() || sessionSortActive)) {
+                // Without its bar a query or sort order could not be undone.
+                sessionSortActive = false
+                activeSort = config.defaultSortOrder
+                clearQueryField()
+            }
             val overlayActive = active && RecentsOverlayActivationPolicy.shouldShowOverlay(
                 progress = progress,
                 viewMode = config.viewMode,
@@ -692,6 +708,17 @@ object RecentsAltModeOverlay {
                 overlayHost.requestLayout()
                 searchBar.requestLayout()
             }
+        }
+
+        private fun windowMatchesDisplay(): Boolean {
+            val parent = overlayHost.parent as? View ?: return true
+            val display = searchWindow.displaySize()
+            return RecentsRotatedChromePolicy.windowMatchesDisplay(
+                windowWidthPx = parent.width,
+                windowHeightPx = parent.height,
+                displayWidthPx = display.width,
+                displayHeightPx = display.height,
+            )
         }
 
         private fun updateFade() {
@@ -839,7 +866,7 @@ object RecentsAltModeOverlay {
             val height = parent.height.takeIf { it > 0 } ?: hostContext.resources.displayMetrics.heightPixels
             val insets = runCatching { RecentsIconStrip.insetRect(parent) }.getOrDefault(Rect())
             val metrics = RecentsChromeLayout.metricsFor(hostContext, actions, parent)
-            RecentsInfoBar.updatePlacement(actions, insets.top)
+            RecentsInfoBar.updatePlacement(actions, insets.top, view)
             val searchTop = metrics.searchBarTopPx
             val searchHeight = RecentsChromeGeometry.searchBarHeightPx(density)
             val left = RecentsChromeGeometry.searchBarLeftPx(insets.left, density)
@@ -870,12 +897,19 @@ object RecentsAltModeOverlay {
                     }
                 }
             }
-            val contentTop = metrics.contentTopPx
-            val contentBottom = metrics.contentBottomPx
-            val padLeft = insets.left + dp(12f)
-            val padTop = contentTop
-            val padRight = insets.right + dp(12f)
-            val padBottom = (height - contentBottom).coerceAtLeast(0)
+            val rotated = RecentsChromeLayout.rotatedChromeFor(view, metricsWidth)
+            val padLeft = rotated?.contentLeftPx ?: (insets.left + dp(12f))
+            val padTop = if (rotated != null) insets.top + dp(12f) else metrics.contentTopPx
+            val padRight = if (rotated != null) {
+                metricsWidth - rotated.contentRightPx
+            } else {
+                insets.right + dp(12f)
+            }
+            val padBottom = if (rotated != null) {
+                insets.bottom + dp(12f)
+            } else {
+                (height - metrics.contentBottomPx).coerceAtLeast(0)
+            }
             if (overlayHost.paddingLeft != padLeft ||
                 overlayHost.paddingTop != padTop ||
                 overlayHost.paddingRight != padRight ||

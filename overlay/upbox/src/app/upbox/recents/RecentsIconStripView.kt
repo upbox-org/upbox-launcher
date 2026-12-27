@@ -13,8 +13,10 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import app.upbox.recents.model.RecentsContentRotation
 import app.upbox.recents.model.RecentsIconStripItem
 import app.upbox.recents.model.RecentsIconStripPolicy
+import app.upbox.recents.model.RecentsRotatedChromePolicy
 import com.android.launcher3.Insettable
 import com.android.launcher3.util.CancellableTask
 import com.android.quickstep.RecentsModel
@@ -47,6 +49,8 @@ class RecentsIconStripView @JvmOverloads constructor(
     private val lockDotPx = RecentsIconStripPolicy.lockDotPx(density)
 
     private val systemInsets = Rect()
+    private var contentRotation = RecentsContentRotation.NATURAL
+    private var rotatedCenterXPx = 0f
     private var entries: List<Entry> = emptyList()
     private var onEntryClick: (Entry) -> Unit = {}
     private var onEntryLongClick: (Entry, View) -> Unit = { _, _ -> }
@@ -92,23 +96,38 @@ class RecentsIconStripView @JvmOverloads constructor(
 
     override fun setInsets(insets: Rect) {
         systemInsets.set(insets)
-        val params = layoutParams as? android.view.ViewGroup.MarginLayoutParams
-        if (params != null) {
-            val bottom = RecentsIconStripPolicy.bottomMarginPx(density, insets.bottom)
-            if (params.leftMargin != insets.left ||
-                params.rightMargin != insets.right ||
-                params.bottomMargin != bottom
-            ) {
-                params.leftMargin = insets.left
-                params.rightMargin = insets.right
-                params.bottomMargin = bottom
-                layoutParams = params
-            }
-        }
+        applyPlacement()
         onInsetsChanged?.invoke()
     }
 
+    /** Moves the strip to the lower display edge while the content is rotated. */
+    fun setContentRotation(next: RecentsContentRotation, centerXPx: Float) {
+        contentRotation = next
+        rotatedCenterXPx = centerXPx
+        applyPlacement()
+    }
+
+    private fun applyPlacement() {
+        RecentsDragLayerLayout.placeBar(
+            bar = this,
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            margins = Rect(
+                RecentsRotatedChromePolicy.centeringMarginPx(systemInsets.left),
+                0,
+                RecentsRotatedChromePolicy.centeringMarginPx(systemInsets.right),
+                RecentsIconStripPolicy.bottomMarginPx(density, systemInsets.bottom),
+            ),
+            rotation = contentRotation,
+            centerXPx = rotatedCenterXPx,
+        )
+    }
+
+    /** Space along the strip: the launcher height once the content is rotated. */
     fun availableWidthPx(): Int {
+        if (contentRotation.isRotated) {
+            val parentHeight = (parent as? View)?.height ?: resources.displayMetrics.heightPixels
+            return (parentHeight - systemInsets.top - systemInsets.bottom).coerceAtLeast(0)
+        }
         val parentWidth = (parent as? View)?.width ?: resources.displayMetrics.widthPixels
         return (parentWidth - systemInsets.left - systemInsets.right).coerceAtLeast(0)
     }

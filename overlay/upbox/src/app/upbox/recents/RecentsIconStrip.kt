@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.lawnchair.util.TaskUtilLockState
+import app.upbox.recents.model.RecentsContentRotation
 import app.upbox.recents.model.RecentsIconStripItem
 import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsIconStripTask
@@ -346,8 +347,23 @@ object RecentsIconStrip {
             return false
         }
 
+        private fun updateContentRotation() {
+            val view = viewRef.get() ?: return
+            val parentWidth = (stripView.parent as? View)?.width ?: return
+            val chrome = RecentsChromeLayout.rotatedChromeFor(view, parentWidth)
+            if (chrome == null) {
+                stripView.setContentRotation(RecentsContentRotation.NATURAL, 0f)
+            } else {
+                stripView.setContentRotation(
+                    RecentsChromeLayout.rotationOf(view.pagedOrientationHandler),
+                    chrome.iconStripCenterXPx,
+                )
+            }
+        }
+
         private fun updateStripWidth() {
             if (stripView.parent == null) return
+            updateContentRotation()
             val width = RecentsIconStripPolicy.stripWidthPx(
                 itemCount = entries.size,
                 density = density,
