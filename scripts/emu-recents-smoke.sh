@@ -1031,17 +1031,26 @@ tap_node() {
 }
 
 sort_open() {
-    # Swipe up from the latest app until the sort chip is there.
+    # sort_open <label> [rest]: swipe up from the latest app until the sort chip is there,
+    # slowly, or the way people do it, with a finger that rests before it lifts
     local width height attempt
     read -r width height <<<"$(display_size)"
     for attempt in 1 2 3; do
-        adb_timeout 30 shell input swipe $((width / 2)) $((height - 20)) \
-            $((width / 2)) $((height * 80 / 100)) 8000 >/dev/null || fail "$1: input swipe failed"
-        sleep 2
-        dump_windows "$SHOT_DIR/sort-open.xml"
-        if grep -q 'Change sort order' "$SHOT_DIR/sort-open.xml"; then
-            return 0
+        if [[ ${2:-} == rest ]]; then
+            sort_drag $((width / 2)) $((height - 20)) $((width / 2)) $((height * 70 / 100))
+        else
+            adb_timeout 30 shell input swipe $((width / 2)) $((height - 20)) \
+                $((width / 2)) $((height * 80 / 100)) 8000 >/dev/null ||
+                fail "$1: input swipe failed"
         fi
+        # On the first visit after a restart of the launcher the bars take longer to appear.
+        for _ in 1 2; do
+            sleep 2
+            dump_windows "$SHOT_DIR/sort-open.xml"
+            if grep -q 'Change sort order' "$SHOT_DIR/sort-open.xml"; then
+                return 0
+            fi
+        done
         warn "$1: swipe $attempt did not open Recents"
         start_dummy "p${SORT_RECENT[0]}"
     done
@@ -1057,11 +1066,13 @@ sort_choose() {
 
 sort_check() {
     # sort_check <label> <view> <order> <app in the middle, - or covered> [search text]
+    # The screenshot is SORT_SHOT afterwards.
     local label=$1 view=$2 order=$3 centre=$4 base apps
     base="$SHOT_DIR/sort-$(tr -cs 'a-zA-Z0-9\n' '-' <<<"$label")"
     mapfile -t apps < <(sort_apps "$order" | sed 's/^/Upbox Dummy /')
     [[ $centre == - || $centre == covered ]] || centre="Upbox Dummy $centre"
-    screencap "$base.png"
+    SORT_SHOT="$base.png"
+    screencap "$SORT_SHOT"
     dump_windows "$base.xml"
     chrome_check "$label" order "$base.xml" "$view" "$order" "$centre" "${5:--}" "${apps[@]}"
 }
@@ -1074,6 +1085,47 @@ sort_check_equal() {
         printf 'FAIL: %s: %s, expected %s\n' "$1" "$2" "$3" >&2
         CHECK_FAILURES=$((CHECK_FAILURES + 1))
     fi
+}
+
+sort_view() {
+    # sort_view <layout>: how it draws its apps, for the order check
+    case $1 in
+    vertical_stack) echo stack ;;
+    mini_grid) echo grid ;;
+    *) echo cards ;;
+    esac
+}
+
+sort_check_live() {
+    # sort_check_live <label> <layout> <dump>: only the Standard row shows the running app
+    # live, the other layouts work with still images. In the last screenshot of the stack
+    # and the grid its window must not stick out beside the cards.
+    local want=0
+    [[ $2 == standard ]] && want=1
+    sort_check_equal "$1, live cards" "$(grep -c task_thumbnail_live_tile "$3" || true)" "$want"
+    [[ $(sort_view "$2") == cards ]] ||
+        chrome_check "$1, beside the cards" same "$SORT_SHOT" 100,1700 190,1700
+}
+
+sort_boxes() {
+    # sort_boxes <dump>: every app on screen with its place
+    grep -o 'content-desc="Upbox Dummy[^"]*"[^>]*bounds="[^"]*"' "$1" |
+        sed 's/content-desc="\([^"]*\)".*bounds="\([^"]*\)"/\1 \2/' | xargs
+}
+
+sort_toggle_grid() {
+    tap_node find content-desc '(Miniature grid on|Switch to miniature grid).*'
+    sleep 3
+}
+
+sort_turn() {
+    # sort_turn <upright, left or right>: hold the phone that way for its acceleration sensor
+    local gravity=0:9.81:0
+    [[ $1 == left ]] && gravity=9.81:0:0
+    [[ $1 == right ]] && gravity=-9.81:0:0
+    timeout 20 "$ADB" -s "$SERIAL" emu sensor set acceleration "$gravity" >/dev/null ||
+        fail "could not turn the emulator"
+    sleep 5
 }
 
 sort_check_tasks() {
@@ -1209,15 +1261,52 @@ run_sort_search() {
     adb_timeout 20 shell input keyevent KEYCODE_BACK >/dev/null
     sleep 2
     sort_check "$label, keyboard closed" "$view" "A to Z" "${SORT_RECENT[0]}"
+    dump_windows "$SHOT_DIR/sort-find.xml"
+    sort_check_live "$label, keyboard closed" "$1" "$SHOT_DIR/sort-find.xml"
     adb_timeout 20 shell input keyevent KEYCODE_BACK >/dev/null
     sort_check_left "$label"
 }
 
+run_sort_return() {
+    # run_sort_return <layout> <view>: the Grid chip used twice and the phone turned to both
+    # sides and back leave every card in its order, place and size
+    local label way boxes mode=$1 view=$2
+    adb_timeout 20 shell "settings put system accelerometer_rotation 1
+        cmd window user-rotation free" >/dev/null
+    trap 'sort_turn upright; set_rotation 0' EXIT
+    sort_turn upright
+    sort_open "$mode, Grid chip"
+    sort_choose "A to Z"
+    dump_windows "$SHOT_DIR/sort-find.xml"
+    boxes=$(sort_boxes "$SHOT_DIR/sort-find.xml")
+    for way in chip left right; do
+        label="$mode, turned $way and back"
+        if [[ $way == chip ]]; then
+            label="$mode, Grid chip used twice"
+            sort_toggle_grid
+            screencap "$SHOT_DIR/sort-$mode-chip.png"
+            sort_toggle_grid
+        else
+            sort_turn "$way"
+            screencap "$SHOT_DIR/sort-$mode-turned-$way.png"
+            sort_turn upright
+        fi
+        sort_check "$label" "$view" "A to Z" "${SORT_RECENT[0]}"
+        dump_windows "$SHOT_DIR/sort-find.xml"
+        sort_check_equal "$label, cards" "$(sort_boxes "$SHOT_DIR/sort-find.xml")" "$boxes"
+        # Turning the phone stops the running app, so only the Grid chip returns to a live card.
+        [[ $way != chip ]] || sort_check_live "$label" "$mode" "$SHOT_DIR/sort-find.xml"
+    done
+    trap - EXIT
+    set_rotation 0
+    adb_timeout 20 shell input keyevent KEYCODE_BACK >/dev/null
+    sort_check_left "$mode, turned"
+}
+
 run_sort_layout() {
     # Every order of one layout: what is shown, which app opens and which one closes.
-    local mode=$1 view=cards order label point
-    [[ $mode == vertical_stack ]] && view=stack
-    [[ $mode == mini_grid ]] && view=grid
+    local mode=$1 view order label point
+    view=$(sort_view "$mode")
     sort_prepare "$mode"
     for order in Recent "A to Z" "Locked first"; do
         label="$mode, $order"
@@ -1263,6 +1352,7 @@ run_sort_layout() {
         sort_start "$PICKED"
     done
     run_sort_search "$mode" "$view"
+    run_sort_return "$mode" "$view"
 
     # The default order is there as soon as Recents opens, also for a card that was tapped.
     label="$mode, A to Z by default"
@@ -1271,31 +1361,42 @@ run_sort_layout() {
     sort_open "$label"
     sort_check "$label" "$view" "A to Z" "${SORT_RECENT[0]}"
     sort_tap "$label" "A to Z" "$view"
-    sort_open "$label"
+    sort_open "$label" rest
     sort_check "$label, next visit" "$view" "A to Z" "${SORT_RECENT[0]}"
+
+    # The Recents key has no finger that could still move the row, which has a new card.
+    label="$mode, Recents key"
+    sort_pick "$label" "A to Z" "$view"
+    sort_swipe_away "$view" "$PICKED"
+    sort_forget "$PICKED"
+    sort_start "$PICKED"
+    adb_timeout 20 shell input keyevent KEYCODE_APP_SWITCH >/dev/null
+    sleep 4
+    sort_check "$label after a new app" "$view" "A to Z" "$PICKED"
     check_launcher_alive
 }
 
 run_sort_visits() {
-    # Ten visits in a row: each one starts with the default order and a live card.
-    local visit order label
-    local orders=("A to Z" "Locked first" Recent)
-    sort_prepare standard
+    # run_sort_visits <layout>: ten visits in a row, each one starts with the default order.
+    # The finger rests in every second swipe.
+    local mode=$1 view visit order label
+    local orders=("A to Z" "Locked first" Recent) swipes=(slow rest)
+    view=$(sort_view "$mode")
+    sort_prepare "$mode"
     for visit in $(seq 1 10); do
-        label="Visit $visit"
+        label="$mode, visit $visit"
         sort_start "${SORT_RECENT[2]}"
-        sort_open "$label"
-        sort_check "$label opened" cards Recent "${SORT_RECENT[0]}"
-        sort_check_equal "$label, live card" \
-            "$(grep -c task_thumbnail_live_tile "$SHOT_DIR/sort-open.xml" || true)" 1
+        sort_open "$label" "${swipes[visit % 2]}"
+        sort_check "$label opened" "$view" Recent "${SORT_RECENT[0]}"
+        sort_check_live "$label" "$mode" "$SHOT_DIR/sort-open.xml"
         order=${orders[visit % 3]}
         sort_choose "$order"
-        sort_check "$label $order" cards "$order" "${SORT_RECENT[0]}"
-        # Home, Back and an app follow each of the orders once.
+        sort_check "$label $order" "$view" "$order" "${SORT_RECENT[0]}"
+        # Home, Back and the running app follow each of the orders once.
         case $(((visit + visit / 3) % 3)) in
         0) adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null ;;
         1) adb_timeout 20 shell input keyevent KEYCODE_BACK >/dev/null ;;
-        2) adb_timeout 20 shell input tap 540 1300 >/dev/null ;;
+        2) tap_node find content-desc "Upbox Dummy ${SORT_RECENT[0]}" ;;
         esac
         sort_check_left "$label"
         check_launcher_alive
@@ -1309,13 +1410,13 @@ run_sort_checks() {
     CHECK_FAILURES=0
     for mode in $layouts; do
         run_sort_layout "$mode"
+        run_sort_visits "$mode"
     done
-    run_sort_visits
     configure_launcher standard - false false
     if ((CHECK_FAILURES > 0)); then
         fail "sort checks failed: $CHECK_FAILURES check(s)"
     fi
-    pass "sort checks passed: 3 orders and a default order in $layouts, then 10 visits"
+    pass "sort checks passed: 3 orders, a default order and 10 visits each in $layouts"
 }
 
 cmd_smoke() {
@@ -1473,11 +1574,14 @@ Pass `fullscreen` to run only these checks. They reset the home wallpaper of
 the AVD to the default at the end. Screenshots go to out/emu-recents/.
 The dummy apps org.upbox.dummy.p001, p002 and p003 must be installed.
 Pass `sort` to run only the sort order checks, which are not part of the full
-run because they take up to an hour. With six open apps, one of them locked,
+run because they take up to two hours. With six open apps, one of them locked,
 every layout is opened in every order of the sort menu: the layout stays, cards
 and icon strip follow the order, a tap opens and a swipe closes the right app,
-and the locked app stays.
-Ten more visits in a row must start with the default order and a live card.
+and the locked app stays. Using the Grid chip twice and turning the phone to both
+sides must leave the cards as they were. Ten more visits in a row must start with
+the default order, half of them after a swipe that rests before the finger lifts.
+In Standard the running app must be live, also after a cleared search. In the
+stack and the grid nothing of its window may be left beside the cards.
 SORT_LAYOUTS="standard carousel" limits the layouts. The dummy apps p001 to p006
 must be installed.
 EOF

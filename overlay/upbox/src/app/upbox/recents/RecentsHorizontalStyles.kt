@@ -10,6 +10,7 @@ import app.upbox.recents.model.RecentsViewConfig
 import app.upbox.recents.model.RecentsViewMode
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.TaskView
+import com.android.quickstep.views.UpboxRecentsViewHooks
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -72,9 +73,13 @@ object RecentsHorizontalStyles {
         reset(view)
     }
 
+    /** Applies the style again after RecentsView may have reset its cards. */
     @JvmStatic
     fun applyNow(view: RecentsView<*, *>) {
-        controllerFor(view)?.applyStyles()
+        controllerFor(view)?.run {
+            keepStillImage()
+            applyStyles()
+        }
     }
 
     @JvmStatic
@@ -159,6 +164,11 @@ object RecentsHorizontalStyles {
 
         fun resetSession() {
             screenshotRequested = false
+        }
+
+        /** RecentsView goes back to the live app with every reset, but that never tilts with its card. */
+        fun keepStillImage() {
+            if (screenshotRequested) viewRef.get()?.let(UpboxRecentsViewHooks::keepStillImage)
         }
 
         fun onProgress(progress: Float) {

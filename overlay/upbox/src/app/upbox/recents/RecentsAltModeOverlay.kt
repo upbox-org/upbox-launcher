@@ -629,14 +629,9 @@ object RecentsAltModeOverlay {
             // Only a new swipe gets here with a launch still pending, which is over by now.
             launching = false
             updateSession(next)
-            arrangeCards(
-                view,
-                if (fingerDown) {
-                    RecentsCardOrder.Focus.CURRENT_MID_SWIPE
-                } else {
-                    RecentsCardOrder.Focus.CURRENT
-                },
-            )
+            // The end of a swipe can come from a layout pass or a page scroll callback, where no
+            // card may move. The cards are in order by then, or else the refresh sorts them.
+            if (fingerDown) arrangeCards(view, RecentsCardOrder.Focus.CURRENT_MID_SWIPE)
             scheduleRefresh(rebuildEntries = true, geometry = false)
         }
 
@@ -670,9 +665,13 @@ object RecentsAltModeOverlay {
             )
         }
 
-        /** Brings the stock cards into the order of the visit. Never called in a layout pass. */
+        /** Brings the stock cards into the order of the visit, after a running layout pass. */
         private fun arrangeCards(view: RecentsView<*, *>, focus: RecentsCardOrder.Focus) {
             if (launching || view.isSplitSelectionActive) return
+            if (view.isInLayout) {
+                scheduleRefresh(rebuildEntries = true, geometry = false)
+                return
+            }
             // isBeingDraggedForDismissal is no help here: it stays set after any touch of a card.
             if (view.taskViews.any { it.isBeingDismissed }) {
                 // The next swipe sorts a closed row anyway.
@@ -785,6 +784,11 @@ object RecentsAltModeOverlay {
                     overlayRecycler.clearEntries()
                 }
                 updateEmptyState()
+                if (active && screenshotRequested && session.showsLiveApp) {
+                    // A cleared search leaves nothing behind, not even a still image.
+                    screenshotRequested = false
+                    UpboxRecentsViewHooks.resumeLiveTile(view)
+                }
             }
 
             val overlayMode = if (session.presentation == RecentsPresentation.VERTICAL_STACK) {
@@ -1112,7 +1116,8 @@ object RecentsAltModeOverlay {
                     child.visibility = View.INVISIBLE
                 }
             }
-            if (!liveTargetsHidden) {
+            // A swipe draws the running app itself until it ends, over anything set here before.
+            if (!liveTargetsHidden && view.enableDrawingLiveTile) {
                 liveTargetsHidden = true
                 updateLiveTargetsAlpha(view, 0f)
             }

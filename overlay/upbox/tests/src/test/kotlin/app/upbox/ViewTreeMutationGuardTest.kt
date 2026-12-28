@@ -13,11 +13,13 @@ import kotlin.test.fail
  * callback is running can shift an active child iteration and skip attaching
  * sibling views. Every such mutation must be deferred with post and guarded by
  * isAttachedToWindow. Sorting the Recents cards moves children as well, so
- * bringChildToFront and arrangeCards follow the same rule.
+ * bringChildToFront and arrangeCards follow the same rule. So does
+ * notifyDataSetChanged: a running layout pass drops the request for the next one,
+ * and the list keeps cards in their old size.
  */
 class ViewTreeMutationGuardTest {
     private val mutationCall = Regex(
-        """\b(addView|addViewInLayout|removeView|removeViewInLayout|removeAllViews|removeAllViewsInLayout|addOnAttachStateChangeListener|bringChildToFront|arrangeCards)\s*\(""",
+        """\b(addView|addViewInLayout|removeView|removeViewInLayout|removeAllViews|removeAllViewsInLayout|addOnAttachStateChangeListener|bringChildToFront|arrangeCards|notifyDataSetChanged)\s*\(""",
     )
 
     @Test
@@ -71,6 +73,37 @@ class ViewTreeMutationGuardTest {
         }
     }
 
+    @Test
+    fun `guard detects a list that is rebuilt within its own layout listener`() {
+        val direct = """
+            private fun onLayoutMetricsMaybeChanged() {
+                overlayAdapter.notifyDataSetChanged()
+            }
+        """.trimIndent()
+        val wrapped = """
+            private fun onLayoutMetricsMaybeChanged() {
+                post { overlayAdapter.notifyDataSetChanged() }
+            }
+        """.trimIndent()
+
+        assertTrue(findViolations(direct).size == 1, "a direct rebuild must be reported")
+        assertTrue(findViolations(wrapped).isEmpty(), "a posted rebuild must be allowed")
+    }
+
+    @Test
+    fun `the Recents cards wait for the end of a layout pass`() {
+        val overlay = workRoot().resolve("upbox/src/app/upbox/recents/RecentsAltModeOverlay.kt")
+        val code = maskCommentsAndStrings(overlay.readText())
+        val moves = Regex("""cardOrder\.arrange\(""").findAll(code).map { it.range.first }.toList()
+        assertTrue(moves.size == 1, "the cards must move in one place only, found ${moves.size}")
+        val method = code.lastIndexOf("private fun arrangeCards(", moves.single())
+        assertTrue(method >= 0, "arrangeCards must be that place")
+        assertTrue(
+            "view.isInLayout" in code.substring(method, moves.single()),
+            "arrangeCards must check for a running layout pass first",
+        )
+    }
+
     private data class Violation(
         val method: String,
         val call: String,
@@ -108,6 +141,7 @@ class ViewTreeMutationGuardTest {
         "onAttachedToWindow",
         "onDetachedFromWindow",
         "onLayout",
+        "onLayoutMetricsMaybeChanged",
         "onMeasure",
         "onDraw",
     )
@@ -160,7 +194,7 @@ class ViewTreeMutationGuardTest {
     }
 
     private fun isInsidePost(body: String, callOffset: Int): Boolean {
-        val postCall = Regex("""\.post\s*(\{|\(|\s*\{)""")
+        val postCall = Regex("""\bpost\s*(\{|\()""")
         for (match in postCall.findAll(body)) {
             val marker = match.groupValues[1]
             val markerOffset = body.indexOf(marker, match.range.first)

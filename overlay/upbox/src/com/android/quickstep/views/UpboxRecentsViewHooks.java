@@ -72,6 +72,25 @@ public final class UpboxRecentsViewHooks {
         }
     }
 
+    /**
+     * Shows the still image from the last switchToScreenshot again. RecentsView itself keeps
+     * working with a running app, which it still has to stop when the phone is turned.
+     */
+    public static void keepStillImage(RecentsView view) {
+        if (Flags.enableRefactorTaskThumbnail()) {
+            view.mRecentsViewModel.setRunningTaskShowScreenshot(true);
+        } else if (view.getRunningTaskView() != null) {
+            view.getRunningTaskView().setShouldShowScreenshot(true, null);
+        }
+    }
+
+    /** Shows the running app live again after a list that only had a still image of it. */
+    public static void resumeLiveTile(RecentsView view) {
+        if (view.mRecentsAnimationController != null && view.mEnableDrawingLiveTile) {
+            view.setRunningTaskViewShowScreenshot(false);
+        }
+    }
+
     public static void addStateListener(RecentsView view, StateManager.StateListener listener) {
         view.getStateManager().addStateListener(listener);
     }
@@ -99,7 +118,9 @@ public final class UpboxRecentsViewHooks {
      */
     public static void arrangeCards(
             RecentsView view, List<View> moved, View shown, TaskView first, boolean midSwipe) {
-        int fingerOffset = midSwipe
+        // Until its first layout a new row has no page position to compare the scroll with. The
+        // offset would stay for good after the Recents key, because no finger lifts and snaps.
+        int fingerOffset = midSwipe && view.isPageScrollsInitialized()
                 ? view.getPagedOrientationHandler().getPrimaryScroll(view)
                         - view.getScrollForPage(view.getNextPage())
                 : 0;

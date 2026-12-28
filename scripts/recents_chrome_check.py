@@ -7,6 +7,7 @@ Commands:
   edges PNG RRGGBB              first and last 5 rows and columns show this colour
   edges-free PNG RRGGBB         no pixel of those rows and columns shows this colour
   absent PNG RRGGBB             no pixel of the whole image shows this colour
+  same PNG X,Y X,Y              both points show the same colour
   overlap UI_XML WINDOWS STATE  the Recents bars stay on screen, clear of the cards,
                                 the action buttons and each other; STATE lists the bars that have to
                                 be visible: any of search,info,strip or none
@@ -20,9 +21,9 @@ Commands:
                                 (cards, stack or grid) and in no other way, the sort chip
                                 names CHIP, the icon strip lists the APPs in this order,
                                 the cards do so for all apps that contain QUERY (- for no
-                                search), and the icon of the card in the middle is marked,
-                                which is the app CENTRE (- for any app, covered while
-                                the keyboard hides the icon strip)
+                                search), one card stands exactly in the middle of the row and
+                                its icon is marked, which is the app CENTRE (- for any app,
+                                covered while the keyboard hides the icon strip)
   find UI_XML ATTRIBUTE REGEX   print the middle of the first node with this attribute
   find-last UI_XML ATTRIBUTE REGEX
                                 the same for the last one, which is the icon of an app
@@ -37,6 +38,7 @@ import zlib
 
 EDGE = 5
 TOLERANCE = 24
+CENTRE_TOLERANCE = 8
 CHIP_TEXT = "Change sort order. Current order: "
 
 
@@ -155,6 +157,14 @@ def cmd_absent(path, text):
     want = colour(text)
     hits = sum(near(row, x, bpp, want) for row in rows for x in range(0, width, 2))
     return hits == 0, "%dx%d #%s pixels: %d" % (width, height, text, hits)
+
+
+def cmd_same(path, *points):
+    _, _, bpp, rows = png_read(path)
+    places = [tuple(int(v) for v in point.split(",")) for point in points]
+    seen = [tuple(rows[y][x * bpp:x * bpp + 3]) for x, y in places]
+    return near(rows[places[0][1]], places[0][0], bpp, seen[1]), ", ".join(
+        "%s #%02x%02x%02x" % ((point,) + pixel) for point, pixel in zip(points, seen))
 
 
 def overlaps(a, b):
@@ -318,11 +328,12 @@ def cmd_order(xml_path, view, chip, centre, query, *apps):
     if not covered and [app for app, _, _ in strip] != list(apps):
         findings.append("icon strip %s, expected %s" % ([app for app, _, _ in strip], list(apps)))
     marked = [app for app, _, mark in strip if mark]
-    front = [app for app, box, _ in views.get("cards", []) if box[0] < middle < box[2]]
+    front = [app for app, box, _ in views.get("cards", [])
+             if abs(box[0] + box[2] - 2 * middle) <= CENTRE_TOLERANCE]
     if not covered and (len(marked) != 1 or centre not in ("-", marked[0])):
         findings.append("marked icon %s, expected %s" % (marked, centre))
-    if view == "cards" and not covered and front != marked:
-        findings.append("middle card %s, marked icon %s" % (front, marked))
+    if view == "cards" and (len(front) != 1 if covered else front != marked):
+        findings.append("card in the middle %s, marked icon %s" % (front or "none", marked))
     summary = "%s %s, chip %s, marked %s" % (view, cards, chips, marked)
     return not findings, "; ".join(findings + [summary])
 
@@ -343,6 +354,7 @@ def main(argv):
         "edges": (cmd_edges, 2),
         "edges-free": (lambda path, text: cmd_edges(path, text, True), 2),
         "absent": (cmd_absent, 2),
+        "same": (cmd_same, 3),
         "overlap": (cmd_overlap, 3),
         "blobs": (cmd_blobs, 5),
         "order": (cmd_order, 6),

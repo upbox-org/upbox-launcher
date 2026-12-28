@@ -390,12 +390,17 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
         })
     }
 
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        // The cards get their depth with their place. One frame later they would flash in full size.
+        updateStackDepth()
+    }
+
     fun entries(): List<RecentsAltEntry> = overlayAdapter.entries
 
     fun submit(newEntries: List<RecentsAltEntry>) {
         overlayAdapter.entries = newEntries
         overlayAdapter.notifyDataSetChanged()
-        post { updateStackDepth() }
     }
 
     /** Brings a card back whose app must stay open. */
@@ -462,7 +467,6 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
         }
         recomputeMetrics()
         overlayAdapter.notifyDataSetChanged()
-        post { updateStackDepth() }
     }
 
     private fun effectiveGridMode(): Boolean =
@@ -476,9 +480,9 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
                 val padBottom = (next.cardHeightPx - next.rowHeightPx).coerceAtLeast(0)
                 if (paddingBottom != padBottom) setPadding(paddingLeft, paddingTop, paddingRight, padBottom)
             }
-            overlayAdapter.notifyDataSetChanged()
+            // The running layout pass drops a request for the next one, which the cards need.
+            post { overlayAdapter.notifyDataSetChanged() }
         }
-        post { updateStackDepth() }
     }
 
     private fun recomputeMetrics() {

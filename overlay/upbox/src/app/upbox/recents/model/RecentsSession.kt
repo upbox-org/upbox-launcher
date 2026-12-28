@@ -49,6 +49,10 @@ data class RecentsSession(
             else -> RecentsPresentation.CARDS
         }
 
+    /** Only the stock row shows the running app live. All other views use a still image of it. */
+    val showsLiveApp: Boolean
+        get() = viewMode == RecentsViewMode.STANDARD && presentation == RecentsPresentation.CARDS
+
     /** Order of the apps on screen, which the sort chip names. */
     val shownOrder: RecentsSortOrder
         get() = chosenOrder ?: if (seenByRecency) RecentsSortOrder.RECENT else defaultOrder

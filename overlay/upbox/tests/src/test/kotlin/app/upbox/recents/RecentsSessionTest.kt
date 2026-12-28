@@ -50,6 +50,18 @@ class RecentsSessionTest {
     }
 
     @Test
+    fun `only the stock row shows the running app live, again after a search`() =
+        forEverySession { session ->
+            val standard = session.viewMode == RecentsViewMode.STANDARD
+            assertEquals(standard && session.query.isBlank(), session.showsLiveApp, "$session")
+            assertEquals(false, session.withQuery("maps").showsLiveApp)
+            assertEquals(standard, session.withQuery("maps").withQuery("").showsLiveApp)
+            for (order in RecentsSortOrder.entries) {
+                assertEquals(session.showsLiveApp, session.withOrder(order).showsLiveApp)
+            }
+        }
+
+    @Test
     fun `picking an order never changes the layout`() = forEverySession { session ->
         for (order in RecentsSortOrder.entries) {
             val sorted = session.withOrder(order)
