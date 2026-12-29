@@ -14,30 +14,34 @@ import kotlin.test.fail
 class RefactorAuditOtherRangesTest {
 
     @Test
-    fun `spring folder animation keeps per-item preview anchors scale and pivot`() {
+    fun `both folder animations hand stack and first app icons to their own motion`() {
+        // FolderMotionTest checks that this motion starts and ends exactly on the preview slots.
+        val springs = workSource("src/com/android/launcher3/folder/FolderSpringAnimatorSet.kt")
+        val springHook = springs.indexOf(
+            "val iconAnimData = UpboxFolder.stockIcons(folder, animatorSet, folderAnimData, iconAnimData)",
+        )
+        assertTrue(springHook >= 0, "spring animation must ask the overlay which icons stay stock")
+        assertTrue(
+            springs.indexOf("iconAnimData.forEach { addContentIconAnimators(") > springHook,
+            "stock icon springs must only get the icons that the overlay leaves to them",
+        )
+        val legacy = workSource("src/com/android/launcher3/folder/FolderAnimationManager.java")
+        val legacyHook = legacy.indexOf(
+            "if (UpboxFolder.animateLegacy(mFolder, a, mIsOpening, mDuration, xDistance, yDistance, " +
+                "mFolderOpenInterpolator)) return a;",
+        )
+        assertTrue(legacyHook >= 0, "animation without springs must ask the overlay as well")
+        assertTrue(
+            legacy.indexOf("addPreviewItemAnimators(a, ") > legacyHook,
+            "stock icon animators must be skipped for icons with their own motion",
+        )
+    }
+
+    @Test
+    fun `stock grid keeps the upstream icon springs`() {
         val source = workSource("src/com/android/launcher3/folder/IconAnimationData.kt")
-        val compute = source.indexOf(
-            "computeSpringParams(layoutRule, i, numItemsOnPage, page, mTmpParams)",
-        )
-        val scale = source.indexOf("val previewIconScale = mTmpParams.scale")
-        assertTrue(compute >= 0, "spring animation must compute the per-item preview anchor first")
-        assertTrue(scale > compute, "preview scale must come from the computed per-item placement")
-        assertFalse(
-            source.contains("layoutRule.scaleForItem(numItemsOnPage, page)"),
-            "spring animation must not use the page-wide scale for a single item",
-        )
-        assertTrue(
-            source.contains(
-                "val iconOffsetX = ((iconLayoutParams.width * folderAnimationData.folderScale - previewIconSize).toInt()) / 2",
-            ),
-            "preview offset must use the active preview placement size",
-        )
-        assertTrue(
-            source.contains(
-                "currentIcon.pivotY * (iconScale - folderAnimationData.folderScale)",
-            ),
-            "preview vertical anchor must include the pivot-center scale correction",
-        )
+        assertFalse(source.contains("upbox", ignoreCase = true), "Grid icon data must stay upstream")
+        assertTrue(source.contains("layoutRule.scaleForItem(numItemsOnPage, page)"))
     }
 
     @Test

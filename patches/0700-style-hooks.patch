@@ -225,7 +225,7 @@ index a3054c7add..996514438a 100644
          // Load the default font to use on notification dots
          Typeface typeface = null;
 diff --git a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
-index 97b58714be..97b81d82a9 100644
+index 97b58714be..6a6ccbc168 100644
 --- a/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 +++ b/src/com/android/launcher3/folder/ClippedFolderIconLayoutRule.java
 @@ -28,6 +28,7 @@ public class ClippedFolderIconLayoutRule {
@@ -241,14 +241,6 @@ index 97b58714be..97b81d82a9 100644
              params.update(transX, transY, totalScale);
          }
 +        if (UpboxFolder.apply(mId, index, curNumItems, params, mAvailableSpace, mIconSize, mBaselineIconScale, mIsRtl)) return params; // upbox:
-         return params;
-     }
- 
-@@ -121,6 +123,7 @@ public class ClippedFolderIconLayoutRule {
-         } else {
-             params.update(transX, transY, totalScale);
-         }
-+        if (page == 0 && UpboxFolder.apply(mId, index, numItemsInPage, params, mAvailableSpace, mIconSize, mBaselineIconScale, mIsRtl)) return params; // upbox:
          return params;
      }
  
@@ -294,7 +286,7 @@ index 6e958d7365..9bce14b452 100644
      }
  
 diff --git a/src/com/android/launcher3/folder/FolderAnimationManager.java b/src/com/android/launcher3/folder/FolderAnimationManager.java
-index ca37ad3bdd..ecc4d6f412 100644
+index ca37ad3bdd..851f3ec1ce 100644
 --- a/src/com/android/launcher3/folder/FolderAnimationManager.java
 +++ b/src/com/android/launcher3/folder/FolderAnimationManager.java
 @@ -243,7 +243,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
@@ -306,35 +298,6 @@ index ca37ad3bdd..ecc4d6f412 100644
          // Create reveal animator for the folder background
          play(a, shapeDelegate.createRevealAnimator(
                  mFolder, startRect, endRect, finalRadius, !mIsOpening));
-@@ -391,7 +391,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
-             cwc.setupLp(v);
- 
-             // Match scale of icons in the preview of the items on the first page.
--            float previewScale = rule.scaleForItem(numItemsInFirstPagePreview, 0);
-+            rule.computePreviewItemDrawingParams(i, numItemsInFirstPagePreview, mTmpParams); // upbox: per-item preview anchor and scale
-+            float previewScale = mTmpParams.scale; // upbox: active preview placement scale
-             float previewSize = rule.getIconSize() * previewScale;
-             float baseIconSize = getBubbleTextView(v).getIconSize();
-             float iconScale = previewSize / baseIconSize;
-@@ -402,16 +403,14 @@ public class FolderAnimationManager implements FolderAnimationCreator {
-             v.setScaleX(scale);
-             v.setScaleY(scale);
- 
--            // Match positions of the icons in the folder with their positions in the preview
--            rule.computePreviewItemDrawingParams(i, numItemsInFirstPagePreview, mTmpParams);
-             // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
-             // offset by the actual size.
--            int iconOffsetX = (int) ((vLp.width - baseIconSize) * iconScale) / 2;
-+            int iconOffsetX = (int) ((vLp.width * folderScale - previewSize) / 2); // upbox: per-item preview scale
- 
-             final int previewPosX =
-                     (int) ((mTmpParams.transX - iconOffsetX + previewItemOffsetX) / folderScale);
-             final float paddingTop = v.getPaddingTop() * iconScale;
--            final int previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop)
-+            final int previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop + v.getPivotY() * (iconScale - folderScale)) // upbox:
-                     / folderScale);
- 
-             final float xDistance = previewPosX - vLp.x;
 diff --git a/src/com/android/launcher3/folder/FolderIcon.java b/src/com/android/launcher3/folder/FolderIcon.java
 index e9d8b16937..7676e23ea6 100644
 --- a/src/com/android/launcher3/folder/FolderIcon.java
@@ -369,62 +332,6 @@ index e9d8b16937..7676e23ea6 100644
          if (visible) {
              mFolderName.setVisibility(VISIBLE);
          } else {
-diff --git a/src/com/android/launcher3/folder/IconAnimationData.kt b/src/com/android/launcher3/folder/IconAnimationData.kt
-index e1a37a0f3c..70e9a47016 100644
---- a/src/com/android/launcher3/folder/IconAnimationData.kt
-+++ b/src/com/android/launcher3/folder/IconAnimationData.kt
-@@ -73,8 +73,8 @@ data class IconAnimationData(
-                 iconLayoutParams.isLockedToGrid = true
-                 shortcutsAndWidgets?.setupLp(currentIcon)
- 
--                // Match scale of icons in the preview of the items on the first page.
--                val previewIconScale = layoutRule.scaleForItem(numItemsOnPage, page)
-+                UpboxFolder.computeSpringParams(layoutRule, i, numItemsOnPage, page, mTmpParams) // upbox: per-item preview anchor and scale
-+                val previewIconScale = mTmpParams.scale // upbox: use active preview placement scale
-                 val previewIconSize = layoutRule.iconSize * previewIconScale
-                 val baseIconSize = getBubbleTextView(currentIcon).iconSize.toFloat()
-                 val iconScale = previewIconSize / baseIconSize
-@@ -96,12 +96,9 @@ data class IconAnimationData(
-                     } else {
-                         numItemsOnPage
-                     }
--                // Match positions of the icons in the folder with their positions in the preview
--                layoutRule.computeSpringAnimationItemParams(i, pageLayoutCount, page, mTmpParams)
--
-                 // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
-                 // offset by the actual size.
--                val iconOffsetX = ((iconLayoutParams.width - baseIconSize) * iconScale).toInt() / 2
-+                val iconOffsetX = ((iconLayoutParams.width * folderAnimationData.folderScale - previewIconSize).toInt()) / 2 // upbox: per-item preview scale
- 
-                 // Calculate positions for each icon
-                 val iconPositionX =
-@@ -110,20 +107,22 @@ data class IconAnimationData(
-                         .toInt()
-                 val paddingTop = currentIcon.paddingTop * iconScale
-                 val iconPositionY =
--                    ((mTmpParams.transY + folderAnimationData.folderRadiusDifference - paddingTop) /
-+                    ((mTmpParams.transY + folderAnimationData.folderRadiusDifference - paddingTop + // upbox: pivot-center scale anchor
-+                        currentIcon.pivotY * (iconScale - folderAnimationData.folderScale)) / // upbox: pivot-center scale anchor
-                             folderAnimationData.folderScale)
-                         .toInt()
-                 val xDistance = (iconPositionX - iconLayoutParams.x).toFloat()
-                 val yDistance = (iconPositionY - iconLayoutParams.y).toFloat()
-+                val aligned = UpboxFolder.fit(folderAnimationData, folderIcon, currentIcon, i, numItemsOnPage, xDistance, yDistance, initialIconScale) // upbox:
- 
-                 iconDataList.add(
-                     IconAnimationData(
-                         icon = currentIcon,
-                         iconDelay = iconDelay,
-                         itemsInPreview = itemsInPreview,
--                        xDistance = xDistance,
--                        yDistance = yDistance,
--                        initialIconScale = initialIconScale,
-+                        xDistance = aligned[0], // upbox: aligned preview target
-+                        yDistance = aligned[1], // upbox: aligned preview target
-+                        initialIconScale = aligned[2], // upbox: aligned preview target
-                         isOpening = isOpening,
-                     )
-                 )
 diff --git a/src/com/android/launcher3/folder/PreviewBackground.java b/src/com/android/launcher3/folder/PreviewBackground.java
 index 41dac0e167..c3f33a30c7 100644
 --- a/src/com/android/launcher3/folder/PreviewBackground.java

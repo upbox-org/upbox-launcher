@@ -251,8 +251,13 @@ without a launcher restart:
   screen no longer duplicates **Folder shape** or **Icon background color**; it links to
   **Folder style** instead, and **General > Icon shape** is app-icon-only. The existing upstream
   opacity sliders remain on the Folders screen.
-  Folder close handoffs align the animated preview icons to the static closed preview for Stack and
-  First app only within one pixel. The folder notification badge, including its custom background,
+  Every preview style has its own open and close animation. **Grid** keeps the stock one. **Stack**
+  is dealt like a deck of cards: the icons leave the stack one after the other, front icon first,
+  and icons that the preview hides start covered under the rearmost card. In **First app only** the
+  first app moves into its place while the other icons come out from behind it and spread in all
+  directions, near icons first. Closing runs the same way back and ends exactly on the closed
+  preview. Both take as long as Grid, no matter how many icons the folder has, and follow the
+  folder speed setting. The folder notification badge, including its custom background,
   border and number, fades and scales with the folder open/close animation for Grid, Stack and
   First app only instead of popping in after the handoff.
   README screenshots are in `docs/screenshots/` (`home-dark.png`, `drawer-dark.png`,
@@ -317,11 +322,11 @@ imported into the missing folder icon background (with the preview opacity) and 
 background (with the folder background opacity); existing Wobblechair colors always win. The
 marker prevents a reset from migrating old values again. The pure-Kotlin model, migration, closed
 vs opened shape resolution, preview geometry, opened-shape radius/padding/reveal math, opened
-folder text contrast and badge shape math are tested by `StyleStoreTest` (26 JVM tests),
+folder text contrast and badge shape math are tested by `StyleStoreTest` (27 JVM tests),
 `FolderOpenGeometryTest` (4 JVM tests), `FolderOpenTextTest` (5 JVM tests) and
 `BadgeGeometryTest` (6 JVM tests). The preview tests cover hidden items beyond the active
-stack/first-app count, the enlarged stack scales, the folder open/close animation anchor
-coordinates, exact First app only final-frame scale equality without double scaling and the
+stack/first-app count and the enlarged stack scales. `FolderMotionTest` checks the open and close
+motion of Stack and First app only for 1 to 40 icons, and `FolderBadgeAnimationTest` checks the
 shared badge reveal/fade curve for Grid, Stack and First app only.
 
 ## Backup and restore

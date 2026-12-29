@@ -60,7 +60,7 @@ object OpenFolderReveal {
         fun applyProgress(progress: Float) {
             buildPath(progress, wrapper, startPath, targetPath, startSamples, targetSamples)
             clipTarget.setClipPath(wrapper)
-            StyleHooks.setFolderClipProgress(target, progress)
+            StyleHooks.setFolderClip(target, progress, wrapper)
         }
 
         val builder = PathAnimator(target, ::applyProgress)

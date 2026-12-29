@@ -598,7 +598,7 @@ class StyleStoreTest {
     }
 
     @Test
-    fun `open and close animation anchors use preview centers and valid positions`() {
+    fun `slots stay on the preview diagonal and drop anchors in its center`() {
         for (style in listOf(FolderPreviewStyle.STACK, FolderPreviewStyle.FIRST_APP)) {
             for (index in 0 until 4) {
                 val placement = assertNotNull(
@@ -611,20 +611,9 @@ class StyleStoreTest {
                         rtl = false,
                     ),
                 )
-                val anchor = assertNotNull(
-                    FolderPreviewLayout.animationAnchor(
-                        style = style,
-                        index = index,
-                        count = 4,
-                        availableSpace = 100f,
-                        intrinsicIconSize = 100f,
-                        rtl = false,
-                    ),
-                )
-                assertEquals(placement, anchor)
-                val centerX = anchor.transX + anchor.scale * 50f
-                val centerY = anchor.transY + anchor.scale * 50f
-                if (anchor.hidden) {
+                val centerX = placement.transX + placement.scale * 50f
+                val centerY = placement.transY + placement.scale * 50f
+                if (placement.hidden) {
                     assertEquals(50f, centerX, 0.001f)
                     assertEquals(50f, centerY, 0.001f)
                 } else {
@@ -634,16 +623,19 @@ class StyleStoreTest {
                 }
             }
         }
-        assertNull(
-            FolderPreviewLayout.animationAnchor(
-                style = FolderPreviewStyle.GRID,
-                index = 0,
-                count = 4,
-                availableSpace = 100f,
-                intrinsicIconSize = 100f,
-                rtl = false,
-            ),
-        )
+    }
+
+    @Test
+    fun `visible preview count matches the slots that are drawn`() {
+        for (style in listOf(FolderPreviewStyle.STACK, FolderPreviewStyle.FIRST_APP)) {
+            for (count in 1..4) {
+                val drawn = (0 until count).count { index ->
+                    val slot = FolderPreviewLayout.placement(style, index, count, 100f, 100f, false)
+                    !assertNotNull(slot).hidden
+                }
+                assertEquals(drawn, FolderPreviewLayout.visibleCount(style, count))
+            }
+        }
     }
 
     @Test

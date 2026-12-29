@@ -9,8 +9,8 @@ data class PreviewPlacement(
 )
 
 /**
- * upbox: geometry for the custom folder preview styles. The stock grid is handled by
- * ClippedFolderIconLayoutRule; stack and first-app-only return placements here.
+ * upbox: geometry of the closed folder icon for the custom preview styles. The stock grid is
+ * handled by ClippedFolderIconLayoutRule; stack and first-app-only return placements here.
  *
  * Sizes are fractions of the folder preview box so the result is independent of density.
  */
@@ -18,31 +18,17 @@ object FolderPreviewLayout {
     /** Static scale factor of the first-app-only preview icon inside the folder preview box. */
     const val FIRST_APP_SCALE_FACTOR = 0.78f
 
-    // Mirrors ClippedFolderIconLayoutRule.MIN_SCALE / MAX_SCALE so hidden items use the
-    // same preview scale as the stock open/close animation content transform.
+    // Mirrors ClippedFolderIconLayoutRule.MIN_SCALE / MAX_SCALE so items that are dropped into or
+    // move out of the hidden part of the preview keep the stock preview scale.
     private const val STOCK_PREVIEW_SCALE_MAX = 0.51f
     private const val STOCK_PREVIEW_SCALE_MIN = 0.44f
 
-    /**
-     * Folder open/close animation anchor for [index]: visible preview items keep their
-     * preview slot, while items hidden beyond the active preview count collapse to and
-     * expand from the folder icon center. Returns null for the stock grid.
-     */
-    fun animationAnchor(
-        style: FolderPreviewStyle,
-        index: Int,
-        count: Int,
-        availableSpace: Float,
-        intrinsicIconSize: Float,
-        rtl: Boolean,
-    ): PreviewPlacement? = placement(
-        style = style,
-        index = index,
-        count = count,
-        availableSpace = availableSpace,
-        intrinsicIconSize = intrinsicIconSize,
-        rtl = rtl,
-    )
+    /** Number of the first [count] preview items that [style] draws in the closed folder. */
+    fun visibleCount(style: FolderPreviewStyle, count: Int): Int = when (style) {
+        FolderPreviewStyle.GRID -> count.coerceAtLeast(0)
+        FolderPreviewStyle.FIRST_APP -> count.coerceIn(0, 1)
+        FolderPreviewStyle.STACK -> count.coerceIn(0, 3)
+    }
 
     fun placement(
         style: FolderPreviewStyle,
@@ -100,9 +86,9 @@ object FolderPreviewLayout {
     }
 
     /**
-     * Hidden preview items are not drawn in the closed folder icon. Their anchor is the
-     * folder icon center at the stock preview scale so folder open/close animations
-     * expand and collapse them from the center without moving to the top-left corner.
+     * Hidden preview items are not drawn in the closed folder icon. Drop and reorder transitions
+     * of the icon use its center at the stock preview scale for them. Opening and closing the
+     * folder does not use this anchor, see [FolderMotion].
      */
     private fun centeredHiddenPlacement(
         count: Int,

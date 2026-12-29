@@ -255,20 +255,20 @@ Together 8 changed lines (budget 10).
 
 | File | Lines | Content |
 | --- | --- | --- |
-| `LawnchairApp.kt` | 76 | installs the style prefs listener |
-| `LawnchairUtils.kt` | 220–222, 237–239 | folder icon/open folder color overrides for animations |
-| `PreviewBackground.java` | 279–282, 299–302, 387–392 | icon background color, shape, border |
-| `ClippedFolderIconLayoutRule.java` | 32–38, 100–106, 138–144 | per-folder preview id, stack/first-app preview and spring animation layout |
-| `FolderIcon.java` | 240–242, 710–722, 727–742, 746–750 | folder id for per-folder preview, badges, per-folder label visibility, badge overlay during folder open/close |
-| `BubbleTextView.java` | 945–950, 1205–1209, 1225–1232 | badges and dock/folder labels |
-| `PreviewItemManager.java` | 170, 210–213 | skip hidden stack/first-app preview items; subtle backdrop behind stacked preview icons |
-| `Folder.java` | 345, 376–378, 857, 989–996, 1141–1146, 2064–2067, 2078–2093, 2100–2116 | opened folder background/color/shape and text contrast, shape-aware padding, clip path and border; custom shape and animated border; animated badge overlay and handoff reveal |
-| `FolderAnimationManager.java` | 246–251, 253–257, 274–278, 404–479 | reveal clip morph into the configured opened shape and per-item preview scale/center anchors for the non-spring folder animation |
-| `FolderSpringAnimatorSet.kt` | 360–389, 487–491 | reveal clip morph into the configured opened shape and custom preview alpha/z-order hooks for the spring folder animation |
-| `FolderPagedView.java` | 288, 379 | animation state reset before recycling and opened-folder item text contrast |
-| `IconAnimationData.kt` | 76–79, 103, 112 | per-item preview scale/center anchors for the spring folder animation |
-| `ShapeDelegate.kt` | 298–300, 328–330, 358–360 | clip progress hooks for the animated border |
-| `PathShapeDelegate.kt` | 202–204, 227–229, 257–259 | clip progress hooks for path-shaped custom folder shapes |
+| `LawnchairApp.kt` | 77 | installs the style prefs listener |
+| `LawnchairUtils.kt` | 220, 235 | folder icon/open folder color overrides for animations |
+| `PreviewBackground.java` | 279, 295, 379 | icon background color, shape, border |
+| `ClippedFolderIconLayoutRule.java` | 31, 94 | per-folder preview id and stack/first-app preview layout |
+| `FolderIcon.java` | 240, 708, 711, 716-717, 734 | folder id for per-folder preview, badges, per-folder label visibility, badge overlay during folder open/close |
+| `BubbleTextView.java` | 928, 947, 1202, 1218 | badges, dock/folder labels and the Stack disc behind the icons of a moving folder |
+| `ShortcutAndWidgetContainer.java` | 218-219 | drawing order of the icons while a folder opens or closes |
+| `PreviewItemManager.java` | 170, 210 | skip hidden stack/first-app preview items; subtle backdrop behind stacked preview icons |
+| `Folder.java` | 345, 376, 855, 987, 1132, 2050, 2061-2076, 2081-2083 | opened folder background/color/shape and text contrast, shape-aware padding, clip path and border; custom shape and animated border; animated badge overlay and handoff reveal; separate clip for the icons and the footer of a moving folder |
+| `FolderAnimationManager.java` | 246-248, 265, 351 | reveal clip morph into the configured opened shape and the icon motion of Stack and First app only for the non-spring folder animation |
+| `FolderSpringAnimatorSet.kt` | 96, 361-365 | the same two hooks for the spring folder animation |
+| `FolderPagedView.java` | 378 | opened-folder item text contrast |
+| `ShapeDelegate.kt` | 297, 324, 351 | clip progress hooks for the animated border |
+| `PathShapeDelegate.kt` | 201, 223, 250 | clip progress hooks for path-shaped custom folder shapes |
 | `CustomizeDialog.kt` | 229–241 | **Icon settings** link in the app Customize sheet |
 | `LawnchairShortcut.kt` | 87 | **Customize folder** in the app-drawer folder menu |
 | `FolderLongPress.kt` | 55 | **Customize folder** entry in the folder menu |
@@ -280,26 +280,51 @@ Together 8 changed lines (budget 10).
 | `PreferenceRoutes.kt` | 161–172 | routes for both style screens and icon settings |
 | `PreferenceNavigation.kt` | 139–153 | registers both style screens and icon settings |
 
-Together 90 changed lines (styling range budget 150, lowered from 420 after moving logic into the overlay).
+Together 126 changed lines (styling range budget 165): `0700-style-hooks.patch` 75,
+`0710-folder-close-animation.patch` 14, `0711-folder-badge-animation.patch` 5 and
+`0720-folder-shape-text.patch` 32.
 
-Patch `0710-folder-close-animation.patch` adds 23 changed lines and patch
-`0711-folder-badge-animation.patch` adds 5 changed lines in the same styling range. Patch
-`0720-folder-shape-text.patch` adds 32 changed lines for the opened-folder shape/text fix: it
-morphs the reveal clip path to every opened shape, keeps the rounded-square radius resolved from
-the theme, adds oval/circle inset padding and applies opened-folder contrast text and item hooks
-(styling sum 150/150). The overlay contains the
-Android-free `FolderOpenGeometry` and `FolderOpenTextColor` models, the `OpenFolderReveal` clip
-morpher and the settings UI (`Opened folder text color`, Auto contrast default or manual picker).
-Together the animation patches align animated content icons with the exact static preview target
-(including the actual BubbleTextView drawable size), fade hidden items and Stack backdrops,
-order preview children, and draw the folder notification badge (custom background, border and
-number) as a scaled/faded overlay during folder open and close for Grid, Stack and First app only.
-When that overlay ran, the stock post-handoff dot scale reveal is skipped, so the last animated
-badge frame matches the static FolderIcon badge. The JVM tests `FolderCloseAnimationTest`,
-`FolderOpenGeometryTest`, `FolderOpenTextTest` and `StyleStoreTest` cover the exact First app
-only rendered scale equality, no double scaling, badge reveal/fade curves, rounded-square radius
-stability across shape switches, oval/circle inscribed padding and reveal target geometry, and
-opened-folder auto contrast plus manual override.
+Patch `0720-folder-shape-text.patch` is the opened-folder shape/text fix: it morphs the reveal clip
+path to every opened shape, keeps the rounded-square radius resolved from the theme, adds
+oval/circle inset padding and applies opened-folder contrast text and item hooks. The overlay
+contains the Android-free `FolderOpenGeometry` and `FolderOpenTextColor` models, the
+`OpenFolderReveal` clip morpher and the settings UI (`Opened folder text color`, Auto contrast
+default or manual picker).
+
+**Open and close motion:** Grid keeps the stock icon animation. For Stack and First app only the
+hooks `UpboxFolder.stockIcons` (spring animation) and `UpboxFolder.animateLegacy` (animation
+without springs) hand the icons to the overlay instead:
+
+- `FolderMotion` in `model/` is the Android-free part, with one subclass per style (`StackMotion`
+  and `FirstAppMotion`). It computes delay, center, size, opacity and drawing order of every icon
+  for one point in time. Icons that the closed preview hides wait behind a visible one. The longest
+  wait between the first and the last icon is 80 ms for any number of icons, and closing runs the
+  same way back.
+- `UpboxFolderMotion` is the Android part. While a folder moves, its pre-draw listener reads the
+  current cells and the folder outline and writes scale, translation, opacity and clip to the icon
+  views. Right before a frame is drawn all animators have their values and an opening folder has
+  its layout, so neither order nor timing matters. The duration comes from the stock springs: all
+  preview styles take equally long and follow the folder speed setting.
+- The closed preview is always made of icons from the first page. If the folder opens or closes on
+  another page, even an empty one under a dragged icon, they fly out of or in from that side.
+- `Folder.drawChild` clips the parts of a moving folder one by one. The footer gets the exact folder
+  outline. The icons get the outline plus a small window for every visible preview icon as long as
+  the folder is small, because the closed preview is not cut to its shape either. The border lies
+  above the icons, as on the closed icon, and the folder background is a plain rectangle until the
+  folder is open, so that only the outline shapes it.
+- When the animation ends or is cancelled, all icon views return to the state of an open folder,
+  because they are used again for the next folder.
+
+`UpboxFolderBadge` draws the folder notification badge (custom background, border and number) as a
+scaled and faded overlay during folder open and close for all three styles. When that overlay ran,
+the stock post-handoff dot scale reveal is skipped, so the last animated badge frame matches the
+static FolderIcon badge.
+
+The JVM tests `FolderMotionTest`, `FolderBadgeAnimationTest`, `FolderOpenGeometryTest`,
+`FolderOpenTextTest` and `StyleStoreTest` cover the motion for 1 to 40 icons (covered hidden icons,
+exact preview and cell positions, stagger limit, drawing order, closing as the mirror of opening),
+the badge reveal/fade curves, rounded-square radius stability across shape switches, oval/circle
+inscribed padding and reveal target geometry, and opened-folder auto contrast plus manual override.
 
 ### Automatic backups, settings file and privacy hooks
 
@@ -466,7 +491,7 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 | `0400`-`0499` | popup | 30 |
 | `0500`-`0599` | backup | 20 |
 | `0600`-`0699` | nogoogle | 100 |
-| `0700`-`0799` | styling | 150 |
+| `0700`-`0799` | styling | 165 |
 | `0800`-`0899` | actions | 20 |
 | `0900`-`0999` | drawerorg | 20 |
 | `1000`-`1099` | search | 10 |

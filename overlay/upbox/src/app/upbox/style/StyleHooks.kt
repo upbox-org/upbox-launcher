@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withClip
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.PathShapeDelegate
 import app.lawnchair.preferences2.PreferenceManager2
@@ -36,7 +37,10 @@ import com.android.launcher3.Utilities
 import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.folder.FolderIcon
+import com.android.launcher3.folder.UpboxFolderBadge
+import com.android.launcher3.folder.UpboxFolderMotion
 import com.android.launcher3.dot.DotInfo
+import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.graphics.ShapeDelegate
 import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.DotRenderer
@@ -165,7 +169,12 @@ object StyleHooks {
         // The custom border is drawn in Folder.dispatchDraw so it follows the clip path
         // and the folder icon border smoothly during open and close animations.
         background.setStroke(0, Color.TRANSPARENT)
-        when (folder.openShape) {
+        applyOpenFolderShape(context, background)
+        return true
+    }
+
+    private fun applyOpenFolderShape(context: Context, background: GradientDrawable) {
+        when (StyleRepository.config(context).folder.openShape) {
             FolderOpenShape.SQUARE -> {
                 background.setShape(GradientDrawable.RECTANGLE)
                 background.setCornerRadius(0f)
@@ -179,7 +188,19 @@ object StyleHooks {
                 background.setCornerRadius(0f)
             }
         }
-        return true
+    }
+
+    /** Makes the background of [folder] a [plain] rectangle or gives it back its own shape. */
+    @JvmStatic
+    fun setPlainFolderBackground(folder: Folder, plain: Boolean) {
+        // Backgrounds loaded from the same resource share their shape until they are mutated.
+        val background = folder.background?.mutate() as? GradientDrawable ?: return
+        if (plain) {
+            background.setShape(GradientDrawable.RECTANGLE)
+            background.setCornerRadius(0f)
+        } else {
+            applyOpenFolderShape(folder.context, background)
+        }
     }
 
     private fun openFolderRadius(folder: Folder): Float = defaultOpenCornerRadius(folder.context)
@@ -483,34 +504,21 @@ object StyleHooks {
         return true
     }
 
-    private val clipProgress = WeakHashMap<Folder, Float>()
+    private val folderClips = WeakHashMap<Folder, FolderClip>()
+
+    /** Outline state of [folder]; the same object for all of its animations. */
+    @JvmStatic
+    fun folderClip(folder: Folder): FolderClip = folderClips.getOrPut(folder) { FolderClip() }
 
     @JvmStatic
     fun setFolderClipProgress(target: Any?, progress: Float) {
-        if (target is Folder) {
-            clipProgress[target] = progress.coerceIn(0f, 1f)
-        }
+        if (target is Folder) folderClip(target).progress = progress.coerceIn(0f, 1f)
     }
 
-    private data class BorderSpec(val color: Int, val widthPx: Float, val alpha: Float)
-
-    private fun animationBorder(folder: Folder, progress: Float): BorderSpec? {
-        val config = StyleRepository.config(folder.context).folder
-        val density = folder.resources.displayMetrics.density
-        val iconColor = config.iconBorderColor
-        val openColor = config.openBorderColor
-        val iconWidth = config.iconBorderWidthDp * density
-        val openWidth = config.openBorderWidthDp * density
-        return when {
-            config.iconBorderEnabled && config.openBorderEnabled -> BorderSpec(
-                color = ColorUtils.blendARGB(iconColor, openColor, progress),
-                widthPx = iconWidth + (openWidth - iconWidth) * progress,
-                alpha = 1f,
-            )
-            config.iconBorderEnabled -> BorderSpec(iconColor, iconWidth, 1f - progress)
-            config.openBorderEnabled -> BorderSpec(openColor, openWidth, progress)
-            else -> null
-        }
+    /** Remembers the outline that a reveal animation has just set on the folder view [target]. */
+    internal fun setFolderClip(target: View, progress: Float, outline: PathWrapper) {
+        setFolderClipProgress(target, progress)
+        if (target is Folder) folderClip(target).outline = outline
     }
 
     private fun borderPaint(): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -524,17 +532,42 @@ object StyleHooks {
         return ColorUtils.setAlphaComponent(color, alpha)
     }
 
+    private val animationBorderPaint = borderPaint()
+
+    /**
+     * Draws the border of a folder that opens or closes. Folders with their own icon motion get it
+     * later, on top of their icons, and clip their parts themselves.
+     */
     @JvmStatic
     fun drawFolderAnimationBorder(folder: Folder, canvas: Canvas, path: Path) {
-        val progress = clipProgress[folder] ?: 1f
-        val spec = animationBorder(folder, progress) ?: return
-        val color = applyAlpha(spec.color, spec.alpha)
-        if (Color.alpha(color) == 0 || spec.widthPx <= 0f) return
-        val paint = borderPaint()
-        paint.color = color
+        if (!UpboxFolderMotion.liftClip(folder, canvas)) drawAnimationBorder(folder, canvas, path)
+    }
+
+    private fun drawAnimationBorder(folder: Folder, canvas: Canvas, path: Path) {
+        val config = StyleRepository.config(folder.context).folder
+        val progress = folderClip(folder).progress
+        val density = folder.resources.displayMetrics.density
+        val iconWidth = config.iconBorderWidthDp * density
+        val openWidth = config.openBorderWidthDp * density
+        val color: Int
+        val width: Float
+        if (config.iconBorderEnabled && config.openBorderEnabled) {
+            color = ColorUtils.blendARGB(config.iconBorderColor, config.openBorderColor, progress)
+            width = iconWidth + (openWidth - iconWidth) * progress
+        } else if (config.iconBorderEnabled) {
+            color = applyAlpha(config.iconBorderColor, 1f - progress)
+            width = iconWidth
+        } else if (config.openBorderEnabled) {
+            color = applyAlpha(config.openBorderColor, progress)
+            width = openWidth
+        } else {
+            return
+        }
+        if (Color.alpha(color) == 0 || width <= 0f) return
+        animationBorderPaint.color = color
         // The canvas is clipped to the path, so only the inner half of this stroke remains.
-        paint.strokeWidth = spec.widthPx * 2f
-        canvas.drawPath(path, paint)
+        animationBorderPaint.strokeWidth = width * 2f
+        canvas.drawPath(path, animationBorderPaint)
     }
 
     @JvmStatic
@@ -561,19 +594,11 @@ object StyleHooks {
 
     @JvmStatic
     fun drawOrder(container: ViewGroup, childCount: Int, i: Int): Int =
-        folderChildDrawingOrder(container, childCount, i)
+        UpboxFolderMotion.childDrawingOrder(container, childCount, i)
 
     @JvmStatic
-    fun folderChildDrawingOrder(container: ViewGroup, childCount: Int, i: Int): Int =
-        com.android.launcher3.folder.UpboxFolderCloseAnimation.childDrawingOrder(
-            container,
-            childCount,
-            i,
-        )
-
-    @JvmStatic
-    fun drawFolderAnimationBackdrop(view: View, canvas: Canvas) {
-        com.android.launcher3.folder.UpboxFolderCloseAnimation.drawPreviewBackdrop(view, canvas)
+    fun drawFolderAnimationBackdrop(view: BubbleTextView, canvas: Canvas) {
+        UpboxFolderMotion.drawBackdrop(view, canvas)
     }
 
     @JvmStatic
@@ -634,13 +659,13 @@ object StyleHooks {
         folderAnimationBadgeAlpha = alpha.coerceIn(0f, 1f)
     }
 
+    /** Draws what lies above the icons of a folder that opens or closes, as on its closed icon. */
     @JvmStatic
     fun drawFolderAnimationBadge(folder: Folder, canvas: Canvas, clipPath: Path?) {
-        com.android.launcher3.folder.UpboxFolderCloseAnimation.drawFolderBadge(
-            folder,
-            canvas,
-            clipPath,
-        )
+        if (clipPath != null && UpboxFolderMotion.clipsParts(folder)) {
+            canvas.withClip(clipPath) { drawAnimationBorder(folder, this, clipPath) }
+        }
+        UpboxFolderBadge.draw(folder, canvas, clipPath)
     }
 
     @JvmStatic
@@ -650,15 +675,23 @@ object StyleHooks {
         renderer: DotRenderer?,
         params: DotRenderer.DrawParams?,
         info: DotInfo?,
-    ): Boolean = drawNotificationBadge(
-        context = view.context,
-        canvas = canvas,
-        renderer = renderer,
-        params = params,
-        count = info?.notificationCount ?: 0,
-        iconSize = view.iconSize,
-        appColor = params?.appColor ?: 0,
-    )
+    ): Boolean {
+        if (params == null) return false
+        // The closed folder preview has no app badges, so they grow and shrink with its icons.
+        val scale = params.scale
+        params.scale = scale * UpboxFolderMotion.badgeScale(view)
+        val drawn = drawNotificationBadge(
+            context = view.context,
+            canvas = canvas,
+            renderer = renderer,
+            params = params,
+            count = info?.notificationCount ?: 0,
+            iconSize = view.iconSize,
+            appColor = params.appColor,
+        )
+        params.scale = scale
+        return drawn
+    }
 
     @JvmStatic
     fun drawNotificationBadge(
