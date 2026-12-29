@@ -47,7 +47,8 @@ usage: scripts/emu-recents.sh <command>
   setup   Build or reuse out/upbox-recents-ksu-module.zip, start the
           upbox-recents AVD with -writable-system, push the Wobblechair
           priv-app, XML allowlists and QuickSwitchOverlay to the writable
-          system partitions, enable gesture navigation and reboot.
+          system partitions, enable gesture navigation, reboot and compile
+          the launcher like the module does on the phone.
   verify  Print PASS/FAIL lines for the Recents provider overlay, the
           MANAGE_ACTIVITY_TASKS grant, the /system_ext codePath, the HOME
           launcher and an empty logcat crash buffer since boot.
@@ -375,6 +376,27 @@ push_module_files() {
     pass "pushed Wobblechair, XML allowlists and QuickSwitchOverlay with 0:0 modes and contexts"
 }
 
+# The dexopt status of Wobblechair, for example "speed" or "run-from-apk".
+dexopt_status() {
+    adb_timeout "$ADB_TIMEOUT" shell dumpsys package dexopt 2>/dev/null | tr -d '\r' |
+        sed -n "/^ *\\[$PACKAGE\\]\$/,/status=/s/.*\\[status=\\([^]]*\\)\\].*/\\1/p" | sed -n 1p
+}
+
+compile_launcher() {
+    # Android does not compile a replaced system app. The module does it on the phone,
+    # and uncompiled the launcher is slow enough here to miss swipes or be stopped.
+    local status output
+    status=$(dexopt_status || true)
+    if [[ $status != speed ]]; then
+        say "==> compiling $PACKAGE (dexopt status: ${status:-unknown})"
+        output=$(adb_timeout 600 shell pm compile -m speed -f "$PACKAGE" 2>&1 | tr -d '\r') ||
+            fail "pm compile failed: $output"
+        status=$(dexopt_status || true)
+    fi
+    [[ $status == speed ]] || fail "$PACKAGE is not compiled (dexopt status: ${status:-unknown})"
+    pass "Wobblechair is compiled (dexopt status: $status)"
+}
+
 reboot_and_wait() {
     adb_timeout 30 reboot || fail "reboot failed on $AVD_NAME"
     sleep 5
@@ -422,6 +444,7 @@ cmd_setup() {
     done
     [[ $paths == *"/system_ext/priv-app/Wobblechair/"* ]] ||
         fail "$PACKAGE is not installed from /system_ext/priv-app/Wobblechair (pm path: ${paths:-empty})"
+    compile_launcher
 
     adb_timeout "$ADB_TIMEOUT" shell cmd package set-home-activity "$LAUNCHER_COMPONENT" \
         >/dev/null ||

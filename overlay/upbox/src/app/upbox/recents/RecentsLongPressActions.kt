@@ -22,6 +22,7 @@ import com.android.launcher3.util.Executors
 import com.android.quickstep.util.ImageActionUtils
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
+import com.android.quickstep.views.UpboxRecentsViewHooks
 
 /** Short-tap one-time tips and long-press actions for the four Recents buttons. */
 object RecentsLongPressActions {
@@ -130,15 +131,19 @@ object RecentsLongPressActions {
         val context = host.context
         val recentsView = recentsView(context) ?: return
         val taskViews = recentsView.taskViews.toList()
-        val focused = recentsView.focusedTaskView ?: recentsView.currentPageTaskView
+        val kept = UpboxRecentsViewHooks.getActionCard(recentsView)
         val targets = taskViews.map { taskView ->
             RecentsLongPressTarget(
                 taskId = taskView.taskViewId,
-                isFocused = taskView === focused,
+                isFocused = taskView === kept,
                 isLocked = TaskUtilLockState.isTaskViewLocked(context, taskView),
             )
         }
-        val toClose = RecentsLongPressPolicy.clearOthersTaskIds(targets)
+        val toClose = if (kept == null) {
+            emptyList()
+        } else {
+            RecentsLongPressPolicy.clearOthersTaskIds(targets)
+        }
         if (toClose.isNotEmpty()) {
             recentsView.dismissAllTasksExceptFocused()
             toast(
@@ -265,8 +270,7 @@ object RecentsLongPressActions {
 
     private fun focusedPreview(context: Context): Bitmap? {
         val recentsView = recentsView(context) ?: return null
-        val focused = recentsView.focusedTaskView ?: recentsView.currentPageTaskView ?: return null
-        return focused.firstTaskContainer?.thumbnail
+        return UpboxRecentsViewHooks.getActionCard(recentsView)?.firstTaskContainer?.thumbnail
     }
 
     private fun recentsView(context: Context): RecentsView<*, *>? =

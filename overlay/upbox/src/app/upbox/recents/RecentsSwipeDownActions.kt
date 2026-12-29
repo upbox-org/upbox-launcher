@@ -11,6 +11,7 @@ import com.android.launcher3.R
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
 import com.android.quickstep.views.TaskView
+import com.android.quickstep.views.UpboxRecentsViewHooks
 import com.android.systemui.shared.recents.model.Task
 
 /** Executes the configured swipe-down card action with safe fallbacks. */
@@ -106,8 +107,7 @@ object RecentsSwipeDownActions {
                 RecentsViewContainer.containerFromContext(recentsView.context)
             container.getActionsView() as? LawnchairOverviewActionsView
         }.getOrNull()
-        val focused = recentsView.focusedTaskView ?: recentsView.currentPageTaskView
-        val locked = focused?.let {
+        val locked = UpboxRecentsViewHooks.getActionCard(recentsView)?.let {
             runCatching { TaskUtilLockState.isTaskViewLocked(context, it) }.getOrDefault(false)
         } ?: toggledLocked
         actions?.updateLockAction(locked)

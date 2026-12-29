@@ -1,0 +1,13 @@
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt b/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
+index 04b738e250..0437ab0927 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
++++ b/quickstep/src/com/android/quickstep/views/RecentsDismissUtils.kt
+@@ -438,7 +438,7 @@ constructor(
+                     rebalanceTasksInGrid(highestVisibleTaskView)
+                 }
+                 val targetPage =
+-                    mUtils.getLastTaskView()?.let { indexOfChild(it) } ?: firstTaskViewIndex
++                    (keepTaskView ?: mUtils.getLastTaskView())?.let { indexOfChild(it) } ?: firstTaskViewIndex // upbox: stay on the kept card
+                 pageBeginTransition()
+                 currentPage = targetPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+                 dispatchScrollChanged()

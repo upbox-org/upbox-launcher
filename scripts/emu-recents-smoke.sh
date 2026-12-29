@@ -123,11 +123,9 @@ ui_xml() {
 }
 
 ui_is_overview() {
-    local xml
-    xml=$(ui_xml)
-    [[ $xml == *':id/overview_panel"'* ||
-        $xml == *':id/task_view_single"'* ||
-        $xml == *':id/action_screenshot"'* ]]
+    # The panel and the cards are there during the swipe already. The action buttons
+    # only show once Overview is at rest, so a swipe that got stuck does not count.
+    [[ $(ui_xml) == *':id/action_screenshot"'* ]]
 }
 
 ui_is_home() {
@@ -141,11 +139,8 @@ wait_for_overview() {
     local deadline=$((SECONDS + timeout_s))
     while ((SECONDS < deadline)); do
         comp=$(top_component || true)
-        if [[ $comp == "$RECENTS_COMPONENT" ]]; then
-            sleep 1
-            return 0
-        fi
-        if [[ $comp == "$LAUNCHER_COMPONENT" ]] && ui_is_overview; then
+        if [[ $comp == "$RECENTS_COMPONENT" || $comp == "$LAUNCHER_COMPONENT" ]] &&
+            ui_is_overview; then
             sleep 1
             return 0
         fi
@@ -186,9 +181,26 @@ screencap() {
         fail "screenshot is not a PNG: $path"
 }
 
+wait_for_touch_service() {
+    # After the launcher was stopped, SystemUI announces a retry after 1, 2, 4 or more seconds
+    # and runs it even when it is connected by then. That replaces the touch service, and a
+    # swipe that is under way stays unfinished. So wait for the connection after the retry.
+    local deadline=$((SECONDS + 45))
+    while ((SECONDS < deadline)); do
+        if adb_timeout 20 logcat -d -v epoch -s LauncherProxyService 2>/dev/null | tr -d '\r' |
+            awk '/will try again in/ {due = $1 + substr($0, match($0, /in [0-9]+ms/) + 3) / 1000}
+                /connected, initializing/ {connected = $1}
+                END {exit !(connected >= due)}'; then
+            return 0
+        fi
+        sleep 1
+    done
+    warn "SystemUI is still connecting to the launcher"
+}
+
 configure_launcher() {
     # Optional: RECENTS_IMAGE=true, RECENTS_SORT=<default order>, RECENTS_LOCK=true
-    # for the App locking button.
+    # for the App locking button, RECENTS_CLEAR=true for the Clear all button.
     local mode=$1 style=$2 search=$3 strip=$4
     local prefs_file="$SHOT_DIR/prefs/com.android.launcher3.prefs.xml"
     local owner mode_bits
@@ -208,13 +220,13 @@ configure_launcher() {
             >"$prefs_file"
     fi
     python3 - "$prefs_file" "$mode" "$style" "$search" "$strip" "${RECENTS_IMAGE:-false}" \
-        "${RECENTS_SORT:-}" "${RECENTS_LOCK:-false}" <<'PY'
+        "${RECENTS_SORT:-}" "${RECENTS_LOCK:-false}" "${RECENTS_CLEAR:-false}" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 path = Path(sys.argv[1])
-mode, style, search, strip, image, sort, lock = sys.argv[2:9]
+mode, style, search, strip, image, sort, lock, clear = sys.argv[2:10]
 tree = ET.parse(path)
 root = tree.getroot()
 keys = {
@@ -239,6 +251,7 @@ keys = {
     "pref_recentsTranslucentBackground",
     "pref_recentTranslucentBackgroundAlpha",
     "pref_lockedAsAction",
+    "pref_clearAllAsAction",
 }
 for element in list(root):
     if element.get("name") in keys:
@@ -265,6 +278,7 @@ add_string("upbox_recents_view_mode", mode)
 if sort:
     add_string("upbox_recents_default_sort_order", sort)
 add_bool("pref_lockedAsAction", lock)
+add_bool("pref_clearAllAsAction", clear)
 if image == "true":
     # Custom image without scrim and blur, so its exact colour is visible.
     add_bool("upbox_recents_custom_image_enabled", "true")
@@ -292,6 +306,7 @@ PY
     if ! wait_for_home 25; then
         fail "launcher did not return to Home (mode=$mode info=$style search=$search strip=$strip)"
     fi
+    wait_for_touch_service
     sleep 3
 }
 
@@ -902,8 +917,18 @@ open_overview_now() {
 }
 
 capture_state() {
-    # Screenshot, UI hierarchy and window list of one state.
+    # Screenshot, UI hierarchy and window list of one state. A card that still fades in has
+    # other colours, so wait until two screenshots in a row are the same.
+    local try
     screencap "$1.png"
+    for try in 1 2 3 4 5 6 7 8; do
+        sleep 1
+        mv "$1.png" "$1-before.png"
+        screencap "$1.png"
+        ! cmp -s "$1-before.png" "$1.png" || break
+    done
+    ((try == 1)) || say "$(basename "$1"): still after $try more screenshots"
+    rm -f "$1-before.png"
     ui_xml >"$1.xml"
     adb_timeout 30 shell dumpsys window windows >"$1.win" 2>/dev/null || true
 }
@@ -1202,7 +1227,8 @@ sort_pick() {
 }
 
 sort_prepare() {
-    # Six open apps in layout $1. The launcher forgets locks when it restarts.
+    # Six open apps in layout $1, one of them locked.
+    forget_locks
     local app
     RECENTS_LOCK=true configure_launcher "$1" - true true
     clear_app_tasks
@@ -1419,6 +1445,244 @@ run_sort_checks() {
     pass "sort checks passed: 3 orders, a default order and 10 visits each in $layouts"
 }
 
+LOCKS_DEVICE="/data/data/$PACKAGE/shared_prefs/tasklockstate.xml"
+
+forget_locks() {
+    # Locks outlive a restart, so every check starts without those of the one before.
+    adb_timeout 20 shell "am force-stop $PACKAGE; rm -f '$LOCKS_DEVICE' '$LOCKS_DEVICE.bak'" \
+        >/dev/null 2>&1 || true
+}
+
+restart_launcher() {
+    adb_timeout 20 shell "am force-stop $PACKAGE" >/dev/null 2>&1 || true
+    adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+    wait_for_home 25 || fail "$1: Home did not open"
+    wait_for_touch_service
+    sleep 3
+}
+
+reboot_device() {
+    # Reboot, then wait until Home is there and the shell has root again.
+    local deadline=$((SECONDS + 420)) before now=
+    before=$(adb_timeout 20 shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
+    adb_timeout 30 reboot >/dev/null 2>&1 || fail "$1: could not reboot"
+    while ((SECONDS < deadline)); do
+        sleep 3
+        now=$(adb_timeout 10 shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r' || true)
+        [[ -n $now && $now != "$before" ]] && is_booted && break
+    done
+    is_booted || fail "$1: the emulator did not boot again"
+    adb_timeout 20 root >/dev/null 2>&1 || true
+    adb_timeout 60 wait-for-device
+    sleep 60
+    adb_timeout 20 shell "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME" \
+        >/dev/null 2>&1 || true
+    wait_for_home 90 || fail "$1: Home did not open after the reboot"
+    sleep 3
+}
+
+split_visible() {
+    # The dummy apps that are on the screen right now.
+    adb_timeout 20 shell dumpsys activity activities 2>/dev/null | tr -d '\r' |
+        sed -n 's/.*Task{.*:org\.upbox\.dummy\.p\([0-9]*\) .*visible=true.*/\1/p' | sort -u | xargs
+}
+
+run_split_checks() {
+    # Two apps in split screen. SystemUI sends their places as a SplitBounds by name.
+    local width height visit label
+    CHECK_FAILURES=0
+    say "==> split screen: five swipes up from a pair"
+    configure_launcher standard - false false
+    clear_app_tasks
+    start_dummy p003
+    start_dummy p002
+    start_dummy p001
+    open_overview_now p001 "Split screen"
+    tap_node find-last resource-id '.*:id/icon'
+    sleep 2
+    tap_node find text 'Split.*'
+    sleep 3
+    read -r width height <<<"$(display_size)"
+    screencap "$SHOT_DIR/split-select.png"
+    adb_timeout 20 shell input tap $((width / 2)) $((height / 2)) >/dev/null
+    sleep 5
+    screencap "$SHOT_DIR/split-pair.png"
+    sort_check_equal "Split screen, apps on screen" "$(split_visible)" "001 002"
+    for visit in 1 2 3 4 5; do
+        label="Split screen, visit $visit"
+        adb_timeout 30 shell input swipe $((width / 2)) $((height - 20)) \
+            $((width / 2)) $((height * 80 / 100)) 8000 >/dev/null || fail "$label: input swipe failed"
+        sleep 4
+        screencap "$SHOT_DIR/split-visit-$visit.png"
+        check_launcher_alive
+        dump_windows "$SHOT_DIR/split-visit-$visit.xml"
+        sort_check_equal "$label, pairs in Recents" \
+            "$(grep -o 'id/task_view_grouped"' "$SHOT_DIR/split-visit-$visit.xml" | wc -l)" 1
+        adb_timeout 20 shell input tap $((width / 2)) $((height / 3)) >/dev/null
+        sleep 4
+        check_launcher_alive
+        sort_check_equal "$label, tap opens" "$(split_visible)" "001 002"
+    done
+    screencap "$SHOT_DIR/split-reopened.png"
+    adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null
+    clear_app_tasks
+    ((CHECK_FAILURES == 0)) || fail "split screen checks failed: $CHECK_FAILURES check(s)"
+    pass "split screen checks passed: five swipes up, one card, opens as a pair"
+}
+
+lock_check() {
+    # lock_check <label> <locked or unlocked>: what Recents says about SORT_LOCKED
+    local state=unlocked
+    sort_start 003
+    sort_open "$1"
+    # After a boot the bar is there long before the cards.
+    for _ in 1 2 3 4 5 6 7 8; do
+        ! grep -q "Dummy $SORT_LOCKED" "$SHOT_DIR/sort-open.xml" || break
+        sleep 2
+        dump_windows "$SHOT_DIR/sort-open.xml"
+    done
+    grep -q "Dummy $SORT_LOCKED" "$SHOT_DIR/sort-open.xml" || fail "$1: no card of $SORT_LOCKED"
+    screencap "$SHOT_DIR/lock-$(tr -cs 'a-zA-Z0-9\n' '-' <<<"$1").png"
+    ! grep -q "Dummy $SORT_LOCKED, locked" "$SHOT_DIR/sort-open.xml" || state=locked
+    sort_check_equal "$1" "$state" "$2"
+}
+
+lock_tap() {
+    # lock_tap <Lock or Unlock>: the button acts on the card of SORT_LOCKED
+    sort_start "$SORT_LOCKED"
+    sort_open "$1"
+    tap_node find text "$1"
+    sleep 2
+}
+
+run_lock_checks() {
+    # A lock and its removal outlive the end of the launcher and a reboot.
+    CHECK_FAILURES=0
+    say "==> app locks: kept after a restart of the launcher and of the phone"
+    forget_locks
+    RECENTS_LOCK=true configure_launcher standard - true true
+    clear_app_tasks
+    SORT_RECENT=()
+    lock_tap Lock
+    lock_check "Lock before the restart" locked
+    restart_launcher "Lock"
+    lock_check "Lock after a restart of the launcher" locked
+    reboot_device "Lock"
+    sort_start "$SORT_LOCKED"
+    lock_check "Lock after a reboot" locked
+    if ((CHECK_FAILURES == 0)); then
+        lock_tap Unlock
+        lock_check "Unlock before the restart" unlocked
+        restart_launcher "Unlock"
+        lock_check "Unlock after a restart of the launcher" unlocked
+        reboot_device "Unlock"
+        sort_start "$SORT_LOCKED"
+        lock_check "Unlock after a reboot" unlocked
+    fi
+    check_launcher_alive
+    forget_locks
+    configure_launcher standard - false false
+    clear_app_tasks
+    ((CHECK_FAILURES == 0)) || fail "lock checks failed: $CHECK_FAILURES check(s)"
+    pass "lock checks passed: lock and unlock outlive a restart and a reboot"
+}
+
+others_close() {
+    # others_close <label> <kept app>: long press on Clear all
+    local point app rest=()
+    point=$(find_node find resource-id '.*:id/action_clear_all')
+    screencap "$SHOT_DIR/others-$1-before.png"
+    # shellcheck disable=SC2086
+    adb_timeout 20 shell input swipe $point $point 1200 >/dev/null
+    sleep 1
+    screencap "$SHOT_DIR/others-$1-toast.png"
+    sleep 3
+    screencap "$SHOT_DIR/others-$1-after.png"
+    for app in "${SORT_RECENT[@]}"; do
+        [[ $app != "$2" && $app != "$SORT_LOCKED" ]] || rest+=("$app")
+    done
+    SORT_RECENT=("${rest[@]}")
+    sort_check_tasks "Close others, $1, keeps $2"
+}
+
+run_others_checks() {
+    # A long press on Clear all keeps the card of the buttons and the locked app.
+    local mode view app keep
+    CHECK_FAILURES=0
+    say "==> close others: the right app stays in every layout"
+    for mode in ${SORT_LAYOUTS:-standard carousel card_fan compact_stack vertical_stack mini_grid}; do
+        view=$(sort_view "$mode")
+        forget_locks
+        RECENTS_LOCK=true RECENTS_CLEAR=true configure_launcher "$mode" - true true
+        clear_app_tasks
+        SORT_RECENT=()
+        lock_tap Lock
+        for app in 004 002 001 005 003; do
+            sort_start "$app"
+        done
+        sort_open "$mode"
+        others_close "$mode-opened" 003
+        for app in 004 002 001 005; do
+            sort_start "$app"
+        done
+        sort_open "$mode"
+        keep=${SORT_RECENT[0]}
+        if [[ $view == cards ]]; then
+            sort_scroll
+            sort_choose "A to Z"
+            sort_pick "$mode, close others" "A to Z" "$view"
+            keep=$PICKED
+        else
+            # The list scrolls on its own, the buttons stay with the running app.
+            sort_choose "A to Z"
+            sort_drag 540 1700 540 1000
+            sleep 2
+        fi
+        others_close "$mode-scrolled" "$keep"
+        check_launcher_alive
+    done
+    forget_locks
+    configure_launcher standard - false false
+    clear_app_tasks
+    ((CHECK_FAILURES == 0)) || fail "close others checks failed: $CHECK_FAILURES check(s)"
+    pass "close others checks passed: opened and scrolled in ${SORT_LAYOUTS:-all six layouts}"
+}
+
+reset_display_size() {
+    adb_timeout 20 shell "wm size reset; wm density reset" >/dev/null 2>&1 ||
+        warn "could not reset the display size"
+    sleep 8
+}
+
+run_tablet_checks() {
+    # The display changes to tablet size and back while the launcher runs.
+    say "==> tablet size: change at runtime, Home, an app and Recents"
+    configure_launcher standard - false false
+    start_dummy p001
+    trap reset_display_size EXIT
+    adb_timeout 20 shell "wm size 1600x2560; wm density 240" >/dev/null
+    sleep 12
+    check_launcher_alive
+    adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null
+    sleep 5
+    screencap "$SHOT_DIR/tablet-home.png"
+    check_launcher_alive
+    start_dummy p002
+    adb_timeout 20 shell input keyevent KEYCODE_APP_SWITCH >/dev/null
+    sleep 5
+    screencap "$SHOT_DIR/tablet-recents.png"
+    check_launcher_alive
+    adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null
+    trap - EXIT
+    reset_display_size
+    adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null
+    wait_for_home 25 || fail "Tablet size: Home did not open after the reset"
+    screencap "$SHOT_DIR/tablet-phone-again.png"
+    check_launcher_alive
+    clear_app_tasks
+    pass "tablet size checks passed: no crash on the way there and back"
+}
+
 cmd_smoke() {
     setup_tools
     if [[ ! -d ${SDK_DIR}/platform-tools ]]; then
@@ -1468,11 +1732,14 @@ cmd_smoke() {
         run_fullscreen_checks
         return 0
     fi
-    if [[ ${1:-} == sort ]]; then
-        run_sort_checks
-        return 0
-    fi
+    case ${1:-} in
+    sort | split | tablet) "run_$1_checks" ;;
+    locks) run_lock_checks ;;
+    others) run_others_checks ;;
+    esac
+    [[ -z ${1:-} || $1 == matrix ]] || return 0
 
+    # `matrix` runs the parts below up to the configuration matrix.
     say "==> smoke test: 10 Overview swipes, then 5 Home/Overview cycles"
     for i in $(seq 1 10); do
         tag=$(printf '%02d' "$i")
@@ -1540,18 +1807,23 @@ cmd_smoke() {
     configure_launcher standard - false false
     run_scenario back-to-standard "Back to Standard layout" "$x" "$start_y" "$overview_end_y" "$home_end_y"
     pass "configuration matrix passed: info styles, search, strip, all layout styles and Standard reset"
+    [[ -z ${1:-} ]] || return 0
     run_alignment_matrix "$x" "$start_y" "$overview_end_y" "$home_end_y"
     run_fullscreen_checks
+    run_split_checks
+    run_others_checks
+    run_tablet_checks
+    run_lock_checks
 }
 
 case "${1:-}" in
 smoke | "") cmd_smoke ;;
 alignment) cmd_smoke alignment ;;
 fullscreen) cmd_smoke fullscreen ;;
-sort) cmd_smoke sort ;;
+matrix | sort | split | locks | others | tablet) cmd_smoke "$1" ;;
 help | -h | --help)
     cat <<'EOF'
-usage: scripts/emu-recents-smoke.sh [alignment|fullscreen|sort]
+usage: scripts/emu-recents-smoke.sh [matrix|alignment|fullscreen|split|others|tablet|locks|sort]
 
 Runs the gesture-navigation smoke test on the running upbox-recents AVD
 after scripts/emu-recents.sh setup. It opens Settings, swipes up to
@@ -1559,7 +1831,8 @@ Overview ten times and checks the running-app card for flat single-colour
 tiles and launcher crashes, then swipes to Home five times and asserts
 Overview reopens on the running-task page. It then repeats a real swipe
 cycle for each info bar style, the search bar, the icon strip, every
-layout style with all chrome enabled, and returns to Standard.
+layout style with all chrome enabled, and returns to Standard. Pass `matrix`
+to run only these parts.
 The alignment matrix launches two dummy apps, swipes to Overview and
 compares the running app's live tile with the visible neighbour task card
 for no extras, every info bar style, search, strip and all chrome combined
@@ -1573,6 +1846,13 @@ of the cards, and the search bar must be hidden while the content is rotated.
 Pass `fullscreen` to run only these checks. They reset the home wallpaper of
 the AVD to the default at the end. Screenshots go to out/emu-recents/.
 The dummy apps org.upbox.dummy.p001, p002 and p003 must be installed.
+Four more checks belong to the full run and can be run alone: `split` puts two
+apps in split screen, swipes up from them five times and expects one card that
+opens both again. `others` presses Clear all for long in every layout, freshly
+opened and after scrolling and sorting: only the app of the action buttons and
+the locked one may stay. `tablet` changes the display to tablet size and back.
+`locks` locks and unlocks an app and expects the same state after a restart of
+the launcher and after a reboot of the emulator.
 Pass `sort` to run only the sort order checks, which are not part of the full
 run because they take up to two hours. With six open apps, one of them locked,
 every layout is opened in every order of the sort menu: the layout stays, cards
@@ -1582,7 +1862,7 @@ sides must leave the cards as they were. Ten more visits in a row must start wit
 the default order, half of them after a swipe that rests before the finger lifts.
 In Standard the running app must be live, also after a cleared search. In the
 stack and the grid nothing of its window may be left beside the cards.
-SORT_LAYOUTS="standard carousel" limits the layouts. The dummy apps p001 to p006
+SORT_LAYOUTS="standard carousel" limits the layouts, also for `others`. The dummy apps p001 to p006
 must be installed.
 EOF
     ;;

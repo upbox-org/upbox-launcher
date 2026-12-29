@@ -3,6 +3,11 @@ android {
     defaultConfig {
         applicationIdSuffix ".upbox"
     }
+    buildTypes {
+        release {
+            proguardFiles 'upbox/proguard-upbox.pro'
+        }
+    }
     sourceSets {
         main {
             res.srcDirs = ['res', 'upbox/res']

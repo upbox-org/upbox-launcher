@@ -1,0 +1,35 @@
+diff --git a/lawnchair/src/app/lawnchair/util/LawnchairLockedStateController.kt b/lawnchair/src/app/lawnchair/util/LawnchairLockedStateController.kt
+index 2051525409..18bcae2b35 100644
+--- a/lawnchair/src/app/lawnchair/util/LawnchairLockedStateController.kt
++++ b/lawnchair/src/app/lawnchair/util/LawnchairLockedStateController.kt
+@@ -38,7 +38,7 @@ object LawnchairLockedStateController {
+         if (!this::applicationContext.isInitialized) {
+             this.applicationContext = context
+             backgroundThread.start()
+-            initializePackageNameList(false)
++            app.upbox.recents.RecentsLockLoader.whenUnlocked(context) { initializePackageNameList(false) } // upbox: Direct Boot
+         }
+         return this
+     }
+@@ -47,10 +47,10 @@ object LawnchairLockedStateController {
+         if (isReloaded && forceInitialization) return
+ 
+         val packageName = applicationContext.packageName
+-        if (packageName.isNullOrEmpty() || !packageName.contains("launcher")) return
++        if (packageName.isNullOrEmpty()) return // upbox: our application id has no "launcher" in it
+ 
+         lockedListWithUserId =
+-            sharedPreferences.getStringSet(TASK_LOCK_LIST_KEY_WITH_USERID, emptySet()) ?: HashSet()
++            app.upbox.recents.model.RecentsLockList.copyOf(sharedPreferences.getStringSet(TASK_LOCK_LIST_KEY_WITH_USERID, null)) // upbox: own copy
+         lockedPackageNameListWithUserId = ArrayList()
+ 
+         if (lockedListWithUserId.isEmpty() &&
+@@ -187,7 +187,7 @@ object LawnchairLockedStateController {
+                 isReloaded = true
+                 return false
+             }
+-            val split = str.split("}")
++            val split = app.upbox.recents.model.RecentsLockList.fromSetting(str) // upbox: whole entries only
+             lockedListWithUserId.addAll(split)
+             sharedPreferences.edit().apply {
+                 clear()

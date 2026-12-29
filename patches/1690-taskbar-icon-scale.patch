@@ -1,0 +1,20 @@
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
+index 0bbd365268..c006a480ed 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
+@@ -990,6 +990,7 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
+ 
+         float scaleUp = ((float) launcherDp.iconSizePx)
+                 / taskbarDp.getTaskbarProfile().getIconSize();
++        scaleUp = app.upbox.recents.model.TaskbarIconScale.usable(scaleUp); // upbox: a taskbar that is off has icon size 0
+         int borderSpacing = launcherDp.hotseatBorderSpace;
+         int hotseatCellSize = DeviceProfile.calculateCellWidth(
+                 launcherDp.getDeviceProperties().getAvailableWidthPx()
+@@ -1108,6 +1109,7 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
+                                 / 2f;
+                 float scale = ((float) taskbarDp.getTaskbarProfile().getIconSize())
+                         / launcherDp.getHotseatProfile().getQsbVisualHeight();
++                scale = app.upbox.recents.model.TaskbarIconScale.usable(scale); // upbox: same for a hidden search bar
+                 setter.addFloat(child, SCALE_PROPERTY, scale, 1f, interpolator);
+ 
+                 float fromX = isRtl ? -halfQsbIconWidthDiff : halfQsbIconWidthDiff;

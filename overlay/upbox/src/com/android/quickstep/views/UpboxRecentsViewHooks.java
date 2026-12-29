@@ -4,6 +4,7 @@ package com.android.quickstep.views;
 import android.view.View;
 
 import app.lawnchair.util.TaskUtilLockState;
+import app.upbox.recents.model.RecentsActionCardPolicy;
 import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy;
 import com.android.launcher3.Flags;
 import com.android.launcher3.LauncherState;
@@ -20,13 +21,22 @@ public final class UpboxRecentsViewHooks {
     private UpboxRecentsViewHooks() {
     }
 
+    /** The card the action buttons work with, or null while there is none. */
+    public static TaskView getActionCard(RecentsView view) {
+        return RecentsActionCardPolicy.pick(
+                view.showAsGrid(), view.getFocusedTaskView(), view.getNextPageTaskView());
+    }
+
     public static void dismissAllExceptFocused(RecentsView view) {
-        TaskView focused = view.getFocusedTaskView();
+        TaskView kept = getActionCard(view);
+        if (kept == null) {
+            return;
+        }
         for (TaskView taskView : view.getTaskViews()) {
-            if (taskView != focused
+            if (taskView != kept
                     && !TaskUtilLockState.INSTANCE.isTaskViewLocked(view.getContext(), taskView)) {
                 view.runDismissAnimation(
-                        view.createAllTasksDismissAnimation(DISMISS_TASK_DURATION_MS, focused));
+                        view.createAllTasksDismissAnimation(DISMISS_TASK_DURATION_MS, kept));
                 return;
             }
         }

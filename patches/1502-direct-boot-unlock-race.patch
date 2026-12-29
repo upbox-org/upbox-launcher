@@ -1,0 +1,45 @@
+diff --git a/quickstep/src/com/android/quickstep/TouchInteractionService.java b/quickstep/src/com/android/quickstep/TouchInteractionService.java
+index 647836c522..aac0abe948 100644
+--- a/quickstep/src/com/android/quickstep/TouchInteractionService.java
++++ b/quickstep/src/com/android/quickstep/TouchInteractionService.java
+@@ -942,6 +942,7 @@ public class TouchInteractionService extends Service {
+ 
+     @UiThread
+     private void onSystemUiFlagsChanged(@SystemUiStateFlags long lastSysUIFlags, int displayId) {
++        if (mOverviewComponentObserver == null) return; // upbox: onUserUnlocked applies the flags
+         if (LockedUserState.get(this).isUserUnlocked()) {
+             RecentsAnimationDeviceState deviceState = mDeviceStateRepository.get(displayId);
+             TaskAnimationManager taskAnimationManager = mTaskAnimationManagerRepository.get(
+@@ -963,6 +964,7 @@ public class TouchInteractionService extends Service {
+ 
+     @UiThread
+     private void onAssistantVisibilityChanged() {
++        if (mOverviewComponentObserver == null) return; // upbox: onUserUnlocked calls this again
+         if (LockedUserState.get(this).isUserUnlocked()) {
+             mOverviewComponentObserver.getContainerInterface(
+                     DEFAULT_DISPLAY).onAssistantVisibilityChanged(
+@@ -974,7 +976,7 @@ public class TouchInteractionService extends Service {
+     public void onDestroy() {
+         Log.d(TAG, "onDestroy: user=" + getUserId()
+                 + " instance=" + System.identityHashCode(this));
+-        if (LockedUserState.get(this).isUserUnlocked()) {
++        if (mOverviewComponentObserver != null) { // upbox: onUserUnlocked may not have run yet
+             mInputConsumer.unregisterInputConsumer();
+             if (mQuickstepKeyGestureEventsHandler != null) { // LC-Note: QuickSwitch compatibility!
+                 mQuickstepKeyGestureEventsHandler.onDestroy();
+@@ -1039,6 +1041,7 @@ public class TouchInteractionService extends Service {
+             if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logOnInputEventUserLocked(displayId);
+             return;
+         }
++        if (mOverviewComponentObserver == null) return; // upbox: no gestures before onUserUnlocked
+ 
+         RecentsAnimationDeviceState deviceState = mDeviceStateRepository.get(displayId);
+         if (deviceState == null) {
+@@ -1348,6 +1351,7 @@ public class TouchInteractionService extends Service {
+         if (!LockedUserState.get(this).isUserUnlocked()) {
+             return;
+         }
++        if (mOverviewComponentObserver == null) return; // upbox: nothing to update before onUserUnlocked
+         // TODO (b/399094853): handle config updates for all connected displays (relevant only for
+         // gestures on external displays)
+         final BaseContainerInterface containerInterface =

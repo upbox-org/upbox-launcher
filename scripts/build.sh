@@ -55,6 +55,8 @@ say "==> building $task (upstream ${short_sha}, max 2 workers)"
 apk_dir="$WORK_DIR/build/outputs/apk/lawnWithQuickstepGithub/release"
 apk=$(find "$apk_dir" -maxdepth 1 -type f -name '*.apk' 2>/dev/null | head -n1)
 [[ -n $apk ]] || fail "release APK not found in $apk_dir"
+python3 "$ROOT_DIR/scripts/check-r8-names.py" "$apk" ||
+    fail "R8 renamed classes that arrive by name; see overlay/upbox/proguard-upbox.pro"
 
 if [[ -n $release_tag ]]; then
     dest="$OUT_DIR/wobblechair-${release_tag}.apk"
