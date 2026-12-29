@@ -490,24 +490,25 @@ Patches form an ordered stack. The filename `patches/NNNN-topic.patch` is author
 
 | Numbers | Topic | Budget (changed lines) |
 | --- | --- | --- |
-| `0001`-`0009` | build | 10 |
-| `0010`-`0099` | badge | 30 |
-| `0100`-`0199` | gestures | 60 |
-| `0200`-`0299` | drawer | 80 |
+| `0001`-`0009` | build | 25 |
+| `0010`-`0099` | badge | 45 |
+| `0100`-`0199` | gestures | 75 |
+| `0200`-`0299` | drawer | 95 |
 | `0300`-`0399` | fonts | 70 |
 | `0400`-`0499` | popup | 30 |
 | `0500`-`0599` | backup | 20 |
-| `0600`-`0699` | nogoogle | 100 |
+| `0600`-`0699` | nogoogle | 115 |
 | `0700`-`0799` | styling | 165 |
 | `0800`-`0899` | actions | 20 |
-| `0900`-`0999` | drawerorg | 20 |
+| `0900`-`0999` | drawerorg | 35 |
 | `1000`-`1099` | search | 10 |
-| `1100`-`1199` | fallbackicons | 10 |
-| `1200`-`1299` | data | 20 |
+| `1100`-`1199` | fallbackicons | 25 |
+| `1200`-`1299` | data | 35 |
 | `1400`-`1499` | branding | 40 |
 | `1500`-`1599` | directboot | 20 |
-| `1600`-`1699` | recents | 170 |
+| `1600`-`1699` | recents | 185 |
 | `1700`-`1799` | recentsui | 90 |
+| `1900`-`1999` | testdev | 80 |
 
 `patches/BUDGETS` contains these ranges. `mkpatch.sh` rejects names outside the ranges and empty diffs; `patch-stats.sh` checks the budgets.
 
