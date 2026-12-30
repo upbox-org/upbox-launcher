@@ -53,6 +53,26 @@ object RecentsLiveTileRecoveryPolicy {
         runningTaskPresent: Boolean,
     ): Boolean = shouldApplyDeferredReset(gestureActive)
 
+    enum class DeferredReset { APPLY, WAIT, SKIP }
+
+    /**
+     * A reset that meets an active gesture waits for its end instead of getting lost. Otherwise the
+     * cards of a quick swipe to Home keep what they had in the middle of the swipe, which can be no
+     * picture at all. If the gesture ended in Recents the reset belongs to an older visit and must
+     * not touch the cards. A new gesture cancels a waiting reset.
+     *
+     * @param waits how often this reset has waited already
+     */
+    @JvmStatic
+    fun deferredReset(gestureActive: Boolean, waits: Int, recentsVisible: Boolean): DeferredReset =
+        when {
+            gestureActive ->
+                if (waits < RecentsThumbnailPolicy.RESET_WAIT_LIMIT) DeferredReset.WAIT
+                else DeferredReset.SKIP
+            waits > 0 && recentsVisible -> DeferredReset.SKIP
+            else -> DeferredReset.APPLY
+        }
+
     /** Pending reset callbacks are cancelled when showCurrentTask or a gesture starts. */
     @JvmStatic
     fun shouldCancelDeferredReset(gestureActive: Boolean): Boolean =

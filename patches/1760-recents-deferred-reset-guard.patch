@@ -1,5 +1,5 @@
 diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
-index 2db9f70427..7ffd2faecd 100644
+index 165b04c9e1..af4a1e1040 100644
 --- a/quickstep/src/com/android/quickstep/views/RecentsView.java
 +++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
 @@ -723,6 +723,7 @@ public abstract class RecentsView<
@@ -10,7 +10,7 @@ index 2db9f70427..7ffd2faecd 100644
      private float mRunningTaskAttachAlpha;
  
      private boolean mOverviewStateEnabled;
-@@ -2816,10 +2817,11 @@ public abstract class RecentsView<
+@@ -2815,10 +2816,11 @@ public abstract class RecentsView<
          // visible anyway), so defer by a frame to get off the critical path, e.g. app to home.
          // Defer onto the main thread rather than the view message queue since this will not always
          // be called in the Recents In Window case.
@@ -19,11 +19,11 @@ index 2db9f70427..7ffd2faecd 100644
      }
  
      private void onReset() {
-+        if (!app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.shouldApplyDeferredReset(isGestureActive())) return; // upbox:
++        if (UpboxRecentsViewHooks.holdReset(this, isGestureActive(), mUpboxResetRunnable)) return; // upbox: reset after the gesture
          unloadVisibleTaskData(TaskView.FLAG_UPDATE_ALL);
          setCurrentPage(0);
          LayoutUtils.setViewEnabled(mActionsView, true);
-@@ -2942,6 +2944,7 @@ public abstract class RecentsView<
+@@ -2941,6 +2943,7 @@ public abstract class RecentsView<
       */
      public void onGestureAnimationStart(GroupedTaskInfo groupedTaskInfo) {
          Log.d(TAG, "onGestureAnimationStart - groupedTaskInfo: " + groupedTaskInfo);
@@ -31,7 +31,7 @@ index 2db9f70427..7ffd2faecd 100644
          mActiveGestureGroupedTaskInfo = groupedTaskInfo;
  
          // This needs to be called before the other states are set since it can create the task view
-@@ -3085,6 +3088,7 @@ public abstract class RecentsView<
+@@ -3084,6 +3087,7 @@ public abstract class RecentsView<
          if (groupedTaskInfo == null) {
              return;
          }
@@ -39,7 +39,7 @@ index 2db9f70427..7ffd2faecd 100644
  
          final int runningTaskViewId;
          TaskView runningTaskView = mUtils.getRunningTaskViewFromGroupTaskInfo(groupedTaskInfo);
-@@ -3218,7 +3222,7 @@ public abstract class RecentsView<
+@@ -3217,7 +3221,7 @@ public abstract class RecentsView<
                  /*nonRunningTaskCarouselHidden=*/mDesktopCarouselDetachProgress == 1f);
      }
  
@@ -48,7 +48,7 @@ index 2db9f70427..7ffd2faecd 100644
          setRunningTaskViewShowScreenshot(showScreenshot, /*updatedThumbnails=*/null);
      }
  
-@@ -5964,7 +5968,7 @@ public abstract class RecentsView<
+@@ -5963,7 +5967,7 @@ public abstract class RecentsView<
                  + ", recentsAnimationTargets: " + recentsAnimationTargets);
          mRecentsAnimationController = recentsAnimationController;
          if (recentsAnimationTargets == null || recentsAnimationTargets.apps.length == 0) {
@@ -57,7 +57,7 @@ index 2db9f70427..7ffd2faecd 100644
              return;
          }
          mSplitSelectStateController.setRecentsAnimationRunning(true); // upbox: mark running only with targets
-@@ -6097,6 +6101,7 @@ public abstract class RecentsView<
+@@ -6096,6 +6100,7 @@ public abstract class RecentsView<
          // At this point, the recents animation is not running and if the animation was canceled
          // by a display rotation then reset this state to show the screenshot
          setRunningTaskViewShowScreenshot(true);
@@ -65,7 +65,7 @@ index 2db9f70427..7ffd2faecd 100644
          // After we finish the recents animation, the current task id should be correctly
          // reset so that when the task is launched from Overview later, it goes through the
          // flow of starting a new task instead of finishing recents animation to app. A
-@@ -6578,6 +6583,7 @@ public abstract class RecentsView<
+@@ -6577,6 +6582,7 @@ public abstract class RecentsView<
      public void switchToScreenshot(Runnable onFinishRunnable) {
          if (mRecentsAnimationController == null) {
              setRunningTaskViewShowScreenshot(true); // upbox: force static snapshot when controller is gone

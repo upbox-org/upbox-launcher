@@ -1,0 +1,13 @@
+diff --git a/quickstep/src/com/android/quickstep/recents/di/RecentsDependencies.kt b/quickstep/src/com/android/quickstep/recents/di/RecentsDependencies.kt
+index da235eef51..9e9f5c9317 100644
+--- a/quickstep/src/com/android/quickstep/recents/di/RecentsDependencies.kt
++++ b/quickstep/src/com/android/quickstep/recents/di/RecentsDependencies.kt
+@@ -74,7 +74,7 @@ private constructor(appContext: Context, dispatcherProvider: DispatcherProvider)
+             // Create RecentsTaskRepository singleton
+             val recentTasksRepository: RecentTasksRepository =
+                 with(recentsModel) {
+-                    TasksRepository(
++                    app.upbox.recents.UpboxTasksRepository.create( // upbox: never keep an empty app picture
+                         this,
+                         thumbnailCache,
+                         iconCache,

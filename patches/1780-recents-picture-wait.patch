@@ -1,0 +1,13 @@
+diff --git a/quickstep/src/com/android/quickstep/recents/viewmodel/RecentsViewModel.kt b/quickstep/src/com/android/quickstep/recents/viewmodel/RecentsViewModel.kt
+index 3ca70f7070..53b7ebd71a 100644
+--- a/quickstep/src/com/android/quickstep/recents/viewmodel/RecentsViewModel.kt
++++ b/quickstep/src/com/android/quickstep/recents/viewmodel/RecentsViewModel.kt
+@@ -52,7 +52,7 @@ class RecentsViewModel(
+ 
+     suspend fun waitForThumbnailsToUpdate(updatedThumbnails: Map<Int, ThumbnailData>?) {
+         val visibleThumbnails = updatedThumbnails?.filterKeys { it in visibleTaskIds }
+-        if (visibleThumbnails.isNullOrEmpty()) return
++        if (visibleThumbnails.isNullOrEmpty() || app.upbox.recents.UpboxTasksRepository.showNow(recentsTasksRepository, visibleThumbnails)) return // upbox:
+         combine(
+                 visibleThumbnails.map {
+                     recentsTasksRepository.getThumbnailById(it.key).filter { thumbnailData ->

@@ -57,6 +57,7 @@ Environment:
   UPBOX_OUT_DIR        output directory (default: <repo>/out)
   UPBOX_AVD_PORT       stock emulator port (default: 5554)
   UPBOX_RECENTS_PORT   Recents emulator port (default: 5558)
+  UPBOX_RECENTS_AVD    Recents emulator (default: upbox-recents)
   MAESTRO_BIN          Maestro CLI binary (default: ~/.maestro/bin/maestro)
   UPBOX_UI_SETTLE_SECONDS  wait after launcher focus before flows (default: 15)
 
@@ -131,7 +132,7 @@ export ANDROID_SDK_ROOT=$SDK_DIR
 export ANDROID_HOME=$SDK_DIR
 
 if (( recents )); then
-    AVD_NAME=upbox-recents
+    AVD_NAME=${UPBOX_RECENTS_AVD:-upbox-recents}
     AVD_PORT=${UPBOX_RECENTS_PORT:-5558}
     ALL_FLOWS=("${RECENTS_FLOWS[@]}")
 else

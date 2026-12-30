@@ -1,11 +1,16 @@
 // upbox: shared RecentsView recovery, snapshot reload, dismiss and card order helpers.
 package com.android.quickstep.views;
 
+import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
+
+import android.os.SystemClock;
 import android.view.View;
 
 import app.lawnchair.util.TaskUtilLockState;
 import app.upbox.recents.model.RecentsActionCardPolicy;
 import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy;
+import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.DeferredReset;
+import app.upbox.recents.model.RecentsThumbnailPolicy;
 import com.android.launcher3.Flags;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.statemanager.StateManager;
@@ -14,11 +19,39 @@ import com.android.quickstep.RecentsAnimationTargets;
 import com.android.quickstep.fallback.RecentsState;
 
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public final class UpboxRecentsViewHooks {
     private static final long DISMISS_TASK_DURATION_MS = 300L;
 
+    /** How often the reset of a view has waited, and when it did so last. Main thread only. */
+    private static final Map<RecentsView, long[]> sResetWaits = new WeakHashMap<>();
+
     private UpboxRecentsViewHooks() {
+    }
+
+    /** Whether {@code reset} must not run now. It is posted again if a gesture is in the way. */
+    public static boolean holdReset(RecentsView view, boolean gestureActive, Runnable reset) {
+        long now = SystemClock.uptimeMillis();
+        long[] waited = sResetWaits.remove(view);
+        // A gesture that starts removes the posted reset. What it left here is out of date then.
+        boolean goesOn = waited != null && now - waited[1] < RecentsThumbnailPolicy.RESET_MEMORY_MS;
+        int waits = goesOn ? (int) waited[0] : 0;
+        DeferredReset next = RecentsLiveTileRecoveryPolicy.deferredReset(
+                gestureActive, waits, isRecentsVisible(view));
+        if (next == DeferredReset.WAIT) {
+            sResetWaits.put(view, new long[] {waits + 1, now});
+            MAIN_EXECUTOR.getHandler().postDelayed(reset, RecentsThumbnailPolicy.RESET_WAIT_MS);
+        }
+        return next != DeferredReset.APPLY;
+    }
+
+    private static boolean isRecentsVisible(RecentsView view) {
+        Object state = view.getStateManager().getState();
+        return state instanceof LauncherState launcherState
+                ? launcherState.isRecentsViewVisible
+                : state != RecentsState.HOME && state != RecentsState.BG_LAUNCHER;
     }
 
     /** The card the action buttons work with, or null while there is none. */

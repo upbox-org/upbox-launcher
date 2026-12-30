@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
-AVD_NAME=upbox-recents
+AVD_NAME=${UPBOX_RECENTS_AVD:-upbox-recents}
 AVD_PORT=${UPBOX_RECENTS_PORT:-5558}
 SERIAL="emulator-$AVD_PORT"
 ADB_TIMEOUT=${UPBOX_ADB_TIMEOUT:-60}

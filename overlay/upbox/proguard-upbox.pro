@@ -7,3 +7,10 @@
 -keep class com.android.wm.shell.shared.bubbles.RemovedBubble { public static final ** CREATOR; }
 -keep class com.android.wm.shell.shared.bubbles.BubbleBarLocation { public static final ** CREATOR; }
 -keep class com.android.wm.shell.shared.bubbles.ParcelableFlyoutMessage { public static final ** CREATOR; }
+
+# upbox: Android 16 QPR2 calls these methods of our listener. The super class is not in the APK,
+# so without the rule R8 may rename them and the cards never hear about a new picture.
+-keepclassmembers class * extends android.window.TaskSnapshotListener {
+    void onTaskSnapshotChanged(int, android.window.TaskSnapshot);
+    void onTaskSnapshotInvalidated(int);
+}

@@ -56,6 +56,7 @@ object RecentsPreviewBlur {
 
     @JvmStatic
     fun apply(taskView: TaskView) {
+        RecentsCardPlate.onBind(taskView)
         ensurePrefsListener(taskView.context)
         synchronized(activeViews) {
             activeViews[taskView] = true
@@ -111,6 +112,7 @@ object RecentsPreviewBlur {
     /** TaskThumbnailView hook: refresh the frost cover after LiveTile/snapshot state changes. */
     @JvmStatic
     fun onThumbnailStateChanged(thumbnailView: View) {
+        RecentsCardPlate.update(thumbnailView)
         val blurred = synchronized(stateLock) {
             blurredContainers[thumbnailView]
         } ?: return

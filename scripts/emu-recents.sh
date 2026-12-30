@@ -6,12 +6,12 @@ set -euo pipefail
 
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
-AVD_NAME=upbox-recents
+AVD_NAME=${UPBOX_RECENTS_AVD:-upbox-recents}
 AVD_PORT=${UPBOX_RECENTS_PORT:-5558}
 SERIAL="emulator-$AVD_PORT"
 BOOT_TIMEOUT=${UPBOX_BOOT_TIMEOUT:-420}
 ADB_TIMEOUT=${UPBOX_ADB_TIMEOUT:-60}
-SYSTEM_IMAGE="system-images;android-36;default;x86_64"
+SYSTEM_IMAGE=${UPBOX_RECENTS_IMAGE:-"system-images;android-36;default;x86_64"}
 
 OUT_DIR=${UPBOX_OUT_DIR:-"$ROOT_DIR/out"}
 STAGE_DIR="$OUT_DIR/emu-recents"
@@ -54,6 +54,10 @@ usage: scripts/emu-recents.sh <command>
           launcher and an empty logcat crash buffer since boot.
   reset   Remove the pushed files from upbox-recents and reboot it to a
           clean state without the Wobblechair Recents provider.
+
+  UPBOX_RECENTS_AVD    another AVD instead of upbox-recents, for example
+                       upbox-qpr2 with Android 16 QPR2.
+  UPBOX_RECENTS_IMAGE  its system image, used only to create it.
 EOF
 }
 
@@ -242,9 +246,9 @@ root_cmd() {
 
 ensure_writable_system() {
     local remount_out
+    # The first remount of a new google_apis image fails until the reboot below.
     if ! remount_out=$(adb_timeout "$ADB_TIMEOUT" remount 2>&1); then
-        printf '%s\n' "$remount_out" >&2
-        fail "adb remount failed on $AVD_NAME"
+        warn "adb remount failed on $AVD_NAME"
     fi
     printf '%s\n' "$remount_out"
 

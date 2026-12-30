@@ -1,7 +1,9 @@
 package app.upbox.recents
 
 import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy
+import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.DeferredReset
 import app.upbox.recents.model.RecentsLiveTileRecoveryPolicy.RunningTaskUiState
+import app.upbox.recents.model.RecentsThumbnailPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -243,6 +245,39 @@ class RecentsLiveTileRecoveryPolicyTest {
                 hasRunningTask = false,
                 hasSnapshot = false,
             ),
+        )
+    }
+
+    @Test
+    fun `a reset during a quick swipe to Home runs after the swipe`() {
+        assertEquals(
+            DeferredReset.WAIT,
+            RecentsLiveTileRecoveryPolicy.deferredReset(true, waits = 0, recentsVisible = true),
+        )
+        assertEquals(
+            DeferredReset.APPLY,
+            RecentsLiveTileRecoveryPolicy.deferredReset(false, waits = 3, recentsVisible = false),
+        )
+    }
+
+    @Test
+    fun `a reset that waited leaves an open Recents alone`() {
+        assertEquals(
+            DeferredReset.SKIP,
+            RecentsLiveTileRecoveryPolicy.deferredReset(false, waits = 1, recentsVisible = true),
+        )
+        assertEquals(
+            DeferredReset.APPLY,
+            RecentsLiveTileRecoveryPolicy.deferredReset(false, waits = 0, recentsVisible = true),
+        )
+    }
+
+    @Test
+    fun `a reset never waits forever`() {
+        val limit = RecentsThumbnailPolicy.RESET_WAIT_LIMIT
+        assertEquals(
+            DeferredReset.SKIP,
+            RecentsLiveTileRecoveryPolicy.deferredReset(true, waits = limit, recentsVisible = false),
         )
     }
 }
