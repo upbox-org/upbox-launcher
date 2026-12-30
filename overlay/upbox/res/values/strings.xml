@@ -538,6 +538,7 @@
     <string name="upbox_recents_mode_compact_stack">Compact stack</string>
     <string name="upbox_recents_mode_vertical_stack">Vertical stack</string>
     <string name="upbox_recents_mode_mini_grid">Miniature grid</string>
+    <string name="upbox_recents_mode_experimental">%1$s (experimental)</string>
     <string name="upbox_recents_mini_grid_columns">Miniature grid columns</string>
     <string name="upbox_recents_mini_grid_rows">Miniature grid visible rows</string>
     <string name="upbox_recents_mini_grid_card_size">Miniature grid card size</string>

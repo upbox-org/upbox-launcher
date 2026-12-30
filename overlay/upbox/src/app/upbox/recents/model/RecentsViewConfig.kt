@@ -17,6 +17,10 @@ enum class RecentsViewMode(val storageKey: String) {
     val isOverlayMode: Boolean
         get() = this == VERTICAL_STACK || this == MINI_GRID
 
+    /** Every selectable style except Standard is still experimental. */
+    val isExperimental: Boolean
+        get() = this != STANDARD
+
     companion object {
         @JvmStatic
         fun fromStorageKey(value: String?): RecentsViewMode =

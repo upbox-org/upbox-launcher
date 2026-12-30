@@ -22,6 +22,26 @@ import app.upbox.recents.model.RecentsSortOrder
 import app.upbox.recents.model.RecentsViewMode
 import com.android.launcher3.R
 
+/** One layout mode name, with the shared experimental mark when it applies. */
+@Composable
+private fun recentsModeLabel(mode: RecentsViewMode): String {
+    val name = stringResource(
+        when (mode) {
+            RecentsViewMode.STANDARD -> R.string.upbox_recents_mode_standard
+            RecentsViewMode.CAROUSEL -> R.string.upbox_recents_mode_carousel
+            RecentsViewMode.CARD_FAN -> R.string.upbox_recents_mode_card_fan
+            RecentsViewMode.COMPACT_STACK -> R.string.upbox_recents_mode_compact_stack
+            RecentsViewMode.VERTICAL_STACK -> R.string.upbox_recents_mode_vertical_stack
+            RecentsViewMode.MINI_GRID -> R.string.upbox_recents_mode_mini_grid
+        },
+    )
+    return if (mode.isExperimental) {
+        stringResource(R.string.upbox_recents_mode_experimental, name)
+    } else {
+        name
+    }
+}
+
 /** Layout & views group in QuickstepPreferences: modes, miniature grid and search/sort. */
 @Composable
 fun UpboxRecentsLayoutControls(
@@ -43,26 +63,9 @@ fun UpboxRecentsLayoutControls(
         modifier = modifier,
     ) {
         ListPreference(
-            entries = listOf(
-                ListPreferenceEntry(RecentsViewMode.STANDARD) {
-                    stringResource(R.string.upbox_recents_mode_standard)
-                },
-                ListPreferenceEntry(RecentsViewMode.CAROUSEL) {
-                    stringResource(R.string.upbox_recents_mode_carousel)
-                },
-                ListPreferenceEntry(RecentsViewMode.CARD_FAN) {
-                    stringResource(R.string.upbox_recents_mode_card_fan)
-                },
-                ListPreferenceEntry(RecentsViewMode.COMPACT_STACK) {
-                    stringResource(R.string.upbox_recents_mode_compact_stack)
-                },
-                ListPreferenceEntry(RecentsViewMode.VERTICAL_STACK) {
-                    stringResource(R.string.upbox_recents_mode_vertical_stack)
-                },
-                ListPreferenceEntry(RecentsViewMode.MINI_GRID) {
-                    stringResource(R.string.upbox_recents_mode_mini_grid)
-                },
-            ),
+            entries = RecentsViewMode.entries.map { mode ->
+                ListPreferenceEntry(mode) { recentsModeLabel(mode) }
+            },
             value = config.viewMode,
             onValueChange = { prefs.setViewMode(it) },
             label = stringResource(R.string.upbox_recents_layout_style),

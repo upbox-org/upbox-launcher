@@ -14,9 +14,9 @@ appId: app.lawnchair.upbox
     centerElement: true
 - tapOn: "Layout style"
 - waitForAnimationToEnd
-- tapOn: "Carousel"
+- tapOn: "Carousel \\(experimental\\)|Karussell \\(experimentell\\)"
 - waitForAnimationToEnd
-- assertVisible: "Carousel"
+- assertVisible: "Carousel \\(experimental\\)|Karussell \\(experimentell\\)"
 - launchApp:
     appId: org.upbox.dummy.p001
 - waitForAnimationToEnd
@@ -42,9 +42,9 @@ appId: app.lawnchair.upbox
     centerElement: true
 - tapOn: "Layout style"
 - waitForAnimationToEnd
-- tapOn: "Card fan"
+- tapOn: "Card fan \\(experimental\\)|Kartenfächer \\(experimentell\\)"
 - waitForAnimationToEnd
-- assertVisible: "Card fan"
+- assertVisible: "Card fan \\(experimental\\)|Kartenfächer \\(experimentell\\)"
 - launchApp:
     appId: org.upbox.dummy.p001
 - waitForAnimationToEnd
@@ -70,9 +70,9 @@ appId: app.lawnchair.upbox
     centerElement: true
 - tapOn: "Layout style"
 - waitForAnimationToEnd
-- tapOn: "Compact stack"
+- tapOn: "Compact stack \\(experimental\\)|Kompakter Stapel \\(experimentell\\)"
 - waitForAnimationToEnd
-- assertVisible: "Compact stack"
+- assertVisible: "Compact stack \\(experimental\\)|Kompakter Stapel \\(experimentell\\)"
 - launchApp:
     appId: org.upbox.dummy.p001
 - waitForAnimationToEnd
@@ -98,9 +98,9 @@ appId: app.lawnchair.upbox
     centerElement: true
 - tapOn: "Layout style"
 - waitForAnimationToEnd
-- tapOn: "Vertical stack"
+- tapOn: "Vertical stack \\(experimental\\)|Vertikaler Stapel \\(experimentell\\)"
 - waitForAnimationToEnd
-- assertVisible: "Vertical stack"
+- assertVisible: "Vertical stack \\(experimental\\)|Vertikaler Stapel \\(experimentell\\)"
 - launchApp:
     appId: org.upbox.dummy.p001
 - waitForAnimationToEnd
@@ -126,9 +126,9 @@ appId: app.lawnchair.upbox
     centerElement: true
 - tapOn: "Layout style"
 - waitForAnimationToEnd
-- tapOn: "Miniature grid"
+- tapOn: "Miniature grid \\(experimental\\)|Miniaturraster \\(experimentell\\)"
 - waitForAnimationToEnd
-- assertVisible: "Miniature grid"
+- assertVisible: "Miniature grid \\(experimental\\)|Miniaturraster \\(experimentell\\)"
 - launchApp:
     appId: org.upbox.dummy.p001
 - waitForAnimationToEnd

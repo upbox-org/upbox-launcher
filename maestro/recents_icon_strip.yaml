@@ -24,9 +24,9 @@ appId: app.lawnchair.upbox
     centerElement: true
 - tapOn: "Layout style"
 - waitForAnimationToEnd
-- tapOn: "Vertical stack"
+- tapOn: "Vertical stack \\(experimental\\)|Vertikaler Stapel \\(experimentell\\)"
 - waitForAnimationToEnd
-- assertVisible: "Vertical stack"
+- assertVisible: "Vertical stack \\(experimental\\)|Vertikaler Stapel \\(experimentell\\)"
 - scrollUntilVisible:
     element:
       text: "Show search & sort bar"

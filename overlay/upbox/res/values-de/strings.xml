@@ -536,6 +536,7 @@
     <string name="upbox_recents_mode_compact_stack">Kompakter Stapel</string>
     <string name="upbox_recents_mode_vertical_stack">Vertikaler Stapel</string>
     <string name="upbox_recents_mode_mini_grid">Miniaturraster</string>
+    <string name="upbox_recents_mode_experimental">%1$s (experimentell)</string>
     <string name="upbox_recents_mini_grid_columns">Miniaturraster: Spalten</string>
     <string name="upbox_recents_mini_grid_rows">Miniaturraster: sichtbare Zeilen</string>
     <string name="upbox_recents_mini_grid_card_size">Miniaturraster: Kartengröße</string>
