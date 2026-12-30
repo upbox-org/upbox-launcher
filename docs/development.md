@@ -263,7 +263,7 @@ Together 8 changed lines (budget 10).
 | `BubbleTextView.java` | 928, 947, 1202, 1218 | badges, dock/folder labels and the Stack disc behind the icons of a moving folder |
 | `ShortcutAndWidgetContainer.java` | 218-219 | drawing order of the icons while a folder opens or closes |
 | `PreviewItemManager.java` | 170, 210 | skip hidden stack/first-app preview items; subtle backdrop behind stacked preview icons |
-| `Folder.java` | 345, 376, 855, 987, 1132, 2050, 2061-2076, 2081-2083 | opened folder background/color/shape and text contrast, shape-aware padding, clip path and border; custom shape and animated border; animated badge overlay and handoff reveal; separate clip for the icons and the footer of a moving folder |
+| `Folder.java` | 345, 376, 853, 856, 988, 1017, 1134, 2052, 2063-2083, 2088-2090 | opened folder background/color/shape and text contrast, shape-aware padding, clip path and border; custom shape and animated border; animated badge overlay and handoff reveal; separate clip for the icons and the footer of a moving folder; touches and pressed icons of a closing folder |
 | `FolderAnimationManager.java` | 246-248, 265, 351 | reveal clip morph into the configured opened shape and the icon motion of Stack and First app only for the non-spring folder animation |
 | `FolderSpringAnimatorSet.kt` | 96, 361-365 | the same two hooks for the spring folder animation |
 | `FolderPagedView.java` | 378 | opened-folder item text contrast |
@@ -280,8 +280,8 @@ Together 8 changed lines (budget 10).
 | `PreferenceRoutes.kt` | 161–172 | routes for both style screens and icon settings |
 | `PreferenceNavigation.kt` | 139–153 | registers both style screens and icon settings |
 
-Together 126 changed lines (styling range budget 165): `0700-style-hooks.patch` 75,
-`0710-folder-close-animation.patch` 14, `0711-folder-badge-animation.patch` 5 and
+Together 133 changed lines (styling range budget 165): `0700-style-hooks.patch` 75,
+`0710-folder-close-animation.patch` 21, `0711-folder-badge-animation.patch` 5 and
 `0720-folder-shape-text.patch` 32.
 
 Patch `0720-folder-shape-text.patch` is the opened-folder shape/text fix: it morphs the reveal clip
@@ -315,6 +315,23 @@ without springs) hand the icons to the overlay instead:
 - When the animation ends or is cancelled, all icon views return to the state of an open folder,
   because they are used again for the next folder.
 
+**Clip and touches while a folder closes:** For all preview styles `OpenFolderReveal` keeps the clip,
+and while closing also the lowered elevation, when the outline comes to rest. The spring that moves
+the folder rests a little later, and without the clip the folder would flash up in full size.
+`FolderOpenCloseAnimationListener` clears both when the whole animation has ended. Only the
+animation without springs, where everything ends at once, clears the clip itself.
+
+A closing folder still covers the area of the open one, but for the launcher it is already gone.
+`Folder.dispatchTouchEvent` asks `UpboxFolderTouch`, and the pure `ClosingFolderTouch` decides:
+
+- A tap on the visible part of the closing folder is ignored. It starts no app, presses no icon and
+  opens no popup.
+- A tap on the folder icon or beside the visible part goes to what lies below. The folder icon opens
+  the folder again. `Folder.animateOpen` first ends every running close animation, because its late
+  end would close the new folder or take the dimmed background away.
+- When a folder starts to close, a finger that still rests on it loses its gesture and all icons are
+  released. Icon views are used again for the next folder, and a pressed one would come back enlarged.
+
 `UpboxFolderBadge` draws the folder notification badge (custom background, border and number) as a
 scaled and faded overlay during folder open and close for all three styles. When that overlay ran,
 the stock post-handoff dot scale reveal is skipped, so the last animated badge frame matches the
@@ -323,7 +340,7 @@ static FolderIcon badge.
 The JVM tests `FolderMotionTest`, `FolderBadgeAnimationTest`, `FolderOpenGeometryTest`,
 `FolderOpenTextTest` and `StyleStoreTest` cover the motion for 1 to 40 icons (covered hidden icons,
 exact preview and cell positions, stagger limit, drawing order, closing as the mirror of opening),
-the badge reveal/fade curves, rounded-square radius stability across shape switches, oval/circle
+the touch rules of a closing folder (`ClosingFolderTouchTest`), the badge reveal/fade curves, rounded-square radius stability across shape switches, oval/circle
 inscribed padding and reveal target geometry, and opened-folder auto contrast plus manual override.
 
 ### Automatic backups, settings file and privacy hooks
@@ -777,7 +794,7 @@ Covered Compose settings screens in light and dark, English and German:
 - Font selection with a seeded Fontsource cache, so preview rows render real cached typefaces without network access
 - About with a deterministic mocked view model (header, fork note, links, credits and legal entries; no GitHub contributor request)
 
-Isolated views hosted by Robolectric: real `FolderIcon` previews for Grid, Stack and First app only; the notification badge renderer (`StyleHooks.drawNotificationBadge`); work profile badges (`UserBadgeDrawable` with `UpboxBadgeController`); `RecentsInfoBarView` in all four styles; and `RecentsIconStripView` with stubbed `TaskContainer` tasks. Launcher views that require a live workspace or Quickstep host are not faked: the full workspace folder open and close flow and the live Recents overview with the icon strip are compared against the existing Maestro flows `folder_open_close` and `recents_icon_strip` using `scripts/screenshots_diff.py`, a standard-library-only perceptual diff over a 64 by 142 RGB grid. The Maestro comparison runs when `out/maestro/screens` exists (for example after `scripts/ui-test.sh`); a clean clone without emulator output reports those checks as skipped and still passes verify.
+Isolated views hosted by Robolectric: real `FolderIcon` previews for Grid, Stack and First app only; the notification badge renderer (`StyleHooks.drawNotificationBadge`); work profile badges (`UserBadgeDrawable` with `UpboxBadgeController`); `RecentsInfoBarView` in all four styles; and `RecentsIconStripView` with stubbed `TaskContainer` tasks. `FolderClosingTest` has no goldens: it opens and closes a real `Folder` in a bare drag layer and checks (with the launcher flags of the app, because the Android jar of Robolectric brings an old copy) for every preview style and opened shape that the painted area never grows while closing, that touches on the closing folder start and press nothing, and that the folder icon opens it again. Launcher views that require a live workspace or Quickstep host are not faked: the full workspace folder open and close flow and the live Recents overview with the icon strip are compared against the existing Maestro flows `folder_open_close` and `recents_icon_strip` using `scripts/screenshots_diff.py`, a standard-library-only perceptual diff over a 64 by 142 RGB grid. The Maestro comparison runs when `out/maestro/screens` exists (for example after `scripts/ui-test.sh`); a clean clone without emulator output reports those checks as skipped and still passes verify.
 
 Goldens are committed as small PNGs in `screenshots/roborazzi/` and `screenshots/maestro/`. Record and verify with:
 

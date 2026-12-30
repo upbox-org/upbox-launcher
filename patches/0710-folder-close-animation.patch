@@ -24,10 +24,26 @@ index 1bf80c4172..e89ab597d6 100644
      protected void onLayout(boolean changed, int l, int t, int r, int b) {
          Trace.beginSection("ShortcutAndWidgetConteiner#onLayout");
 diff --git a/src/com/android/launcher3/folder/Folder.java b/src/com/android/launcher3/folder/Folder.java
-index 9bce14b452..268c3cdd06 100644
+index 9bce14b452..02e983e452 100644
 --- a/src/com/android/launcher3/folder/Folder.java
 +++ b/src/com/android/launcher3/folder/Folder.java
-@@ -2062,6 +2062,15 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+@@ -849,6 +849,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+         Folder openFolder = getOpen(mActivityContext);
+         closeOpenFolder(openFolder);
+ 
++        UpboxFolderTouch.finishClosing(this); // upbox: a late end of a close animation would close this folder
+         mContent.bindItems(items);
+         mContent.setCanAnnouncePageDescriptionForFolder(true);
+         centerAboutIcon();
+@@ -1011,6 +1012,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
+ 
+     @Override
+     protected void handleClose(boolean animate) {
++        UpboxFolderTouch.release(this, animate); // upbox: let go of pressed icons
+         mContent.setCanAnnouncePageDescriptionForFolder(false);
+         if (!animate && mCurrentAnimator != null && mCurrentAnimator.isRunning()) {
+             mCurrentAnimator.cancel();
+@@ -2062,6 +2064,20 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
          }
      }
  
@@ -38,6 +54,11 @@ index 9bce14b452..268c3cdd06 100644
 +        boolean isAnimating = super.drawChild(canvas, child, drawingTime);
 +        canvas.restoreToCount(state);
 +        return isAnimating;
++    }
++    @Override
++    public boolean dispatchTouchEvent(MotionEvent ev) {
++        app.upbox.style.model.ClosingFolderTouch touch = UpboxFolderTouch.classify(this, ev);
++        return touch.getDelivers() ? super.dispatchTouchEvent(ev) : touch.getConsumes();
 +    }
 +    // upbox: end
      public FolderPagedView getContent() {

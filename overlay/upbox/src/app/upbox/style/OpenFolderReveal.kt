@@ -15,6 +15,7 @@ import androidx.dynamicanimation.animation.DynamicAnimation.MIN_VISIBLE_CHANGE_S
 import app.upbox.style.model.FolderOpenShape
 import com.android.launcher3.Flags
 import com.android.launcher3.anim.SpringAnimationBuilder
+import com.android.launcher3.folder.Folder
 import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.graphics.ShapeDelegate
 import com.android.launcher3.views.ClipPathView
@@ -63,8 +64,7 @@ object OpenFolderReveal {
             StyleHooks.setFolderClip(target, progress, wrapper)
         }
 
-        val builder = PathAnimator(target, ::applyProgress)
-        return builder.build(isReversed)
+        return PathAnimator(target, isReversed, ::applyProgress).build()
     }
 
     private fun closedShapePath(shapeDelegate: ShapeDelegate, rect: Rect): Path {
@@ -201,8 +201,11 @@ object OpenFolderReveal {
 
     private class PathAnimator(
         private val target: View,
+        private val isReversed: Boolean,
         private val applyProgress: (Float) -> Unit,
     ) : AnimatorListenerAdapter() {
+        private val useSpring =
+            Flags.enableLauncherIconShapes() && Flags.enableExpressiveFolderExpansion()
         private var oldOutlineProvider: ViewOutlineProvider? = null
 
         private val progressProperty = object : FloatProperty<PathAnimator>("progress") {
@@ -220,17 +223,19 @@ object OpenFolderReveal {
         }
 
         override fun onAnimationEnd(animation: Animator) {
-            target.translationZ = 0f
             target.outlineProvider = oldOutlineProvider
-            (target as ClipPathView).setClipPath(null)
+            // The outline comes to rest before the spring that moves the folder. Without its clip,
+            // a closing folder would flash up in full size, and without the lowered elevation the
+            // shadow of the full size would. FolderOpenCloseAnimationListener resets both when the
+            // last spring rests. Without springs everything ends at once.
+            if (!useSpring) (target as ClipPathView).setClipPath(null)
+            if (!useSpring || !isReversed || target !is Folder) target.translationZ = 0f
         }
 
-        fun build(isReversed: Boolean): ValueAnimator {
+        fun build(): ValueAnimator {
             val startValue = if (isReversed) 1f else 0f
             val endValue = if (isReversed) 0f else 1f
             applyProgress(startValue)
-            val useSpring =
-                Flags.enableLauncherIconShapes() && Flags.enableExpressiveFolderExpansion()
             if (useSpring) {
                 val animator = SpringAnimationBuilder(target.context)
                     .setStiffness(SPRING_STIFFNESS)

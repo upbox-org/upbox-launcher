@@ -93,7 +93,6 @@ public final class UpboxFolderMotion extends AnimatorListenerAdapter
     private final FolderMotion mMotion;
     private final FolderClip mClip;
     private final Item[] mItems;
-    private final boolean mIsOpening;
     // Way of the folder view from its open position to the closed icon.
     private final float mClosedX;
     private final float mClosedY;
@@ -114,7 +113,7 @@ public final class UpboxFolderMotion extends AnimatorListenerAdapter
     private ViewTreeObserver mObserver;
 
     private UpboxFolderMotion(Folder folder, FolderMotion motion, List<View> icons,
-            boolean isOpening, float closedX, float closedY) {
+            float closedX, float closedY) {
         mFolder = folder;
         mContent = folder.getContent();
         mMotion = motion;
@@ -123,7 +122,6 @@ public final class UpboxFolderMotion extends AnimatorListenerAdapter
         for (int i = 0; i < mItems.length; i++) {
             mItems[i] = new Item(icons.get(i));
         }
-        mIsOpening = isOpening;
         mClosedX = closedX;
         mClosedY = closedY;
     }
@@ -152,7 +150,7 @@ public final class UpboxFolderMotion extends AnimatorListenerAdapter
             return false;
         }
         UpboxFolderMotion bridge =
-                new UpboxFolderMotion(folder, motion, icons, isOpening, closedX, closedY);
+                new UpboxFolderMotion(folder, motion, icons, closedX, closedY);
         bridge.readClosedIcon(folder.getFolderIcon());
         ValueAnimator clock = ValueAnimator.ofFloat(0f, 1f).setDuration(duration);
         clock.setInterpolator(new LinearInterpolator());
@@ -308,12 +306,6 @@ public final class UpboxFolderMotion extends AnimatorListenerAdapter
                 mIconClip.addRect(left, top, right, bottom, Path.Direction.CW);
             }
         }
-        if (!mIsOpening) {
-            // The outline comes to rest before the last spring does. Without its clip the folder
-            // would flash up in full size, with a shadow around it.
-            mFolder.setClipPath(outline);
-            mFolder.setTranslationZ(-mFolder.getElevation());
-        }
     }
 
     /** Sets the drawing order of the icons and hides everything beside the open page. */
@@ -417,9 +409,6 @@ public final class UpboxFolderMotion extends AnimatorListenerAdapter
         }
         mArranged = false;
         fillOutline(false);
-        if (!mIsOpening) {
-            mFolder.setClipPath(null);
-        }
     }
 
     /** Child to draw at {@code position}, counted from the back. */

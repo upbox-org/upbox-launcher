@@ -526,13 +526,13 @@ class IsolatedViewsScreenshotTest {
     }
 }
 
-private class TestWorkspaceItemInfo : WorkspaceItemInfo() {
+internal class TestWorkspaceItemInfo : WorkspaceItemInfo() {
     private val lookupFlag: CacheLookupFlag = Mockito.mock(CacheLookupFlag::class.java)
 
     override fun getMatchingLookupFlag(): CacheLookupFlag = lookupFlag
 }
 
-private class FolderTestContext(
+internal open class FolderTestContext(
     base: Context,
     night: Boolean,
 ) : ContextThemeWrapper(
