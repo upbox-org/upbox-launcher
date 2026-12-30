@@ -284,11 +284,11 @@ Together 133 changed lines (styling range budget 165): `0700-style-hooks.patch` 
 `0710-folder-close-animation.patch` 21, `0711-folder-badge-animation.patch` 5 and
 `0720-folder-shape-text.patch` 32.
 
-Patch `0720-folder-shape-text.patch` is the opened-folder shape/text fix: it morphs the reveal clip
+Patch `0720-folder-shape-text.patch` is the opened-folder shape/text fix: it leads the reveal clip
 path to every opened shape, keeps the rounded-square radius resolved from the theme, adds
 oval/circle inset padding and applies opened-folder contrast text and item hooks. The overlay
 contains the Android-free `FolderOpenGeometry` and `FolderOpenTextColor` models, the
-`OpenFolderReveal` clip morpher and the settings UI (`Opened folder text color`, Auto contrast
+`OpenFolderReveal` clip and the settings UI (`Opened folder text color`, Auto contrast
 default or manual picker).
 
 **Open and close motion:** Grid keeps the stock icon animation. For Stack and First app only the
@@ -314,6 +314,16 @@ without springs) hand the icons to the overlay instead:
   folder is open, so that only the outline shapes it.
 - When the animation ends or is cancelled, all icon views return to the state of an open folder,
   because they are used again for the next folder.
+
+**Outline while a folder moves:** `OpenFolderReveal` runs the stock reveal animation of the closed
+shape (`ShapeDelegate.createRevealAnimator`) on a stand-in view and hands every path on to the
+folder, so the outline is the stock one at every moment. The progress hooks in `ShapeDelegate.kt` and
+`PathShapeDelegate.kt` tell the stand-in which progress a path belongs to. An open square is a stock
+folder without corner radius. An open circle or oval is a stock square with the largest radius, fitted
+into the bounds of the open folder. Circle and oval backgrounds remain rectangular drawables because
+the clip alone supplies their ellipse; an oval drawable would otherwise be a second full-size clip
+and cut the moving outline near the closed icon. `FolderVisibleOutlineTest` renders the real folder
+for every open shape, three closed shapes, both directions, all progress steps and both screen edges.
 
 **Clip and touches while a folder closes:** For all preview styles `OpenFolderReveal` keeps the clip,
 and while closing also the lowered elevation, when the outline comes to rest. The spring that moves
@@ -794,7 +804,7 @@ Covered Compose settings screens in light and dark, English and German:
 - Font selection with a seeded Fontsource cache, so preview rows render real cached typefaces without network access
 - About with a deterministic mocked view model (header, fork note, links, credits and legal entries; no GitHub contributor request)
 
-Isolated views hosted by Robolectric: real `FolderIcon` previews for Grid, Stack and First app only; the notification badge renderer (`StyleHooks.drawNotificationBadge`); work profile badges (`UserBadgeDrawable` with `UpboxBadgeController`); `RecentsInfoBarView` in all four styles; and `RecentsIconStripView` with stubbed `TaskContainer` tasks. `FolderClosingTest` has no goldens: it opens and closes a real `Folder` in a bare drag layer and checks (with the launcher flags of the app, because the Android jar of Robolectric brings an old copy) for every preview style and opened shape that the painted area never grows while closing, that touches on the closing folder start and press nothing, and that the folder icon opens it again. Launcher views that require a live workspace or Quickstep host are not faked: the full workspace folder open and close flow and the live Recents overview with the icon strip are compared against the existing Maestro flows `folder_open_close` and `recents_icon_strip` using `scripts/screenshots_diff.py`, a standard-library-only perceptual diff over a 64 by 142 RGB grid. The Maestro comparison runs when `out/maestro/screens` exists (for example after `scripts/ui-test.sh`); a clean clone without emulator output reports those checks as skipped and still passes verify.
+Isolated views hosted by Robolectric: real `FolderIcon` previews for Grid, Stack and First app only; the notification badge renderer (`StyleHooks.drawNotificationBadge`); work profile badges (`UserBadgeDrawable` with `UpboxBadgeController`); `RecentsInfoBarView` in all four styles; and `RecentsIconStripView` with stubbed `TaskContainer` tasks. `FolderClosingTest` has no goldens: it opens and closes a real `Folder` in a bare drag layer and checks (with the launcher flags of the app, because the Android jar of Robolectric brings an old copy) for every preview style and opened shape that the painted area never grows while closing, that touches on the closing folder start and press nothing, and that the folder icon opens it again. `FolderOutlineTest` has none either: it compares the outline of a moving folder with the stock reveal animation for nine closed shapes, and checks its first and last frame and the other opened shapes. Launcher views that require a live workspace or Quickstep host are not faked: the full workspace folder open and close flow and the live Recents overview with the icon strip are compared against the existing Maestro flows `folder_open_close` and `recents_icon_strip` using `scripts/screenshots_diff.py`, a standard-library-only perceptual diff over a 64 by 142 RGB grid. The Maestro comparison runs when `out/maestro/screens` exists (for example after `scripts/ui-test.sh`); a clean clone without emulator output reports those checks as skipped and still passes verify.
 
 Goldens are committed as small PNGs in `screenshots/roborazzi/` and `screenshots/maestro/`. Record and verify with:
 

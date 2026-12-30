@@ -184,7 +184,9 @@ object StyleHooks {
                 background.setCornerRadius(defaultOpenCornerRadius(context))
             }
             FolderOpenShape.OVAL, FolderOpenShape.CIRCLE -> {
-                background.setShape(GradientDrawable.OVAL)
+                // The folder's clip supplies the ellipse. An oval drawable would intersect that
+                // clip with a second, full-size ellipse and cut the moving outline near its icon.
+                background.setShape(GradientDrawable.RECTANGLE)
                 background.setCornerRadius(0f)
             }
         }
@@ -513,6 +515,7 @@ object StyleHooks {
     @JvmStatic
     fun setFolderClipProgress(target: Any?, progress: Float) {
         if (target is Folder) folderClip(target).progress = progress.coerceIn(0f, 1f)
+        if (target is OpenFolderReveal.OutlineRelay) target.show(progress.coerceIn(0f, 1f))
     }
 
     /** Remembers the outline that a reveal animation has just set on the folder view [target]. */
