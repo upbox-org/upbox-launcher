@@ -24,11 +24,19 @@ enum class RamPressureTier { NORMAL, ELEVATED, HIGH }
 /** Aggregate CPU jiffies parsed from the first line of /proc/stat. */
 data class CpuStatSample(val totalTicks: Long, val idleTicks: Long)
 
+/** What one GPU busy counter read says: idle, a value, or unreadable now. */
+sealed interface KgslGpuBusyReading {
+    data object Idle : KgslGpuBusyReading
+    data class Busy(val percent: Int) : KgslGpuBusyReading
+    data object Unreadable : KgslGpuBusyReading
+}
+
 /** Pure formatting, style, pressure and load-parser rules for the Recents info bar. */
 object RecentsInfoBarPolicy {
     const val BYTES_PER_GIB = 1024L * 1024L * 1024L
     const val RAM_ELEVATED_THRESHOLD = 0.70f
     const val RAM_HIGH_THRESHOLD = 0.85f
+    const val LOAD_STALE_AFTER_MS = 10_000L
 
     val LEGACY_PILL_BACKGROUND: Int = 0xB0181818.toInt()
     val LEGACY_PILL_TEXT: Int = 0xFFFFFFFF.toInt()
@@ -233,20 +241,33 @@ object RecentsInfoBarPolicy {
     }
 
     /**
-     * Parses the two-integer Qualcomm kgsl `gpubusy` node (busy total) into a
-     * clamped percentage. Returns null for unreadable or malformed values.
+     * Parses the two-integer Qualcomm kgsl `gpubusy` node (busy total) into
+     * idle (0 0), a clamped percentage, or unreadable. Qualcomm sets both
+     * counters to zero when the GPU is powered down. Busy a little above
+     * total is clamped to 100%, while negative or non-numeric values stay
+     * unreadable.
      */
     @JvmStatic
-    fun parseKgslGpuBusy(text: String?): Int? {
+    fun parseKgslGpuBusyReading(text: String?): KgslGpuBusyReading {
         val trimmed = text?.trim().orEmpty()
-        if (trimmed.isEmpty()) return null
+        if (trimmed.isEmpty()) return KgslGpuBusyReading.Unreadable
         val tokens = trimmed.split(Regex("\\s+"))
-        if (tokens.size != 2) return null
-        val busy = tokens[0].toLongOrNull() ?: return null
-        val total = tokens[1].toLongOrNull() ?: return null
-        if (busy < 0L || total <= 0L || busy > total) return null
-        return (busy.toDouble() * 100.0 / total.toDouble())
-            .roundToInt()
-            .coerceIn(0, 100)
+        if (tokens.size != 2) return KgslGpuBusyReading.Unreadable
+        val busy = tokens[0].toLongOrNull() ?: return KgslGpuBusyReading.Unreadable
+        val total = tokens[1].toLongOrNull() ?: return KgslGpuBusyReading.Unreadable
+        if (busy < 0L || total < 0L) return KgslGpuBusyReading.Unreadable
+        if (total == 0L) {
+            return if (busy == 0L) KgslGpuBusyReading.Idle else KgslGpuBusyReading.Unreadable
+        }
+        if (busy >= total) return KgslGpuBusyReading.Busy(100)
+        val percent = (busy.toDouble() * 100.0 / total.toDouble()).roundToInt().coerceIn(0, 100)
+        return KgslGpuBusyReading.Busy(percent)
+    }
+
+    @JvmStatic
+    fun parseKgslGpuBusy(text: String?): Int? = when (val reading = parseKgslGpuBusyReading(text)) {
+        KgslGpuBusyReading.Idle -> 0
+        is KgslGpuBusyReading.Busy -> reading.percent
+        KgslGpuBusyReading.Unreadable -> null
     }
 }

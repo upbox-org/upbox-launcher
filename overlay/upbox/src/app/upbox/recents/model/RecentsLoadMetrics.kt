@@ -1,7 +1,5 @@
-package app.upbox.recents
+package app.upbox.recents.model
 
-import app.upbox.recents.model.CpuStatSample
-import app.upbox.recents.model.RecentsInfoBarPolicy
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -36,19 +34,31 @@ object RecentsLoadMetrics {
         cpuEnabled: Boolean,
         gpuEnabled: Boolean,
         onResult: (RecentsLoadSample) -> Unit,
+    ): Future<*>? = sample(cpuEnabled, gpuEnabled, PROC_STAT_PATH, KGSL_GPU_BUSY_PATH, onResult)
+
+    /**
+     * Same as [sample] with explicit paths. Tests feed temporary files through
+     * this overload; the release path above always uses the fixed system nodes.
+     */
+    fun sample(
+        cpuEnabled: Boolean,
+        gpuEnabled: Boolean,
+        cpuPath: String,
+        gpuPath: String,
+        onResult: (RecentsLoadSample) -> Unit,
     ): Future<*>? {
         if (!cpuEnabled && !gpuEnabled) return null
         return runCatching {
             executor.submit {
                 if (Thread.currentThread().isInterrupted) return@submit
                 val cpu = if (cpuEnabled) {
-                    RecentsInfoBarPolicy.parseProcStat(readFirstLine(PROC_STAT_PATH))
+                    RecentsInfoBarPolicy.parseProcStat(readFirstLine(cpuPath))
                 } else {
                     null
                 }
                 if (Thread.currentThread().isInterrupted) return@submit
                 val gpu = if (gpuEnabled) {
-                    RecentsInfoBarPolicy.parseKgslGpuBusy(readFirstLine(KGSL_GPU_BUSY_PATH))
+                    RecentsInfoBarPolicy.parseKgslGpuBusy(readFirstLine(gpuPath))
                 } else {
                     null
                 }

@@ -28,6 +28,7 @@ import app.upbox.recents.RecentsIconStripView
 import app.upbox.recents.RecentsInfoBarView
 import app.upbox.recents.model.RecentsIconStripItem
 import app.upbox.recents.model.RecentsInfoBarStyle
+import app.upbox.recents.model.RecentsLoadDisplay
 import app.upbox.style.StyleHooks
 import app.upbox.style.StyleRepository
 import app.upbox.style.model.BadgeBackgroundSource
@@ -57,6 +58,9 @@ import com.android.launcher3.views.BaseDragLayer
 import com.android.quickstep.views.TaskContainer
 import com.android.systemui.shared.recents.model.Task
 import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito
@@ -93,8 +97,8 @@ class IsolatedViewsScreenshotTest {
                             totalBytes = 8_000_000_000L,
                             openCount = 7,
                             lockedCount = 2,
-                            cpuPercent = 18,
-                            gpuPercent = 42,
+                            cpuLoad = RecentsLoadDisplay.Value(18),
+                            gpuLoad = RecentsLoadDisplay.Value(42),
                         ),
                         RecentsInfoBarView.Content(
                             style = RecentsInfoBarStyle.ICONS_PILL,
@@ -102,8 +106,8 @@ class IsolatedViewsScreenshotTest {
                             totalBytes = 8_000_000_000L,
                             openCount = 12,
                             lockedCount = 1,
-                            cpuPercent = 23,
-                            gpuPercent = null,
+                            cpuLoad = RecentsLoadDisplay.Value(23),
+                            gpuLoad = RecentsLoadDisplay.Hidden,
                         ),
                         RecentsInfoBarView.Content(
                             style = RecentsInfoBarStyle.BAR_METER,
@@ -111,8 +115,8 @@ class IsolatedViewsScreenshotTest {
                             totalBytes = 8_000_000_000L,
                             openCount = 4,
                             lockedCount = 0,
-                            cpuPercent = null,
-                            gpuPercent = 55,
+                            cpuLoad = RecentsLoadDisplay.Hidden,
+                            gpuLoad = RecentsLoadDisplay.Value(55),
                         ),
                         RecentsInfoBarView.Content(
                             style = RecentsInfoBarStyle.DASHBOARD_MINI,
@@ -120,8 +124,8 @@ class IsolatedViewsScreenshotTest {
                             totalBytes = 8_000_000_000L,
                             openCount = 9,
                             lockedCount = 3,
-                            cpuPercent = 31,
-                            gpuPercent = 61,
+                            cpuLoad = RecentsLoadDisplay.Value(31),
+                            gpuLoad = RecentsLoadDisplay.Value(61),
                         ),
                     )
                     for (content in samples) {
@@ -148,6 +152,143 @@ class IsolatedViewsScreenshotTest {
                 Locale.setDefault(oldLocale)
             }
         }
+    }
+
+    @Test
+    fun recentsInfoBarLoadStates() {
+        val oldLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            for (night in listOf(false, true)) {
+                val context = localizedContext(application, "en-US", night)
+                val background = if (night) Color.rgb(28, 27, 31) else Color.rgb(246, 247, 251)
+                for (style in RecentsInfoBarStyle.entries) {
+                    val container = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setBackgroundColor(background)
+                        setPadding(16, 16, 16, 16)
+                    }
+                    val states = listOf(
+                        RecentsLoadDisplay.Value(0),
+                        RecentsLoadDisplay.Value(7),
+                        RecentsLoadDisplay.Value(100),
+                        RecentsLoadDisplay.Placeholder,
+                    )
+                    for (gpu in states) {
+                        val pill = RecentsInfoBarView(context)
+                        pill.setContent(
+                            RecentsInfoBarView.Content(
+                                style = style,
+                                freeBytes = 3_400_000_000L,
+                                totalBytes = 8_000_000_000L,
+                                openCount = 7,
+                                lockedCount = 2,
+                                cpuLoad = RecentsLoadDisplay.Value(18),
+                                gpuLoad = gpu,
+                            ),
+                        )
+                        container.addView(
+                            pill,
+                            LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            ).apply {
+                                gravity = Gravity.CENTER_HORIZONTAL
+                                topMargin = 6
+                                bottomMargin = 6
+                            },
+                        )
+                    }
+                    val theme = if (night) "dark" else "light"
+                    captureBitmap("recents_info_bar_gpu_${style.storageKey}_$theme", renderView(container, 411, null))
+                }
+            }
+        } finally {
+            Locale.setDefault(oldLocale)
+        }
+    }
+
+    @Test
+    fun recentsInfoBarLoadsKeepWidthAcrossDirectionsFontSizesAndAccessibility() {
+        for (language in listOf("en-US", "ar-XB")) {
+            for (fontScale in listOf(1f, 1.5f)) {
+                val config = Configuration(application.resources.configuration).apply {
+                    setLocale(Locale.forLanguageTag(language))
+                    this.fontScale = fontScale
+                }
+                val context = application.createConfigurationContext(config)
+                for (style in RecentsInfoBarStyle.entries) {
+                    val states = listOf(
+                        RecentsLoadDisplay.Value(0),
+                        RecentsLoadDisplay.Value(7),
+                        RecentsLoadDisplay.Value(100),
+                        RecentsLoadDisplay.Placeholder,
+                    )
+                    val widths = states.map { gpu ->
+                        val view = RecentsInfoBarView(context)
+                        view.setContent(
+                            RecentsInfoBarView.Content(
+                                style = style,
+                                freeBytes = 3_400_000_000L,
+                                totalBytes = 8_000_000_000L,
+                                openCount = 7,
+                                lockedCount = 2,
+                                cpuLoad = RecentsLoadDisplay.Value(18),
+                                gpuLoad = gpu,
+                            ),
+                        )
+                        view.measure(
+                            View.MeasureSpec.makeMeasureSpec(
+                                context.resources.displayMetrics.widthPixels,
+                                View.MeasureSpec.AT_MOST,
+                            ),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                        )
+                        if (fontScale <= 1f) {
+                            assertTrue(
+                                "reserved width does not fit $style in $language at font $fontScale",
+                                view.contentFits(),
+                            )
+                        }
+                        view.measuredWidth
+                    }
+                    assertEquals(
+                        "width changed for $style in $language at font $fontScale: $widths",
+                        1,
+                        widths.toSet().size,
+                    )
+                }
+            }
+        }
+        val context = localizedContext(application, "en-US", false)
+        val view = RecentsInfoBarView(context)
+        view.setContent(
+            RecentsInfoBarView.Content(
+                style = RecentsInfoBarStyle.MINIMAL,
+                freeBytes = 3_400_000_000L,
+                totalBytes = 8_000_000_000L,
+                openCount = 7,
+                lockedCount = 2,
+                cpuLoad = RecentsLoadDisplay.Value(18),
+                gpuLoad = RecentsLoadDisplay.Value(7),
+            ),
+        )
+        assertTrue(view.contentDescription.toString().contains("CPU 18%"))
+        assertTrue(view.contentDescription.toString().contains("GPU 7%"))
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_NONE, view.accessibilityLiveRegion)
+        view.setContent(
+            RecentsInfoBarView.Content(
+                style = RecentsInfoBarStyle.MINIMAL,
+                freeBytes = 3_400_000_000L,
+                totalBytes = 8_000_000_000L,
+                openCount = 7,
+                lockedCount = 2,
+                cpuLoad = RecentsLoadDisplay.Value(18),
+                gpuLoad = RecentsLoadDisplay.Placeholder,
+            ),
+        )
+        assertTrue(view.contentDescription.toString().contains("GPU --%"))
+        assertFalse(view.contentDescription.toString().contains("GPU 0%"))
     }
 
     @Test

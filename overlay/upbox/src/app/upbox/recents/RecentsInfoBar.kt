@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -14,6 +15,10 @@ import app.upbox.recents.model.CpuStatSample
 import app.upbox.recents.model.RecentsChromeGeometry
 import app.upbox.recents.model.RecentsContentRotation
 import app.upbox.recents.model.RecentsInfoBarPolicy
+import app.upbox.recents.model.RecentsLoadDisplay
+import app.upbox.recents.model.RecentsLoadMetrics
+import app.upbox.recents.model.RecentsLoadSample
+import app.upbox.recents.model.RecentsLoadTracker
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
 import java.util.WeakHashMap
@@ -48,8 +53,8 @@ object RecentsInfoBar {
         var totalBytes = 0L
         var openCount = 0
         var lockedCount = 0
-        var cpuPercent: Int? = null
-        var gpuPercent: Int? = null
+        val cpuTracker = RecentsLoadTracker()
+        val gpuTracker = RecentsLoadTracker()
         var lastCpuSample: CpuStatSample? = null
         var sampling = false
         var samplingCpu = false
@@ -162,9 +167,6 @@ object RecentsInfoBar {
         holder.refreshRunnable = null
         holder.refreshPosted = false
         stopSamplingInternal(holder)
-        holder.cpuPercent = null
-        holder.gpuPercent = null
-        holder.lastCpuSample = null
         // Keep the bar parented and only hide it: removing a child from its
         // ViewGroup during Activity relaunch can crash in dispatchDetachedFromWindow.
         holder.pill.visibility = View.GONE
@@ -315,14 +317,22 @@ object RecentsInfoBar {
         holder.snapshot = snapshot
         holder.showInfoBar = snapshot.showInfoBar
         var changed = false
-        if (!snapshot.showCpuLoad && (holder.cpuPercent != null || holder.lastCpuSample != null)) {
-            holder.cpuPercent = null
+        if (!snapshot.showCpuLoad) {
+            if (holder.cpuTracker.display != RecentsLoadDisplay.Hidden ||
+                holder.cpuTracker.isSupported || holder.cpuTracker.isUnsupported
+            ) {
+                changed = true
+            }
+            holder.cpuTracker.reset()
             holder.lastCpuSample = null
-            changed = true
         }
-        if (!snapshot.showGpuLoad && holder.gpuPercent != null) {
-            holder.gpuPercent = null
-            changed = true
+        if (!snapshot.showGpuLoad) {
+            if (holder.gpuTracker.display != RecentsLoadDisplay.Hidden ||
+                holder.gpuTracker.isSupported || holder.gpuTracker.isUnsupported
+            ) {
+                changed = true
+            }
+            holder.gpuTracker.reset()
         }
         return changed
     }
@@ -374,8 +384,16 @@ object RecentsInfoBar {
                 totalBytes = holder.totalBytes,
                 openCount = holder.openCount,
                 lockedCount = holder.lockedCount,
-                cpuPercent = if (snapshot.showCpuLoad) holder.cpuPercent else null,
-                gpuPercent = if (snapshot.showGpuLoad) holder.gpuPercent else null,
+                cpuLoad = if (snapshot.showCpuLoad) {
+                    holder.cpuTracker.display
+                } else {
+                    RecentsLoadDisplay.Hidden
+                },
+                gpuLoad = if (snapshot.showGpuLoad) {
+                    holder.gpuTracker.display
+                } else {
+                    RecentsLoadDisplay.Hidden
+                },
             ),
         )
     }
@@ -390,26 +408,14 @@ object RecentsInfoBar {
         val wantCpu = holder.snapshot.showCpuLoad
         val wantGpu = holder.snapshot.showGpuLoad
         if (!samplingActive(holder)) {
+            // Keep the last display so reopening Recents shows it at once.
             stopSamplingInternal(holder)
-            holder.cpuPercent = null
-            holder.lastCpuSample = null
-            holder.gpuPercent = null
             return
         }
         if (holder.sampling && holder.samplingCpu == wantCpu && holder.samplingGpu == wantGpu) {
             return
         }
-        val previousCpuEnabled = holder.samplingCpu
-        val previousGpuEnabled = holder.samplingGpu
-        val wasSampling = holder.sampling
         stopSamplingInternal(holder)
-        if (!wasSampling || !wantCpu || previousCpuEnabled != wantCpu) {
-            holder.cpuPercent = null
-            holder.lastCpuSample = null
-        }
-        if (!wasSampling || !wantGpu || previousGpuEnabled != wantGpu) {
-            holder.gpuPercent = null
-        }
         holder.sampling = true
         holder.samplingCpu = wantCpu
         holder.samplingGpu = wantGpu
@@ -421,9 +427,6 @@ object RecentsInfoBar {
         if (!holder.sampling || holder.sampleInFlight) return
         if (!samplingActive(holder)) {
             stopSamplingInternal(holder)
-            holder.cpuPercent = null
-            holder.lastCpuSample = null
-            holder.gpuPercent = null
             return
         }
         val cpuEnabled = holder.snapshot.showCpuLoad
@@ -468,37 +471,36 @@ object RecentsInfoBar {
         holder.sampleFuture = null
         if (!samplingActive(holder)) {
             stopSamplingInternal(holder)
-            holder.cpuPercent = null
-            holder.lastCpuSample = null
-            holder.gpuPercent = null
             return
         }
-        var changed = false
+        val now = SystemClock.elapsedRealtime()
+        val oldCpu = holder.cpuTracker.display
+        val oldGpu = holder.gpuTracker.display
         if (cpuEnabled && holder.snapshot.showCpuLoad) {
             val nextSample = sample.cpuSample
             if (nextSample != null) {
                 val percent = RecentsInfoBarPolicy.cpuLoadPercent(previous, nextSample)
-                if (percent != null && holder.cpuPercent != percent) {
-                    holder.cpuPercent = percent
-                    changed = true
+                when {
+                    percent != null -> holder.cpuTracker.onReadable(percent, now)
+                    previous == null -> holder.cpuTracker.onReadable(null, now)
+                    else -> holder.cpuTracker.onUnreadable(now)
                 }
                 holder.lastCpuSample = nextSample
             } else {
-                if (holder.cpuPercent != null) {
-                    holder.cpuPercent = null
-                    changed = true
-                }
-                holder.lastCpuSample = null
+                holder.cpuTracker.onUnreadable(now)
             }
         }
         if (gpuEnabled && holder.snapshot.showGpuLoad) {
             val gpu = sample.gpuPercent
-            if (holder.gpuPercent != gpu) {
-                holder.gpuPercent = gpu
-                changed = true
+            if (gpu != null) {
+                holder.gpuTracker.onReadable(gpu, now)
+            } else {
+                holder.gpuTracker.onUnreadable(now)
             }
         }
-        if (changed) renderHolder(holder)
+        if (holder.cpuTracker.display != oldCpu || holder.gpuTracker.display != oldGpu) {
+            renderHolder(holder)
+        }
         if (holder.sampling) {
             mainHandler.removeCallbacks(holder.sampleRunnable)
             mainHandler.postDelayed(holder.sampleRunnable, RecentsLoadMetrics.SAMPLE_INTERVAL_MS)

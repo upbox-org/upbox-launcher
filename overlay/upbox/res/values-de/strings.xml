@@ -485,6 +485,8 @@
     <string name="upbox_recents_info_ram_percent">RAM %1$d%%</string>
     <string name="upbox_recents_info_cpu_value">CPU %1$d%%</string>
     <string name="upbox_recents_info_gpu_value">GPU %1$d%%</string>
+    <string name="upbox_recents_info_cpu_placeholder">CPU --%</string>
+    <string name="upbox_recents_info_gpu_placeholder">GPU --%</string>
     <string name="upbox_recents_long_press_screenshot">Lange drücken: Vorschau bearbeiten</string>
     <string name="upbox_recents_long_press_share">Lange drücken: Vorschau kopieren</string>
     <string name="upbox_recents_long_press_locked">Lange drücken: Alle gesperrten Apps entsperren</string>

@@ -1,6 +1,7 @@
 package app.upbox.recents
 
 import app.upbox.recents.model.CpuStatSample
+import app.upbox.recents.model.KgslGpuBusyReading
 import app.upbox.recents.model.RamPressureTier
 import app.upbox.recents.model.RecentsInfoBarPolicy
 import app.upbox.recents.model.RecentsInfoBarStyle
@@ -293,8 +294,12 @@ class RecentsInfoBarPolicyTest {
     fun `kgsl gpubusy parser handles readable and malformed nodes`() {
         assertEquals(50, RecentsInfoBarPolicy.parseKgslGpuBusy("500 1000"))
         assertEquals(0, RecentsInfoBarPolicy.parseKgslGpuBusy("0 1000\n"))
+        assertEquals(0, RecentsInfoBarPolicy.parseKgslGpuBusy("0 0"))
         assertEquals(100, RecentsInfoBarPolicy.parseKgslGpuBusy("1000 1000"))
         assertEquals(33, RecentsInfoBarPolicy.parseKgslGpuBusy("1 3"))
+        assertEquals(100, RecentsInfoBarPolicy.parseKgslGpuBusy("101 100"))
+        assertEquals(KgslGpuBusyReading.Idle, RecentsInfoBarPolicy.parseKgslGpuBusyReading("0 0"))
+        assertEquals(KgslGpuBusyReading.Unreadable, RecentsInfoBarPolicy.parseKgslGpuBusyReading("1 0"))
         assertEquals(
             18,
             RecentsInfoBarPolicy.parseKgslGpuBusy("  12345\t67890  \n"),
@@ -308,7 +313,6 @@ class RecentsInfoBarPolicyTest {
             "0 0x10",
             "1 0",
             "-1 100",
-            "101 100",
             "1 -2",
             "1 2 3",
             "1.5 2",

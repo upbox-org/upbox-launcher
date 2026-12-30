@@ -13,6 +13,7 @@ import android.view.View
 import app.upbox.recents.model.RamPressureTier
 import app.upbox.recents.model.RecentsInfoBarPolicy
 import app.upbox.recents.model.RecentsInfoBarStyle
+import app.upbox.recents.model.RecentsLoadDisplay
 import com.android.launcher3.R
 import java.util.Locale
 import kotlin.math.max
@@ -31,8 +32,8 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
         val totalBytes: Long = 0L,
         val openCount: Int = 0,
         val lockedCount: Int = 0,
-        val cpuPercent: Int? = null,
-        val gpuPercent: Int? = null,
+        val cpuLoad: RecentsLoadDisplay = RecentsLoadDisplay.Hidden,
+        val gpuLoad: RecentsLoadDisplay = RecentsLoadDisplay.Hidden,
     )
 
     private var content = Content()
@@ -70,6 +71,7 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
             val color: Int,
             val medium: Boolean,
             width: Float,
+            val centerInWidth: Boolean = false,
         ) : Part(width)
 
         class Icon(
@@ -123,6 +125,7 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_NONE
         isClickable = false
         isFocusable = false
         contentDescription = buildContentDescription(content)
@@ -241,7 +244,12 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
                 textPaint.color = part.color
                 val fm = textPaint.fontMetrics
                 val baseline = centerY - (fm.ascent + fm.descent) / 2f
-                canvas.drawText(part.text, x, baseline, textPaint)
+                val textX = if (part.centerInWidth) {
+                    x + (part.width - textPaint.measureText(part.text)) / 2f
+                } else {
+                    x
+                }
+                canvas.drawText(part.text, textX, baseline, textPaint)
             }
 
             is Part.Icon -> {
@@ -395,12 +403,8 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
         } else {
             ""
         }
-        val cpuText = c.cpuPercent?.let {
-            context.getString(R.string.upbox_recents_info_cpu_value, it)
-        }
-        val gpuText = c.gpuPercent?.let {
-            context.getString(R.string.upbox_recents_info_gpu_value, it)
-        }
+        val cpuVisible = c.cpuLoad != RecentsLoadDisplay.Hidden
+        val gpuVisible = c.gpuLoad != RecentsLoadDisplay.Hidden
         val primary = if (style == RecentsInfoBarStyle.MINIMAL) {
             RecentsInfoBarPolicy.LEGACY_PILL_TEXT
         } else {
@@ -427,13 +431,29 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
                     ramTotal,
                     appsText + lockedText,
                 )
-                val extras = listOfNotNull(cpuText, gpuText)
-                val text = if (extras.isEmpty()) {
-                    base
-                } else {
-                    base + " \u00b7 " + extras.joinToString(" \u00b7 ")
+                parts += textPart(base, 11f, primary, medium = false)
+                if (cpuVisible) {
+                    parts += textPart(" \u00b7 ", 11f, primary, medium = false)
+                    parts += loadTextPart(
+                        c.cpuLoad,
+                        R.string.upbox_recents_info_cpu_value,
+                        R.string.upbox_recents_info_cpu_placeholder,
+                        11f,
+                        primary,
+                        muted,
+                    )
                 }
-                parts += textPart(text, 11f, primary, medium = false)
+                if (gpuVisible) {
+                    parts += textPart(" \u00b7 ", 11f, primary, medium = false)
+                    parts += loadTextPart(
+                        c.gpuLoad,
+                        R.string.upbox_recents_info_gpu_value,
+                        R.string.upbox_recents_info_gpu_placeholder,
+                        11f,
+                        primary,
+                        muted,
+                    )
+                }
             }
 
             RecentsInfoBarStyle.ICONS_PILL -> {
@@ -452,17 +472,31 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
                 if (lockedText.isNotEmpty()) {
                     parts += textPart(lockedText, 11f, muted, medium = false)
                 }
-                if (cpuText != null) {
+                if (cpuVisible) {
                     parts += Part.Gap(dp(9f))
                     parts += Part.Icon(cpuIcon, dp(13f), RecentsInfoBarPolicy.cpuAccentColor(dark))
                     parts += Part.Gap(dp(3f))
-                    parts += textPart(cpuText, 10.5f, primary, medium = false)
+                    parts += loadTextPart(
+                        c.cpuLoad,
+                        R.string.upbox_recents_info_cpu_value,
+                        R.string.upbox_recents_info_cpu_placeholder,
+                        10.5f,
+                        primary,
+                        muted,
+                    )
                 }
-                if (gpuText != null) {
+                if (gpuVisible) {
                     parts += Part.Gap(dp(9f))
                     parts += Part.Icon(gpuIcon, dp(13f), RecentsInfoBarPolicy.gpuAccentColor(dark))
                     parts += Part.Gap(dp(3f))
-                    parts += textPart(gpuText, 10.5f, primary, medium = false)
+                    parts += loadTextPart(
+                        c.gpuLoad,
+                        R.string.upbox_recents_info_gpu_value,
+                        R.string.upbox_recents_info_gpu_placeholder,
+                        10.5f,
+                        primary,
+                        muted,
+                    )
                 }
             }
 
@@ -488,18 +522,32 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
                 if (lockedText.isNotEmpty()) {
                     parts += textPart(lockedText, 11f, muted, medium = false)
                 }
-                if (cpuText != null || gpuText != null) {
+                if (cpuVisible || gpuVisible) {
                     addSeparator(parts, divider)
-                    if (cpuText != null) {
-                        parts += textPart(cpuText, 10.5f, primary, medium = false)
+                    if (cpuVisible) {
+                        parts += loadTextPart(
+                            c.cpuLoad,
+                            R.string.upbox_recents_info_cpu_value,
+                            R.string.upbox_recents_info_cpu_placeholder,
+                            10.5f,
+                            primary,
+                            muted,
+                        )
                     }
-                    if (cpuText != null && gpuText != null) {
+                    if (cpuVisible && gpuVisible) {
                         parts += Part.Gap(dp(4f))
                         parts += Part.Dot(dp(1.25f), muted)
                         parts += Part.Gap(dp(4f))
                     }
-                    if (gpuText != null) {
-                        parts += textPart(gpuText, 10.5f, primary, medium = false)
+                    if (gpuVisible) {
+                        parts += loadTextPart(
+                            c.gpuLoad,
+                            R.string.upbox_recents_info_gpu_value,
+                            R.string.upbox_recents_info_gpu_placeholder,
+                            10.5f,
+                            primary,
+                            muted,
+                        )
                     }
                 }
             }
@@ -518,29 +566,43 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
                     usedPercent,
                 )
                 parts += textPart(ramLabel, 10.5f, primary, medium = true)
-                if (cpuText != null) {
+                if (cpuVisible) {
                     parts += Part.Gap(dp(10f))
                     parts += Part.Ring(
                         sizePx = dp(18f),
                         strokePx = dp(2.8f),
-                        fraction = (c.cpuPercent ?: 0).coerceIn(0, 100) / 100f,
+                        fraction = loadFraction(c.cpuLoad),
                         color = RecentsInfoBarPolicy.cpuAccentColor(dark),
                         trackColor = track,
                     )
                     parts += Part.Gap(dp(4f))
-                    parts += textPart(cpuText, 10.5f, primary, medium = false)
+                    parts += loadTextPart(
+                        c.cpuLoad,
+                        R.string.upbox_recents_info_cpu_value,
+                        R.string.upbox_recents_info_cpu_placeholder,
+                        10.5f,
+                        primary,
+                        muted,
+                    )
                 }
-                if (gpuText != null) {
+                if (gpuVisible) {
                     parts += Part.Gap(dp(10f))
                     parts += Part.Ring(
                         sizePx = dp(18f),
                         strokePx = dp(2.8f),
-                        fraction = (c.gpuPercent ?: 0).coerceIn(0, 100) / 100f,
+                        fraction = loadFraction(c.gpuLoad),
                         color = RecentsInfoBarPolicy.gpuAccentColor(dark),
                         trackColor = track,
                     )
                     parts += Part.Gap(dp(4f))
-                    parts += textPart(gpuText, 10.5f, primary, medium = false)
+                    parts += loadTextPart(
+                        c.gpuLoad,
+                        R.string.upbox_recents_info_gpu_value,
+                        R.string.upbox_recents_info_gpu_placeholder,
+                        10.5f,
+                        primary,
+                        muted,
+                    )
                 }
                 parts += Part.Gap(dp(10f))
                 parts += makeBadge(
@@ -563,6 +625,45 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
             }
         }
         return parts
+    }
+
+    /** True when the reserved load widths fit the screen without shrinking or cutting. */
+    internal fun contentFits(): Boolean {
+        val parts = buildParts()
+        val paddingH = dp(horizontalPaddingDp(content.style)) * 2f
+        val desired = parts.sumOf { it.width.toDouble() }.toFloat() + paddingH
+        val screenMax = (resources.displayMetrics.widthPixels - dp(16f)).coerceAtLeast(dp(80f))
+        return desired <= screenMax + 0.5f
+    }
+
+    private fun loadFraction(load: RecentsLoadDisplay): Float = when (load) {
+        is RecentsLoadDisplay.Value -> load.percent.coerceIn(0, 100) / 100f
+        else -> 0f
+    }
+
+    private fun loadText(
+        load: RecentsLoadDisplay,
+        valueRes: Int,
+        placeholderRes: Int,
+    ): String? = when (load) {
+        RecentsLoadDisplay.Hidden -> null
+        RecentsLoadDisplay.Placeholder -> context.getString(placeholderRes)
+        is RecentsLoadDisplay.Value -> context.getString(valueRes, load.percent)
+    }
+
+    private fun loadTextPart(
+        load: RecentsLoadDisplay,
+        valueRes: Int,
+        placeholderRes: Int,
+        sizeSp: Float,
+        primary: Int,
+        muted: Int,
+    ): Part.Text {
+        val text = loadText(load, valueRes, placeholderRes).orEmpty()
+        val color = if (load == RecentsLoadDisplay.Placeholder) muted else primary
+        val reserved = measureTextWidth(context.getString(valueRes, 100), sizeSp, medium = false)
+        val width = max(measureTextWidth(text, sizeSp, medium = false), reserved)
+        return Part.Text(text, sizeSp, color, medium = false, width = width, centerInWidth = true)
     }
 
     private fun addSeparator(parts: MutableList<Part>, color: Int) {
@@ -684,12 +785,16 @@ internal class RecentsInfoBarView(context: Context) : View(context) {
             apps + lockedSuffix,
         )
         val extras = ArrayList<String>(2)
-        c.cpuPercent?.let {
-            extras += context.getString(R.string.upbox_recents_info_cpu_value, it)
-        }
-        c.gpuPercent?.let {
-            extras += context.getString(R.string.upbox_recents_info_gpu_value, it)
-        }
+        loadText(
+            c.cpuLoad,
+            R.string.upbox_recents_info_cpu_value,
+            R.string.upbox_recents_info_cpu_placeholder,
+        )?.let { extras += it }
+        loadText(
+            c.gpuLoad,
+            R.string.upbox_recents_info_gpu_value,
+            R.string.upbox_recents_info_gpu_placeholder,
+        )?.let { extras += it }
         return if (extras.isEmpty()) {
             base
         } else {
