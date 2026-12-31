@@ -13,12 +13,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.notificationServiceEnabled
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.upbox.recents.RecentsPowerListener
 import app.upbox.recents.RecentsPowerPrefs
 import app.upbox.recents.model.RecentsInfoBarStyle
+import app.upbox.recents.model.RecentsStripBadgeMode
+import app.upbox.recents.model.RecentsStripBadgeSize
 import com.android.launcher3.R
 
 /** Optional Recents info bar style, CPU/GPU load and App icon quick strip controls. */
@@ -91,5 +94,52 @@ fun UpboxRecentsPowerControls(
         label = stringResource(R.string.upbox_recents_show_icon_strip),
         description = stringResource(R.string.upbox_recents_show_icon_strip_description),
         enabled = recentsActive,
+    )
+    val notificationAccess = notificationServiceEnabled()
+    val badgeMode = snapshot.iconStripBadgeMode
+    val stripBadgesEnabled = recentsActive && snapshot.showIconStrip
+    ListPreference(
+        entries = listOf(
+            ListPreferenceEntry(RecentsStripBadgeMode.OFF) {
+                stringResource(R.string.upbox_recents_icon_strip_badges_off)
+            },
+            ListPreferenceEntry(RecentsStripBadgeMode.DOT) {
+                stringResource(R.string.upbox_recents_icon_strip_badges_dot)
+            },
+            ListPreferenceEntry(RecentsStripBadgeMode.NUMBER) {
+                stringResource(R.string.upbox_recents_icon_strip_badges_number)
+            },
+        ),
+        value = badgeMode,
+        onValueChange = { prefs.setIconStripBadgeMode(it) },
+        label = stringResource(R.string.upbox_recents_icon_strip_badges),
+        description = if (stripBadgesEnabled && badgeMode != RecentsStripBadgeMode.OFF &&
+            !notificationAccess
+        ) {
+            stringResource(
+                R.string.upbox_recents_icon_strip_badges_no_access,
+                stringResource(R.string.derived_app_name),
+            )
+        } else {
+            stringResource(R.string.upbox_recents_icon_strip_badges_description)
+        },
+        enabled = stripBadgesEnabled,
+    )
+    ListPreference(
+        entries = listOf(
+            ListPreferenceEntry(RecentsStripBadgeSize.SMALL) {
+                stringResource(R.string.upbox_recents_icon_strip_badges_size_small)
+            },
+            ListPreferenceEntry(RecentsStripBadgeSize.MEDIUM) {
+                stringResource(R.string.upbox_recents_icon_strip_badges_size_medium)
+            },
+            ListPreferenceEntry(RecentsStripBadgeSize.LARGE) {
+                stringResource(R.string.upbox_recents_icon_strip_badges_size_large)
+            },
+        ),
+        value = snapshot.iconStripBadgeSize,
+        onValueChange = { prefs.setIconStripBadgeSize(it) },
+        label = stringResource(R.string.upbox_recents_icon_strip_badges_size),
+        enabled = stripBadgesEnabled && badgeMode != RecentsStripBadgeMode.OFF,
     )
 }

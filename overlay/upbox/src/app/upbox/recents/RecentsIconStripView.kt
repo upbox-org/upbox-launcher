@@ -1,16 +1,23 @@
 package app.upbox.recents
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.upbox.recents.model.RecentsContentRotation
@@ -18,8 +25,20 @@ import app.upbox.recents.model.RecentsIconStripBadgePolicy
 import app.upbox.recents.model.RecentsIconStripItem
 import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsRotatedChromePolicy
+import app.upbox.recents.model.RecentsStripBadgeColors
+import app.upbox.recents.model.RecentsStripBadgeMode
+import app.upbox.recents.model.RecentsStripBadgeSize
+import app.upbox.style.NotificationBadgePainter
+import app.upbox.style.StyleHooks
+import app.upbox.style.StyleRepository
+import app.upbox.style.model.BadgeStyleConfig
 import com.android.launcher3.Insettable
+import com.android.launcher3.LauncherAppState
+import com.android.launcher3.R
+import com.android.launcher3.icons.FastBitmapDrawable
 import com.android.launcher3.util.CancellableTask
+import com.android.launcher3.util.ComponentKey
+import com.android.launcher3.util.Executors
 import com.android.quickstep.RecentsModel
 import com.android.quickstep.views.TaskContainer
 import com.android.quickstep.views.TaskView
@@ -56,6 +75,10 @@ class RecentsIconStripView @JvmOverloads constructor(
     private var onEntryLongClick: (Entry, View) -> Unit = { _, _ -> }
     private var pendingCenterIndex = -1
     private var pendingCenterSmooth = false
+    private var badgeMode = RecentsStripBadgeMode.DEFAULT
+    private var badgeSize = RecentsStripBadgeSize.DEFAULT
+    private val badgeColors = RecentsStripBadgeColors()
+    private val mainHandler = Handler(Looper.getMainLooper())
     var onInsetsChanged: (() -> Unit)? = null
 
     private val stripAdapter = IconStripAdapter()
@@ -141,6 +164,7 @@ class RecentsIconStripView @JvmOverloads constructor(
         onEntryLongClick: (Entry, View) -> Unit,
     ) {
         entries = newEntries
+        badgeColors.retain(newEntries.mapTo(HashSet()) { it.item.taskId })
         this.onEntryClick = onEntryClick
         this.onEntryLongClick = onEntryLongClick
         stripAdapter.notifyDataSetChanged()
@@ -149,8 +173,17 @@ class RecentsIconStripView @JvmOverloads constructor(
     fun clear() {
         entries = emptyList()
         pendingCenterIndex = -1
+        badgeColors.clear()
         cancelChildIconRequests()
         stripAdapter.notifyDataSetChanged()
+    }
+
+    /** Badge content and size are strip-only settings; shape and colours come from the home style. */
+    fun setBadgeOptions(mode: RecentsStripBadgeMode, size: RecentsStripBadgeSize) {
+        if (badgeMode == mode && badgeSize == size) return
+        badgeMode = mode
+        badgeSize = size
+        if (entries.isNotEmpty()) stripAdapter.notifyDataSetChanged()
     }
 
     fun setInteractive(interactive: Boolean) {
@@ -249,6 +282,7 @@ class RecentsIconStripView @JvmOverloads constructor(
 
     private inner class StripHolder(val rowView: FrameLayout) : ViewHolder(rowView) {
         val icon: ImageView
+        private val badgeView: StripBadgeView
         private val lockMark: ImageView
         private val focusedBackground: GradientDrawable
         private val idleBackground: GradientDrawable
@@ -278,6 +312,14 @@ class RecentsIconStripView @JvmOverloads constructor(
             rowView.addView(
                 icon,
                 FrameLayout.LayoutParams(iconSizePx, iconSizePx, Gravity.CENTER),
+            )
+            badgeView = StripBadgeView(rowView.context)
+            rowView.addView(
+                badgeView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
             )
             rowView.layoutDirection = if (
                 rowView.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -332,26 +374,187 @@ class RecentsIconStripView @JvmOverloads constructor(
                 true
             }
             val task = entry.container.task
+            val taskId = entry.item.taskId
             val existing = task.icon
+            if (existing != null) {
+                dominantColor(existing)?.let { badgeColors.updateIcon(taskId, it) }
+            }
+            badgeView.setBadge(
+                count = entry.item.notificationCount,
+                mode = badgeMode,
+                size = badgeSize,
+                appColor = badgeColors.colorFor(taskId),
+                rtl = rowView.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+                hasLock = entry.item.isLocked,
+            )
+            requestLauncherColor(task, taskId)
             if (existing != null) {
                 icon.setImageDrawable(existing)
                 return
             }
             icon.setImageDrawable(null)
-            val taskId = entry.item.taskId
             request = runCatching {
                 RecentsModel.INSTANCE.get(rowView.context).iconCache
                     .getIconInBackground(task) { loaded, _, _ ->
                         if (boundTaskId == taskId) {
                             icon.setImageDrawable(loaded)
+                            updateIconColor(taskId, loaded)
                         }
                     }
             }.getOrNull()
         }
 
+        fun updateBadgeColor() {
+            if (boundTaskId != NO_TASK) {
+                badgeView.setAppColor(badgeColors.colorFor(boundTaskId))
+            }
+        }
+
         fun cancelIconRequest() {
             request?.cancel()
             request = null
+        }
+    }
+
+    private fun dominantColor(drawable: Drawable?): Int? =
+        (drawable as? FastBitmapDrawable)?.getIconColor()?.takeIf { it != 0 }
+
+    private fun updateIconColor(taskId: Int, drawable: Drawable?) {
+        val color = dominantColor(drawable) ?: return
+        if (badgeColors.updateIcon(taskId, color)) refreshBadgeColor(taskId)
+    }
+
+    private fun refreshBadgeColor(taskId: Int) {
+        for (index in 0 until childCount) {
+            val holder = getChildAt(index)?.let { getChildViewHolder(it) as? StripHolder }
+            if (holder?.boundTaskId == taskId) holder.updateBadgeColor()
+        }
+    }
+
+    /**
+     * Uses the launcher's own in-memory icon entry for this component and user without any disk
+     * work; until it is there the dominant colour of the loaded task icon stays visible. Runs on
+     * the model looper because the icon cache is owned by it.
+     */
+    private fun requestLauncherColor(task: com.android.systemui.shared.recents.model.Task, taskId: Int) {
+        val taskKey = runCatching { task.key }.getOrNull() ?: return
+        val component: ComponentName = taskKey.component ?: return
+        if (!badgeColors.beginLauncherLookup(taskId)) return
+        val appContext = context.applicationContext
+        val state = runCatching { LauncherAppState.INSTANCE.get(appContext) }.getOrNull()
+        val user = runCatching { UserHandle.of(taskKey.userId) }.getOrNull()
+        if (state == null || user == null) return
+        val key = ComponentKey(component, user)
+        Executors.MODEL_EXECUTOR.execute {
+            val color = runCatching {
+                val entry = state.iconCache.getInMemoryEntryLocked(key) ?: return@runCatching 0
+                val base = entry.bitmap.color
+                if (base == 0) {
+                    0
+                } else {
+                    ColorUtils.compositeColors(Color.argb(138, 255, 255, 255), base)
+                }
+            }.getOrDefault(0)
+            mainHandler.post {
+                if (badgeColors.updateLauncher(taskId, color)) refreshBadgeColor(taskId)
+            }
+        }
+    }
+
+    private inner class StripBadgeView(context: Context) : View(context) {
+        private var count = 0
+        private var mode = RecentsStripBadgeMode.OFF
+        private var size = RecentsStripBadgeSize.SMALL
+        private var appColor = 0
+        private var rtl = false
+        private var hasLock = false
+        private var badgeStyle: BadgeStyleConfig = BadgeStyleConfig.DEFAULT
+        private var badgeBackground = 0
+        private var metrics: NotificationBadgePainter.Metrics? = null
+        private var rect: app.upbox.recents.model.StripRect? = null
+
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            isClickable = false
+            isFocusable = false
+        }
+
+        fun setBadge(
+            count: Int,
+            mode: RecentsStripBadgeMode,
+            size: RecentsStripBadgeSize,
+            appColor: Int,
+            rtl: Boolean,
+            hasLock: Boolean,
+        ) {
+            this.count = count
+            this.mode = mode
+            this.size = size
+            this.appColor = appColor
+            this.rtl = rtl
+            this.hasLock = hasLock
+            refresh()
+        }
+
+        fun setAppColor(color: Int) {
+            if (appColor == color) return
+            appColor = color
+            refresh()
+        }
+
+        private fun refresh() {
+            if (mode == RecentsStripBadgeMode.OFF || count <= 0) {
+                metrics = null
+                rect = null
+                visibility = View.GONE
+                return
+            }
+            val style = StyleRepository.config(context).badge
+            val nextMetrics = NotificationBadgePainter.metrics(
+                context = context,
+                badge = style,
+                count = count,
+                showNumber = mode == RecentsStripBadgeMode.NUMBER,
+                iconSize = iconSizePx.toFloat(),
+                heightPx = RecentsIconStripBadgePolicy.badgeHeightPx(mode, size, density),
+            )
+            badgeStyle = style
+            badgeBackground = StyleHooks.notificationBadgeBackground(context, appColor)
+            metrics = nextMetrics
+            val bottomLimit = if (hasLock) {
+                RecentsIconStripBadgePolicy.lockRectPx(
+                    itemSizePx = itemSizePx.toFloat(),
+                    iconSizePx = iconSizePx.toFloat(),
+                    density = density,
+                    rtl = rtl,
+                ).top - RecentsIconStripBadgePolicy.LOCK_CLEARANCE_DP * density
+            } else {
+                Float.MAX_VALUE
+            }
+            rect = RecentsIconStripBadgePolicy.badgeRectPx(
+                itemSizePx = itemSizePx.toFloat(),
+                density = density,
+                rtl = rtl,
+                widthPx = nextMetrics.width,
+                heightPx = nextMetrics.height,
+                bottomLimitPx = bottomLimit,
+            )
+            visibility = View.VISIBLE
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val drawnMetrics = metrics ?: return
+            val drawnRect = rect ?: return
+            NotificationBadgePainter.draw(
+                context = context,
+                canvas = canvas,
+                badge = badgeStyle,
+                metrics = drawnMetrics,
+                centerX = drawnRect.centerX,
+                centerY = drawnRect.centerY,
+                background = badgeBackground,
+            )
         }
     }
 

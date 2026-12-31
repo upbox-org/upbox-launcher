@@ -457,6 +457,8 @@ class UpboxDefaultOffTest {
         "upbox_recents_blurred_packages" to "emptySet()",
         "upbox_recents_view_mode" to "null",
         "upbox_recents_default_sort_order" to "null",
+        "upbox_recents_icon_strip_badges" to "null",
+        "upbox_recents_icon_strip_badge_size" to "null",
         "upbox_folder_shape" to "null",
         "upbox_folder_icon_shape" to "null",
         "upbox_folder_preview_style" to "null",

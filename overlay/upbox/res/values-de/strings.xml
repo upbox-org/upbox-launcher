@@ -527,6 +527,24 @@
     <string name="upbox_recents_show_icon_strip">App-Symbol-Schnellleiste</string>
     <string name="upbox_recents_show_icon_strip_description">Schmale scrollbare Leiste offener App-Symbole unten in „Zuletzt verwendet“; ein Tippen springt direkt zur App.</string>
     <string name="upbox_recents_icon_strip_locked">%1$s, gesperrt</string>
+    <plurals name="upbox_recents_icon_strip_notifications">
+        <item quantity="one">%1$s, %2$d Benachrichtigung</item>
+        <item quantity="other">%1$s, %2$d Benachrichtigungen</item>
+    </plurals>
+    <plurals name="upbox_recents_icon_strip_notifications_locked">
+        <item quantity="one">%1$s, %2$d Benachrichtigung, gesperrt</item>
+        <item quantity="other">%1$s, %2$d Benachrichtigungen, gesperrt</item>
+    </plurals>
+    <string name="upbox_recents_icon_strip_badges">Benachrichtigungs-Badges in der Leiste</string>
+    <string name="upbox_recents_icon_strip_badges_description">Standardmäßig aus. Form, Farben, Rahmen und die 99+-Zahlendarstellung folgen der Einstellung für Benachrichtigungs-Badges; Inhalt und Größe werden hier festgelegt.</string>
+    <string name="upbox_recents_icon_strip_badges_off">Aus</string>
+    <string name="upbox_recents_icon_strip_badges_dot">Punkt</string>
+    <string name="upbox_recents_icon_strip_badges_number">Zahl</string>
+    <string name="upbox_recents_icon_strip_badges_size">Badge-Größe</string>
+    <string name="upbox_recents_icon_strip_badges_size_small">Klein</string>
+    <string name="upbox_recents_icon_strip_badges_size_medium">Mittel</string>
+    <string name="upbox_recents_icon_strip_badges_size_large">Groß</string>
+    <string name="upbox_recents_icon_strip_badges_no_access">Benachrichtigungszugriff erforderlich. Erlaube %1$s in den Systemeinstellungen den Benachrichtigungszugriff, um Benachrichtigungs-Badges und Zahlen in der Leiste anzuzeigen.</string>
     <!-- upbox: Auswählbare Recents-Layoutstile, Miniaturraster sowie Suche und Sortierung. -->
     <string name="upbox_recents_layout_views">Layout &amp; Ansichten</string>
     <string name="upbox_recents_layout_style">Layout-Stil</string>

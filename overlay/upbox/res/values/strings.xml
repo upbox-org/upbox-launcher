@@ -529,6 +529,24 @@
     <string name="upbox_recents_show_icon_strip">App icon quick strip</string>
     <string name="upbox_recents_show_icon_strip_description">Slim scrollable row of open app icons at the bottom of Recents; single tap jumps straight to that app.</string>
     <string name="upbox_recents_icon_strip_locked">%1$s, locked</string>
+    <plurals name="upbox_recents_icon_strip_notifications">
+        <item quantity="one">%1$s, %2$d notification</item>
+        <item quantity="other">%1$s, %2$d notifications</item>
+    </plurals>
+    <plurals name="upbox_recents_icon_strip_notifications_locked">
+        <item quantity="one">%1$s, %2$d notification, locked</item>
+        <item quantity="other">%1$s, %2$d notifications, locked</item>
+    </plurals>
+    <string name="upbox_recents_icon_strip_badges">Notification badges in the strip</string>
+    <string name="upbox_recents_icon_strip_badges_description">Off by default. Shape, colours, border and the 99+ number style follow the notification badges setting; content and size are set here.</string>
+    <string name="upbox_recents_icon_strip_badges_off">Off</string>
+    <string name="upbox_recents_icon_strip_badges_dot">Dot</string>
+    <string name="upbox_recents_icon_strip_badges_number">Number</string>
+    <string name="upbox_recents_icon_strip_badges_size">Badge size</string>
+    <string name="upbox_recents_icon_strip_badges_size_small">Small</string>
+    <string name="upbox_recents_icon_strip_badges_size_medium">Medium</string>
+    <string name="upbox_recents_icon_strip_badges_size_large">Large</string>
+    <string name="upbox_recents_icon_strip_badges_no_access">Notification access needed. Allow notification access for %1$s in system settings to show notification badges and counts in the strip.</string>
     <!-- upbox: Selectable Recents layout styles, miniature grid and live search/sort. -->
     <string name="upbox_recents_layout_views">Layout &amp; views</string>
     <string name="upbox_recents_layout_style">Layout style</string>

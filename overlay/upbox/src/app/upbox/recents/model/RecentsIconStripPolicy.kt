@@ -6,6 +6,7 @@ data class RecentsIconStripTask(
     val packageName: String,
     val contentDescription: String,
     val isLocked: Boolean = false,
+    val notificationCount: Int = 0,
 )
 
 /** One icon entry in the Recents-only App icon quick strip. */
@@ -15,6 +16,7 @@ data class RecentsIconStripItem(
     val contentDescription: String,
     val isFocused: Boolean,
     val isLocked: Boolean,
+    val notificationCount: Int = 0,
 )
 
 /**
@@ -77,6 +79,7 @@ object RecentsIconStripPolicy {
             contentDescription = task.contentDescription,
             isFocused = focusedTaskId != null && task.taskId == focusedTaskId,
             isLocked = task.isLocked,
+            notificationCount = task.notificationCount,
         )
     }
 

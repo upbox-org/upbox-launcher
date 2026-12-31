@@ -1078,7 +1078,7 @@ object StyleHooks {
         strokeCap = Paint.Cap.ROUND
     }
 
-    private fun applyAlpha(color: Int, factor: Float): Int {
+    internal fun applyAlpha(color: Int, factor: Float): Int {
         val alpha = (Color.alpha(color) * factor.coerceIn(0f, 1f)).roundToInt()
         return ColorUtils.setAlphaComponent(color, alpha)
     }
@@ -1258,7 +1258,13 @@ object StyleHooks {
         if (renderer == null || params == null) return false
         val badge = StyleRepository.config(context).badge
         val showNumber = badge.mode == BadgeMode.NUMBER && count > 0
-        val opacity = folderAnimationBadgeAlpha
+        val metrics = NotificationBadgePainter.metrics(
+            context = context,
+            badge = badge,
+            count = count,
+            showNumber = showNumber,
+            iconSize = iconSize.toFloat(),
+        )
         val iconBounds = params.iconBounds
         val position = if (params.leftAlign) {
             renderer.leftDotPosition
@@ -1267,98 +1273,36 @@ object StyleHooks {
         }
         val centerX = iconBounds.left + iconBounds.width() * position[0]
         val centerY = iconBounds.top + iconBounds.height() * position[1]
-        val height = max(BadgeGeometry.height(iconSize.toFloat(), showNumber), 1f)
-        val text = if (showNumber) BadgeGeometry.displayText(count) else ""
-        val baseTextSize = BadgeGeometry.textSize(height)
-        val textPaint = if (showNumber) {
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = baseTextSize
-                textAlign = Paint.Align.CENTER
-                typeface = badgeTypeface(context)
-            }
-        } else {
-            null
-        }
-        val measuredTextWidth = textPaint?.measureText(text) ?: 0f
-        val width = BadgeGeometry.width(badge.shape, height, measuredTextWidth)
-        val halfWidth = width / 2f
-        val halfHeight = height / 2f
-
-        val background = when {
-            badge.backgroundSource == BadgeBackgroundSource.APP_ICON && appColor != 0 -> appColor
-            badge.backgroundSource == BadgeBackgroundSource.CUSTOM -> badge.backgroundColor
-            else -> stockDotColor(context, params)
-        }
-
-        canvas.save()
-        val clip = canvas.clipBounds
-        val offsetX = if (params.leftAlign) {
-            max(0f, clip.left - (centerX - halfWidth))
-        } else {
-            min(0f, clip.right - (centerX + halfWidth))
-        }
-        val offsetY = max(0f, clip.top - (centerY - halfHeight))
-        canvas.translate(centerX + offsetX, centerY + offsetY)
-        canvas.scale(params.scale, params.scale)
-
-        val cornerRadius = BadgeGeometry.cornerRadius(badge.shape, width, height)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.style = Paint.Style.FILL
-        paint.color = applyAlpha(background, opacity)
-        canvas.drawRoundRect(
-            -halfWidth,
-            -halfHeight,
-            halfWidth,
-            halfHeight,
-            cornerRadius,
-            cornerRadius,
-            paint,
+        val background = NotificationBadgePainter.background(
+            badge = badge,
+            appColor = appColor,
+            stockDotColor = stockDotColor(context, params),
         )
-
-        if (badge.borderEnabled) {
-            val borderWidth = badge.borderWidthDp * context.resources.displayMetrics.density
-            val inset = borderWidth / 2f
-            val innerHalfWidth = (halfWidth - inset).coerceAtLeast(0f)
-            val innerHalfHeight = (halfHeight - inset).coerceAtLeast(0f)
-            if (innerHalfWidth > 0f && innerHalfHeight > 0f && borderWidth > 0f) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = borderWidth
-                paint.color = applyAlpha(badge.borderColor, opacity)
-                val innerCorner = BadgeGeometry.borderCornerRadius(
-                    badge.shape,
-                    width,
-                    height,
-                    borderWidth,
-                )
-                canvas.drawRoundRect(
-                    -innerHalfWidth,
-                    -innerHalfHeight,
-                    innerHalfWidth,
-                    innerHalfHeight,
-                    innerCorner,
-                    innerCorner,
-                    paint,
-                )
-            }
-        }
-
-        if (showNumber && textPaint != null) {
-            textPaint.color = applyAlpha(
-                badge.numberColor ?: stockNumberColor(context, background),
-                opacity,
-            )
-            val maxTextWidth = width * BadgeGeometry.TEXT_MAX_WIDTH_FACTOR
-            textPaint.textSize = BadgeGeometry.fitTextSize(
-                baseTextSize,
-                measuredTextWidth,
-                maxTextWidth,
-            )
-            val metrics = textPaint.fontMetrics
-            val baseline = -(metrics.ascent + metrics.descent) / 2f
-            canvas.drawText(text, 0f, baseline, textPaint)
-        }
-        canvas.restore()
+        NotificationBadgePainter.draw(
+            context = context,
+            canvas = canvas,
+            badge = badge,
+            metrics = metrics,
+            centerX = centerX,
+            centerY = centerY,
+            background = background,
+            opacity = folderAnimationBadgeAlpha,
+            scale = params.scale,
+            clipBounds = canvas.clipBounds,
+            leftAlign = params.leftAlign,
+        )
         return true
+    }
+
+    /** Resolved background for a strip badge; shape and colours follow the home badge style. */
+    @JvmStatic
+    fun notificationBadgeBackground(context: Context, appColor: Int): Int {
+        val badge = StyleRepository.config(context).badge
+        return NotificationBadgePainter.background(
+            badge = badge,
+            appColor = appColor,
+            stockDotColor = defaultBadgeColor(context),
+        )
     }
 
     @JvmStatic
@@ -1413,24 +1357,4 @@ object StyleHooks {
         return defaultBadgeColor(context)
     }
 
-    private fun stockNumberColor(context: Context, background: Int): Int {
-        val prefs2 = PreferenceManager2.getInstance(context)
-        val option = prefs2.notificationDotTextColor.firstCached(prefs2)
-        val color = option.colorPreferenceEntry.lightColor.invoke(context)
-        if (color != 0) return color
-        val opaque = Color.rgb(Color.red(background), Color.green(background), Color.blue(background))
-        return if (ColorUtils.calculateLuminance(opaque) > 0.5) Color.BLACK else Color.WHITE
-    }
-
-    @Volatile
-    private var badgeTypeface: Typeface? = null
-
-    private fun badgeTypeface(context: Context): Typeface {
-        badgeTypeface?.let { return it }
-        val loaded = runCatching {
-            ResourcesCompat.getFont(context, R.font.googlesansflex_variable)
-        }.getOrNull() ?: Typeface.DEFAULT_BOLD
-        badgeTypeface = loaded
-        return loaded
-    }
 }

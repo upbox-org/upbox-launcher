@@ -13,13 +13,21 @@ import app.upbox.recents.model.RecentsContentRotation
 import app.upbox.recents.model.RecentsIconStripItem
 import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsIconStripTask
+import app.upbox.recents.model.RecentsStripBadgeMode
+import app.upbox.recents.model.RecentsStripBadgeSize
+import app.upbox.recents.model.RecentsStripNotification
+import app.upbox.recents.model.RecentsStripNotifications
 import app.upbox.recents.model.RecentsViewMode
+import com.android.launcher3.notification.NotificationKeyData
+import com.android.launcher3.notification.NotificationListener
+import com.android.launcher3.util.PackageUserKey
 import com.android.launcher3.InsettableFrameLayout
 import com.android.launcher3.R
 import com.android.quickstep.views.OverviewActionsView
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.TaskContainer
 import com.android.systemui.shared.recents.model.Task
+import android.service.notification.StatusBarNotification
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
@@ -133,8 +141,11 @@ object RecentsIconStrip {
         private val viewMode: RecentsViewMode get() = viewPrefs.snapshot().viewMode
         private val labels = HashMap<String, String>()
 
+        private val notifications = RecentsStripNotifications()
         private var bound = false
         private var showIconStrip = false
+        private var badgeMode = RecentsStripBadgeMode.DEFAULT
+        private var badgeSize = RecentsStripBadgeSize.DEFAULT
         private var windowVisible = view.windowVisibility == View.VISIBLE
         private var progress = view.contentAlpha.coerceIn(0f, 1f)
         private var entries: List<RecentsIconStripView.Entry> = emptyList()
@@ -146,12 +157,70 @@ object RecentsIconStrip {
         private var firstCenter = true
 
         private val prefsListener = RecentsPowerListener { snapshot ->
-            val changed = showIconStrip != snapshot.showIconStrip
+            val stripChanged = showIconStrip != snapshot.showIconStrip
+            val badgesChanged = badgeMode != snapshot.iconStripBadgeMode ||
+                badgeSize != snapshot.iconStripBadgeSize
             showIconStrip = snapshot.showIconStrip
-            if (changed) {
+            badgeMode = snapshot.iconStripBadgeMode
+            badgeSize = snapshot.iconStripBadgeSize
+            if (stripChanged) {
                 actionsRef.get()?.let { updateActionBarTranslation(it) }
                 scheduleRefresh(center = false)
+            } else if (badgesChanged) {
+                scheduleRefresh(center = false)
             }
+        }
+
+        private val notificationListener =
+            object : NotificationListener.NotificationsChangedListener {
+                override fun onNotificationPosted(
+                    postedPackageUserKey: PackageUserKey,
+                    notificationKey: NotificationKeyData,
+                ) {
+                    val posted = toStripNotification(postedPackageUserKey, notificationKey) ?: return
+                    notifications.post(posted)
+                    scheduleRefresh(center = false)
+                }
+
+                override fun onNotificationRemoved(
+                    removedPackageUserKey: PackageUserKey,
+                    notificationKey: NotificationKeyData,
+                ) {
+                    val packageName = removedPackageUserKey.mPackageName ?: return
+                    val userId = runCatching { removedPackageUserKey.mUser.identifier }.getOrNull()
+                        ?: return
+                    notifications.remove(packageName, userId, notificationKey.notificationKey)
+                    scheduleRefresh(center = false)
+                }
+
+                override fun onNotificationFullRefresh(
+                    activeNotifications: List<StatusBarNotification>,
+                ) {
+                    val active = ArrayList<RecentsStripNotification>(activeNotifications.size)
+                    for (sbn in activeNotifications) {
+                        val key = runCatching { PackageUserKey.fromNotification(sbn) }.getOrNull()
+                        val data = runCatching { NotificationKeyData.fromNotification(sbn) }
+                            .getOrNull()
+                        toStripNotification(key, data)?.let(active::add)
+                    }
+                    notifications.replaceAll(active)
+                    scheduleRefresh(center = false)
+                }
+            }
+
+        private fun toStripNotification(
+            key: PackageUserKey?,
+            data: NotificationKeyData?,
+        ): RecentsStripNotification? {
+            val packageName = key?.mPackageName ?: return null
+            val userId = runCatching { key.mUser.identifier }.getOrNull() ?: return null
+            val dataKey = data?.notificationKey ?: return null
+            return RecentsStripNotification(
+                packageName = packageName,
+                userId = userId,
+                notificationKey = dataKey,
+                count = data.count,
+            )
         }
 
         private val viewPrefsListener = RecentsViewListener {
@@ -194,6 +263,10 @@ object RecentsIconStrip {
             prefs.addListener(prefsListener)
             viewPrefs.addListener(viewPrefsListener)
             showIconStrip = prefs.snapshot().showIconStrip
+            badgeMode = prefs.snapshot().iconStripBadgeMode
+            badgeSize = prefs.snapshot().iconStripBadgeSize
+            notifications.clear()
+            NotificationListener.addNotificationsChangedListener(notificationListener)
             windowVisible = view.windowVisibility == View.VISIBLE
             progress = view.contentAlpha.coerceIn(0f, 1f)
             firstCenter = true
@@ -210,6 +283,8 @@ object RecentsIconStrip {
             bound = false
             prefs.removeListener(prefsListener)
             viewPrefs.removeListener(viewPrefsListener)
+            NotificationListener.removeNotificationsChangedListener(notificationListener)
+            notifications.clear()
             mainHandler.removeCallbacks(refreshRunnable)
             refreshPosted = false
             pendingCenter = false
@@ -311,8 +386,12 @@ object RecentsIconStrip {
             val view = viewRef.get() ?: return
             val actions = actionsRef.get() ?: return
             if (stripView.parent == null) attachStripToHost(actions)
-            val enabled = prefs.snapshot().showIconStrip
+            val snapshot = prefs.snapshot()
+            val enabled = snapshot.showIconStrip
             if (showIconStrip != enabled) showIconStrip = enabled
+            badgeMode = snapshot.iconStripBadgeMode
+            badgeSize = snapshot.iconStripBadgeSize
+            stripView.setBadgeOptions(badgeMode, badgeSize)
             val newEntries = if (enabled) buildEntries(view) else emptyList()
             val changed = entriesDiffer(entries, newEntries)
             if (changed) {
@@ -415,18 +494,36 @@ object RecentsIconStrip {
                     val locked = runCatching {
                         TaskUtilLockState.isTaskLocked(appContext, task)
                     }.getOrDefault(task.isLocked)
-                    val description = if (locked) {
-                        appContext.getString(R.string.upbox_recents_icon_strip_locked, label)
+                    val count = if (badgeMode == RecentsStripBadgeMode.OFF) {
+                        0
                     } else {
-                        label
+                        notifications.count(packageName, task.key.userId)
+                    }
+                    val contentDescription = when {
+                        count > 0 -> appContext.resources.getQuantityString(
+                            if (locked) {
+                                R.plurals.upbox_recents_icon_strip_notifications_locked
+                            } else {
+                                R.plurals.upbox_recents_icon_strip_notifications
+                            },
+                            count,
+                            label,
+                            count,
+                        )
+                        locked -> appContext.getString(
+                            R.string.upbox_recents_icon_strip_locked,
+                            label,
+                        )
+                        else -> label
                     }
                     val source = Source(
                         container = container,
                         stripTask = RecentsIconStripTask(
                             taskId = task.key.id,
                             packageName = packageName,
-                            contentDescription = description,
+                            contentDescription = contentDescription,
                             isLocked = locked,
+                            notificationCount = count,
                         ),
                     )
                     cardSources += source

@@ -2,6 +2,7 @@ package app.upbox.recents.model
 
 import app.upbox.style.model.BadgeGeometry
 import app.upbox.style.model.BadgeShape
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /** Badge content shown on the quick strip icons. */
@@ -21,10 +22,14 @@ enum class RecentsStripBadgeMode(val storageKey: String) {
 }
 
 /** Badge size on the quick strip icons; independent of the small strip icons. */
-enum class RecentsStripBadgeSize(val storageKey: String, val scale: Float) {
-    SMALL("small", 0.85f),
-    MEDIUM("medium", 1.0f),
-    LARGE("large", 1.15f),
+enum class RecentsStripBadgeSize(
+    val storageKey: String,
+    val numberHeightDp: Float,
+    val dotHeightDp: Float,
+) {
+    SMALL("small", 11f, 7f),
+    MEDIUM("medium", 13f, 9f),
+    LARGE("large", 15f, 11f),
     ;
 
     companion object {
@@ -73,6 +78,7 @@ data class StripBadgeMetrics(
     val text: String,
     val widthPx: Float,
     val heightPx: Float,
+    val textSizePx: Float,
 )
 
 /**
@@ -86,14 +92,25 @@ object RecentsIconStripBadgePolicy {
     const val LOCK_MARK_DP = 12f
     const val LOCK_INSIDE_ICON_DP = 3f
     const val SAFE_INSET_DP = 1.5f
+    const val LOCK_CLEARANCE_DP = 0.25f
 
     @JvmStatic
     fun safeRadiusPx(itemSizePx: Float, density: Float): Float =
         (itemSizePx / 2f - SAFE_INSET_DP * density).coerceAtLeast(0f)
 
     @JvmStatic
-    fun maxSidePx(itemSizePx: Float, density: Float): Float =
-        safeRadiusPx(itemSizePx, density) * sqrt(2f)
+    fun badgeHeightPx(
+        mode: RecentsStripBadgeMode,
+        size: RecentsStripBadgeSize,
+        density: Float,
+    ): Float {
+        val heightDp = if (mode == RecentsStripBadgeMode.NUMBER) {
+            size.numberHeightDp
+        } else {
+            size.dotHeightDp
+        }
+        return heightDp * density
+    }
 
     @JvmStatic
     fun lockRectPx(
@@ -111,41 +128,31 @@ object RecentsIconStripBadgePolicy {
 
     @JvmStatic
     fun badgeMetrics(
-        iconSizePx: Float,
+        density: Float,
         mode: RecentsStripBadgeMode,
         size: RecentsStripBadgeSize,
         count: Int,
         shape: BadgeShape,
         measuredTextWidthPx: Float? = null,
-        maxSidePx: Float = Float.MAX_VALUE,
     ): StripBadgeMetrics? {
         if (mode == RecentsStripBadgeMode.OFF || count <= 0) return null
         val showNumber = mode == RecentsStripBadgeMode.NUMBER
-        var height = iconSizePx *
-            BadgeGeometry.heightFactor(showNumber) *
-            size.scale
-        height = maxOf(height, 1f)
+        val height = maxOf(badgeHeightPx(mode, size, density), 1f)
         val text = if (showNumber) BadgeGeometry.displayText(count) else ""
+        val textSize = BadgeGeometry.textSize(height)
         val textWidth = if (showNumber) {
-            measuredTextWidthPx
-                ?: BadgeGeometry.estimatedTextWidth(text, BadgeGeometry.textSize(height))
+            measuredTextWidthPx ?: BadgeGeometry.estimatedTextWidth(text, textSize)
         } else {
             0f
         }
-        var width = BadgeGeometry.width(shape, height, textWidth)
-        if (maxSidePx > 0f) {
-            val fit = minOf(1f, maxSidePx / width, maxSidePx / height)
-            if (fit < 1f) {
-                width *= fit
-                height *= fit
-            }
-        }
-        return StripBadgeMetrics(showNumber, text, width, height)
+        val width = BadgeGeometry.width(shape, height, textWidth)
+        return StripBadgeMetrics(showNumber, text, width, height, textSize)
     }
 
     /**
-     * Places the badge with its top and end corner on the safe circle's diagonal. That is the
-     * outermost top-end point that still keeps the whole badge inside the circle.
+     * Places the badge at the top-end corner of the safe circle. A wide pill that no longer fits
+     * with its top-right (or top-left) corner on the 45 degree point moves down slightly and
+     * reaches further over the icon instead of shrinking its text.
      */
     @JvmStatic
     fun badgeRectPx(
@@ -154,15 +161,40 @@ object RecentsIconStripBadgePolicy {
         rtl: Boolean,
         widthPx: Float,
         heightPx: Float,
+        bottomLimitPx: Float = Float.MAX_VALUE,
     ): StripRect {
         val center = itemSizePx / 2f
         val radius = safeRadiusPx(itemSizePx, density)
-        val offset = radius / sqrt(2f)
-        val top = center - offset
-        val end = if (rtl) center - offset else center + offset
-        val left = if (rtl) end else end - widthPx
-        val right = if (rtl) end + widthPx else end
-        return StripRect(left, top, right, top + heightPx)
+        if (radius <= 0f) return StripRect(center, center, center, center)
+        fun limit(distance: Float): Float =
+            sqrt((radius * radius - distance * distance).coerceAtLeast(0f))
+        val maxHalf = limit(widthPx / 2f)
+        val neededForFit = heightPx / 2f
+        val neededForBottom = if (bottomLimitPx < Float.MAX_VALUE / 2f) {
+            center + heightPx - bottomLimitPx
+        } else {
+            0f
+        }
+        val neededY = maxOf(neededForFit, neededForBottom)
+        // The widest possible y room is at the horizontal centre. Keep the badge as far to
+        // the end as possible while still meeting the vertical requirement.
+        val maxEndAtNeeded = if (neededY <= radius) {
+            sqrt((radius * radius - neededY * neededY).coerceAtLeast(0f))
+        } else {
+            widthPx / 2f
+        }
+        val preferredEnd = radius / sqrt(2f)
+        val lowerBound = (widthPx - radius).coerceAtLeast(0f)
+        var endDistance = min(preferredEnd, maxEndAtNeeded).coerceAtLeast(lowerBound)
+        // If the requested vertical room cannot be met at the end anchor, centre horizontally
+        // (the largest y limit a rectangle of this width can have inside the circle).
+        if (minOf(limit(endDistance), limit(widthPx - endDistance)) < neededY) {
+            endDistance = (widthPx / 2f).coerceIn(lowerBound, radius)
+        }
+        val yLimit = minOf(limit(endDistance), limit(widthPx - endDistance)).coerceAtLeast(0f)
+        val top = center - yLimit
+        val left = if (rtl) center - endDistance else center + endDistance - widthPx
+        return StripRect(left, top, left + widthPx, top + heightPx)
     }
 
     /** Both marks of one item; null badge when the badge is off or there is nothing to show. */
@@ -181,16 +213,23 @@ object RecentsIconStripBadgePolicy {
     ): StripLayout {
         val lock = if (showLock) lockRectPx(itemSizePx, iconSizePx, density, rtl) else null
         val metrics = badgeMetrics(
-            iconSizePx = iconSizePx,
+            density = density,
             mode = mode,
             size = size,
             count = count,
             shape = shape,
             measuredTextWidthPx = measuredTextWidthPx,
-            maxSidePx = maxSidePx(itemSizePx, density),
         )
         val badge = metrics?.let {
-            badgeRectPx(itemSizePx, density, rtl, it.widthPx, it.heightPx)
+            badgeRectPx(
+                itemSizePx = itemSizePx,
+                density = density,
+                rtl = rtl,
+                widthPx = it.widthPx,
+                heightPx = it.heightPx,
+                bottomLimitPx = lock?.let { it.top - LOCK_CLEARANCE_DP * density }
+                    ?: Float.MAX_VALUE,
+            )
         }
         return StripLayout(lock, badge, metrics)
     }

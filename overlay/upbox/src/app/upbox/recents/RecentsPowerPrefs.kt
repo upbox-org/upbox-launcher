@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import app.upbox.recents.model.RecentsInfoBarStyle
+import app.upbox.recents.model.RecentsStripBadgeMode
+import app.upbox.recents.model.RecentsStripBadgeSize
 import app.upbox.recents.model.RecentsLongPressPolicy
 import app.upbox.recents.model.RecentsLongPressTip
 import com.android.launcher3.LauncherFiles
@@ -17,6 +19,8 @@ data class RecentsPowerSnapshot(
     val showCpuLoad: Boolean = false,
     val showGpuLoad: Boolean = false,
     val showIconStrip: Boolean = false,
+    val iconStripBadgeMode: RecentsStripBadgeMode = RecentsStripBadgeMode.DEFAULT,
+    val iconStripBadgeSize: RecentsStripBadgeSize = RecentsStripBadgeSize.DEFAULT,
     val tipSeenClearAll: Boolean = false,
     val tipSeenLock: Boolean = false,
     val tipSeenScreenshot: Boolean = false,
@@ -94,6 +98,14 @@ class RecentsPowerPrefs private constructor(context: Context) {
         edit { putBoolean(KEY_SHOW_ICON_STRIP, enabled) }
     }
 
+    fun setIconStripBadgeMode(mode: RecentsStripBadgeMode) {
+        edit { putString(KEY_ICON_STRIP_BADGES, mode.storageKey) }
+    }
+
+    fun setIconStripBadgeSize(size: RecentsStripBadgeSize) {
+        edit { putString(KEY_ICON_STRIP_BADGE_SIZE, size.storageKey) }
+    }
+
     fun isTipSeen(tip: RecentsLongPressTip): Boolean =
         prefs.getBoolean(tipKey(tip), false)
 
@@ -118,6 +130,12 @@ class RecentsPowerPrefs private constructor(context: Context) {
         showCpuLoad = prefs.getBoolean(KEY_SHOW_CPU_LOAD, false),
         showGpuLoad = prefs.getBoolean(KEY_SHOW_GPU_LOAD, false),
         showIconStrip = prefs.getBoolean(KEY_SHOW_ICON_STRIP, false),
+        iconStripBadgeMode = RecentsStripBadgeMode.fromStorageKey(
+            prefs.getString(KEY_ICON_STRIP_BADGES, null),
+        ),
+        iconStripBadgeSize = RecentsStripBadgeSize.fromStorageKey(
+            prefs.getString(KEY_ICON_STRIP_BADGE_SIZE, null),
+        ),
         tipSeenClearAll = prefs.getBoolean(KEY_TIP_CLEAR_ALL, false),
         tipSeenLock = prefs.getBoolean(KEY_TIP_LOCK, false),
         tipSeenScreenshot = prefs.getBoolean(KEY_TIP_SCREENSHOT, false),
@@ -148,6 +166,8 @@ class RecentsPowerPrefs private constructor(context: Context) {
         const val KEY_SHOW_CPU_LOAD = "upbox_recents_show_cpu_load"
         const val KEY_SHOW_GPU_LOAD = "upbox_recents_show_gpu_load"
         const val KEY_SHOW_ICON_STRIP = "upbox_recents_show_icon_strip"
+        const val KEY_ICON_STRIP_BADGES = "upbox_recents_icon_strip_badges"
+        const val KEY_ICON_STRIP_BADGE_SIZE = "upbox_recents_icon_strip_badge_size"
         const val KEY_TIP_CLEAR_ALL = "upbox_recents_tip_clear_all"
         const val KEY_TIP_LOCK = "upbox_recents_tip_lock"
         const val KEY_TIP_SCREENSHOT = "upbox_recents_tip_screenshot"
@@ -159,6 +179,8 @@ class RecentsPowerPrefs private constructor(context: Context) {
             KEY_SHOW_CPU_LOAD,
             KEY_SHOW_GPU_LOAD,
             KEY_SHOW_ICON_STRIP,
+            KEY_ICON_STRIP_BADGES,
+            KEY_ICON_STRIP_BADGE_SIZE,
             KEY_TIP_CLEAR_ALL,
             KEY_TIP_LOCK,
             KEY_TIP_SCREENSHOT,
