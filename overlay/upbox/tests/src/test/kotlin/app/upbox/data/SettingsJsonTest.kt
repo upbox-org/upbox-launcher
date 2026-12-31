@@ -20,6 +20,7 @@ class SettingsJsonTest {
             "upbox_recents_icon_strip_badges" to SettingValue.StringValue("number"),
             "upbox_recents_icon_strip_badge_size" to SettingValue.StringValue("large"),
             "upbox_drawer_mixed_list" to SettingValue.BooleanValue(true),
+            "upbox_drawer_pause_work_apps_button" to SettingValue.BooleanValue(true),
             "upbox_drawer_search_bar_at_bottom" to SettingValue.BooleanValue(true),
             "pref_drawerOpacity" to SettingValue.FloatValue(0.75f),
             "pref_panToMoveSensitivity" to SettingValue.FloatValue(0.5f),
@@ -152,6 +153,7 @@ class SettingsJsonTest {
         assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_badge_bg_color"))
         assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_recents_icon_strip_badges"))
         assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_recents_icon_strip_badge_size"))
+        assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_drawer_pause_work_apps_button"))
         assertTrue(SettingsKeys.isKnownPreferenceKey("pref_iconPackPackage"))
         assertTrue(SettingsKeys.isKnownPreferenceKey("launcher.apps_view_shown"))
         assertFalse(SettingsKeys.isKnownPreferenceKey("mystery_setting"))

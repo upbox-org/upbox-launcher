@@ -114,11 +114,17 @@ class DrawerBackupRoundTripTest {
             ),
             mixedList = true,
         )
-        store.writeTags(tags)
-        store.writeTabs(tabs)
+        store.write(
+            app.upbox.drawer.model.DrawerOrgConfig(
+                tags = tags,
+                tabs = tabs,
+                pauseWorkAppsButton = true,
+            ),
+        )
         assertTrue(DrawerOrgStore.KEY_TAGS in source.strings)
         assertTrue(DrawerOrgStore.KEY_TABS in source.strings)
         assertTrue(DrawerOrgStore.KEY_MIXED_LIST in source.booleans)
+        assertTrue(DrawerOrgStore.KEY_PAUSE_WORK_APPS_BUTTON in source.booleans)
 
         val dir = Files.createTempDirectory("upbox-drawer-prefs").toFile()
         try {
@@ -129,6 +135,7 @@ class DrawerBackupRoundTripTest {
             val restoredConfig = DrawerOrgStore(restored).read()
             assertEquals(tags, restoredConfig.tags)
             assertEquals(tabs, restoredConfig.tabs)
+            assertTrue(restoredConfig.pauseWorkAppsButton)
             assertEquals(setOf("bank", "finance"), restoredConfig.tags.tagsFor(personal))
             assertEquals(setOf("work-bank"), restoredConfig.tags.tagsFor(work))
         } finally {

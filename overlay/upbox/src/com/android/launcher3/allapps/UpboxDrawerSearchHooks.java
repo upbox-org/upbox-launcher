@@ -115,10 +115,7 @@ public final class UpboxDrawerSearchHooks {
             ActivityAllAppsContainerView<?> view,
             ActivityAllAppsContainerView<?>.AdapterHolder holder,
             boolean isWork) {
-        if (view.getWorkManager().getWorkUtilityView() == null) {
-            return false;
-        }
-        return isWork || UpboxDrawerOrgHooks.usesWorkUtility(view, holder);
+        return UpboxDrawerOrgHooks.usesWorkUtility(view, holder);
     }
 
     /** Always lets the overlay handle the bottom-bar state. */

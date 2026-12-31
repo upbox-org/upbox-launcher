@@ -15,6 +15,7 @@ interface DrawerOrgKeyValue {
 data class DrawerOrgConfig(
     val tags: DrawerTagCatalog = DrawerTagCatalog(),
     val tabs: DrawerTabsConfig = DrawerTabsConfig(),
+    val pauseWorkAppsButton: Boolean = false,
 ) {
     fun renameTag(oldName: String, newName: String): DrawerOrgConfig = copy(
         tags = tags.renameTag(oldName, newName),
@@ -52,6 +53,7 @@ class DrawerOrgStore(private val prefs: DrawerOrgKeyValue) {
             prefs.getString(KEY_TABS),
             prefs.getBoolean(KEY_MIXED_LIST, false),
         ),
+        pauseWorkAppsButton = prefs.getBoolean(KEY_PAUSE_WORK_APPS_BUTTON, false),
     )
 
     fun readTags(): DrawerTagCatalog =
@@ -82,11 +84,13 @@ class DrawerOrgStore(private val prefs: DrawerOrgKeyValue) {
     fun write(config: DrawerOrgConfig) {
         writeTags(config.tags)
         writeTabs(config.tabs)
+        prefs.putBoolean(KEY_PAUSE_WORK_APPS_BUTTON, config.pauseWorkAppsButton)
     }
 
     companion object {
         const val KEY_TAGS = "upbox_drawer_tags"
         const val KEY_TABS = "upbox_drawer_tabs"
         const val KEY_MIXED_LIST = "upbox_drawer_mixed_list"
+        const val KEY_PAUSE_WORK_APPS_BUTTON = "upbox_drawer_pause_work_apps_button"
     }
 }

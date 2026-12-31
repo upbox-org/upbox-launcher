@@ -34,6 +34,8 @@ import app.upbox.drawer.model.DrawerTabFilter;
 import app.upbox.drawer.model.DrawerTabKind;
 import app.upbox.drawer.model.DrawerTabs;
 import app.upbox.drawer.model.DrawerTabsConfig;
+import app.upbox.drawer.model.WorkProfileDisplayState;
+import app.upbox.drawer.model.WorkUtilityPolicy;
 import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.R;
 import com.android.launcher3.model.data.AppInfo;
@@ -158,6 +160,7 @@ public final class UpboxDrawerOrgHooks {
             if (workRv != null) {
                 workRv.setVisibility(View.VISIBLE);
             }
+            syncStockWorkUtility(container, state);
             return;
         }
         state.dynamic = true;
@@ -193,7 +196,11 @@ public final class UpboxDrawerOrgHooks {
     public static void onActivePageChanged(
             ActivityAllAppsContainerView<?> container, int currentActivePage) {
         State state = STATES.get(container);
-        if (state == null || !state.dynamic) {
+        if (state == null) {
+            return;
+        }
+        if (!state.dynamic) {
+            syncStockWorkUtility(container, state);
             return;
         }
         DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
@@ -238,6 +245,7 @@ public final class UpboxDrawerOrgHooks {
         }
         if (!state.dynamic) {
             state.boundRevision = sRevision;
+            syncStockWorkUtility(container, state);
             return;
         }
         DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
@@ -270,7 +278,11 @@ public final class UpboxDrawerOrgHooks {
     /** Called after WorkProfileManager changed its state (pause/resume/transition). */
     public static void onWorkStateChanged(ActivityAllAppsContainerView<?> container) {
         State state = STATES.get(container);
-        if (state == null || !state.dynamic) {
+        if (state == null) {
+            return;
+        }
+        if (!state.dynamic) {
+            syncStockWorkUtility(container, state);
             return;
         }
         DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
@@ -285,7 +297,7 @@ public final class UpboxDrawerOrgHooks {
 
     /** Defer inflating the work utility button until the launcher container is attached. */
     public static boolean canAttachWorkUtility(ActivityAllAppsContainerView<?> container) {
-        return container.isAttachedToWindow();
+        return container.isAttachedToWindow() && pauseWorkButtonEnabled(container.getContext());
     }
 
     /** Runs [attach] after the container is attached while [enabled] and [noView] still hold. */
@@ -306,24 +318,27 @@ public final class UpboxDrawerOrgHooks {
             ActivityAllAppsContainerView<?> container, WorkProfileManager work) {
         scheduleWorkUtilityAttach(
                 container,
-                () -> work.getCurrentState() == UserProfileManager.STATE_ENABLED,
+                () -> work.getCurrentState() == UserProfileManager.STATE_ENABLED
+                        && pauseWorkButtonEnabled(container.getContext()),
                 () -> work.getWorkUtilityView() == null,
                 work::attachWorkUtilityViews);
     }
 
-    /** True when the mixed/custom list shows work apps and needs bottom padding for the button. */
+    /** True when a list needs bottom padding for the currently visible work utility button. */
     public static boolean usesWorkUtility(
             ActivityAllAppsContainerView<?> container,
             ActivityAllAppsContainerView<?>.AdapterHolder holder) {
         State state = STATES.get(container);
-        if (state == null || !state.dynamic) {
-            return false;
-        }
-        if (holder != container.mAH.get(MAIN)) {
-            return false;
-        }
         WorkProfileManager work = container.getWorkManager();
         if (work == null || work.getWorkUtilityView() == null) {
+            return false;
+        }
+        boolean dynamic = state != null && state.dynamic;
+        if (dynamic) {
+            if (holder != container.mAH.get(MAIN) && holder != container.mAH.get(WORK)) {
+                return false;
+            }
+        } else if (holder != container.mAH.get(WORK)) {
             return false;
         }
         DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
@@ -331,9 +346,21 @@ public final class UpboxDrawerOrgHooks {
         if (!hasWork) {
             return false;
         }
-        List<DrawerTab> tabs = DrawerTabs.INSTANCE.activeTabs(config.getTabs(), hasWork);
-        DrawerTab selected = DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId);
-        return DrawerTabs.INSTANCE.showsWorkUtility(selected, hasWork);
+        DrawerTabKind tabKind = DrawerTabKind.WORK;
+        if (dynamic) {
+            List<DrawerTab> tabs = DrawerTabs.INSTANCE.activeTabs(config.getTabs(), hasWork);
+            DrawerTab selected = DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId);
+            if (selected == null) {
+                return false;
+            }
+            tabKind = selected.getKind();
+        }
+        return WorkUtilityPolicy.INSTANCE.shouldShowWorkUtility(
+                config.getPauseWorkAppsButton(),
+                profileDisplayState(work),
+                tabKind,
+                hasWork,
+                container.isSearching());
     }
 
     private static void buildTabStrip(
@@ -577,6 +604,69 @@ public final class UpboxDrawerOrgHooks {
         return index >= 0 ? index : fallback;
     }
 
+    /** Stock separate Personal/Work tabs: only the running Work page has the Pause button. */
+    private static void syncStockWorkUtility(
+            ActivityAllAppsContainerView<?> container,
+            State state) {
+        WorkProfileManager work = container.getWorkManager();
+        if (work == null) {
+            return;
+        }
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        boolean hasWork = hasWorkProfile(container, work.hasWorkApps());
+        boolean show = WorkUtilityPolicy.INSTANCE.shouldShowPauseButton(
+                config.getPauseWorkAppsButton(),
+                profileDisplayState(work),
+                DrawerTabKind.WORK,
+                hasWork,
+                container.isSearching());
+        WorkUtilityView view = work.getWorkUtilityView();
+        if (!show) {
+            if (view != null) {
+                work.detachWorkUtilityViews();
+                applyPadding(container);
+            }
+            return;
+        }
+        if (view == null) {
+            if (!container.isAttachedToWindow() || state.workUtilityAttachPosted) {
+                return;
+            }
+            state.workUtilityAttachPosted = true;
+            container.post(() -> {
+                state.workUtilityAttachPosted = false;
+                if (!container.isAttachedToWindow()) {
+                    return;
+                }
+                State current = STATES.get(container);
+                if (current == null || current.dynamic || work.getWorkUtilityView() != null) {
+                    return;
+                }
+                DrawerOrgConfig latest = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+                boolean hasWorkNow = hasWorkProfile(
+                        container, container.getWorkManager().hasWorkApps());
+                if (!WorkUtilityPolicy.INSTANCE.shouldShowPauseButton(
+                        latest.getPauseWorkAppsButton(),
+                        profileDisplayState(work),
+                        DrawerTabKind.WORK,
+                        hasWorkNow,
+                        container.isSearching())) {
+                    return;
+                }
+                work.attachWorkUtilityViews();
+                syncStockWorkUtility(container, current);
+            });
+            return;
+        }
+        boolean visible = container.getCurrentPage() == WORK && !container.isSearching();
+        if (visible) {
+            view.animateVisibility(true);
+        } else {
+            view.animateVisibility(false);
+        }
+        view.post(() -> applyPadding(container));
+    }
+
     private static void syncWorkUtility(
             ActivityAllAppsContainerView<?> container,
             State state,
@@ -589,12 +679,27 @@ public final class UpboxDrawerOrgHooks {
         if (!hasWork) {
             if (work.getWorkUtilityView() != null) {
                 work.detachWorkUtilityViews();
+                applyPadding(container);
+            }
+            return;
+        }
+        DrawerOrgConfig config = UpboxDrawerOrgPrefs.readConfig(container.getContext());
+        boolean pauseEnabled = config.getPauseWorkAppsButton();
+        WorkProfileDisplayState profileState = profileDisplayState(work);
+        if (profileState != WorkProfileDisplayState.PAUSED && !pauseEnabled) {
+            if (work.getWorkUtilityView() != null) {
+                work.detachWorkUtilityViews();
+                applyPadding(container);
             }
             return;
         }
         DrawerTab selected = DrawerTabs.INSTANCE.findTab(tabs, state.selectedTabId);
-        boolean searching = container.isSearching();
-        boolean show = !searching && DrawerTabs.INSTANCE.showsWorkUtility(selected, hasWork);
+        boolean show = WorkUtilityPolicy.INSTANCE.shouldShowWorkUtility(
+                pauseEnabled,
+                profileState,
+                selected != null ? selected.getKind() : null,
+                hasWork,
+                container.isSearching());
         if (show && work.getWorkUtilityView() == null) {
             if (!container.isAttachedToWindow()) {
                 return;
@@ -617,10 +722,19 @@ public final class UpboxDrawerOrgHooks {
                         container, container.getWorkManager().hasWorkApps());
                 List<DrawerTab> tabsNow =
                         DrawerTabs.INSTANCE.activeTabs(latest.getTabs(), hasWorkNow);
-                DrawerTab selectedNow =
+                DrawerTab selectedNowTab =
                         DrawerTabs.INSTANCE.findTab(tabsNow, current.selectedTabId);
-                if (container.isSearching()
-                        || !DrawerTabs.INSTANCE.showsWorkUtility(selectedNow, hasWorkNow)) {
+                WorkProfileDisplayState stateNow = profileDisplayState(work);
+                if (stateNow != WorkProfileDisplayState.PAUSED
+                        && !latest.getPauseWorkAppsButton()) {
+                    return;
+                }
+                if (!WorkUtilityPolicy.INSTANCE.shouldShowWorkUtility(
+                        latest.getPauseWorkAppsButton(),
+                        stateNow,
+                        selectedNowTab != null ? selectedNowTab.getKind() : null,
+                        hasWorkNow,
+                        container.isSearching())) {
                     return;
                 }
                 work.attachWorkUtilityViews();
@@ -632,7 +746,7 @@ public final class UpboxDrawerOrgHooks {
         if (view == null) {
             return;
         }
-        boolean paused = work.getCurrentState() == UserProfileManager.STATE_DISABLED;
+        boolean paused = profileState == WorkProfileDisplayState.PAUSED;
         Context context = container.getContext();
         TextView pauseText = view.findViewById(R.id.pause_text);
         String label = context.getString(
@@ -648,6 +762,21 @@ public final class UpboxDrawerOrgHooks {
             view.animateVisibility(false);
         }
         view.post(() -> applyPadding(container));
+    }
+
+    private static boolean pauseWorkButtonEnabled(Context context) {
+        return UpboxDrawerOrgPrefs.readConfig(context).getPauseWorkAppsButton();
+    }
+
+    private static WorkProfileDisplayState profileDisplayState(WorkProfileManager work) {
+        int state = work.getCurrentState();
+        if (state == UserProfileManager.STATE_DISABLED) {
+            return WorkProfileDisplayState.PAUSED;
+        }
+        if (state == UserProfileManager.STATE_ENABLED) {
+            return WorkProfileDisplayState.RUNNING;
+        }
+        return WorkProfileDisplayState.TRANSITION;
     }
 
     private static void applyPadding(ActivityAllAppsContainerView<?> container) {

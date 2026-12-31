@@ -384,6 +384,7 @@ class UpboxDefaultOffTest {
         "upbox_badge_tint_custom" to true,
         "upbox_auto_backup_enabled" to false,
         "upbox_drawer_mixed_list" to false,
+        "upbox_drawer_pause_work_apps_button" to false,
         "upbox_drawer_search_bar_at_bottom" to false,
         "upbox_privacy_enabled" to false,
         "upbox_folder_icon_border_enabled" to false,

@@ -49,6 +49,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.util.appsState
 import app.upbox.drawer.upboxSheetFieldProbe
+import app.upbox.actions.WorkProfileSupport
 import app.upbox.drawer.UpboxDrawerOrgPrefs
 import app.upbox.drawer.model.CustomTab
 import app.upbox.drawer.model.DrawerOrgConfig
@@ -173,6 +174,18 @@ fun UpboxDrawerOrgPreferences(modifier: Modifier = Modifier) {
                 label = stringResource(R.string.upbox_drawer_mixed_list),
                 description = stringResource(R.string.upbox_drawer_mixed_list_description),
             )
+            if (WorkProfileSupport.hasWorkProfile(context)) {
+                SwitchPreference(
+                    checked = config.pauseWorkAppsButton,
+                    onCheckedChange = { checked ->
+                        write(config.copy(pauseWorkAppsButton = checked))
+                    },
+                    label = stringResource(R.string.upbox_drawer_pause_work_apps_button),
+                    description = stringResource(
+                        R.string.upbox_drawer_pause_work_apps_button_description,
+                    ),
+                )
+            }
         }
 
         PreferenceGroup(
