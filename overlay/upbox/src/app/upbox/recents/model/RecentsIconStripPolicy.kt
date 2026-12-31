@@ -34,7 +34,6 @@ object RecentsIconStripPolicy {
     const val STRIP_ITEM_SIZE_DP = 40
     const val STRIP_ITEM_ICON_DP = 32
     const val STRIP_ITEM_GAP_DP = 4
-    const val STRIP_LOCK_DOT_DP = 9
     const val STRIP_BOTTOM_GAP_DP = 6
     const val STRIP_ACTION_GAP_DP = 6
     const val STRIP_FOCUS_RING_DP = 1.5f
@@ -101,9 +100,6 @@ object RecentsIconStripPolicy {
 
     @JvmStatic
     fun sideMarginPx(density: Float): Int = dp(STRIP_SIDE_MARGIN_DP, density)
-
-    @JvmStatic
-    fun lockDotPx(density: Float): Int = dp(STRIP_LOCK_DOT_DP, density)
 
     @JvmStatic
     fun bottomMarginPx(density: Float, navBarInsetPx: Int): Int =

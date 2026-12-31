@@ -14,6 +14,7 @@ import android.widget.ImageView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.upbox.recents.model.RecentsContentRotation
+import app.upbox.recents.model.RecentsIconStripBadgePolicy
 import app.upbox.recents.model.RecentsIconStripItem
 import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsRotatedChromePolicy
@@ -46,7 +47,6 @@ class RecentsIconStripView @JvmOverloads constructor(
     private val itemSizePx = RecentsIconStripPolicy.itemSizePx(density)
     private val itemGapPx = RecentsIconStripPolicy.itemGapPx(density)
     private val iconSizePx = RecentsIconStripPolicy.itemIconPx(density)
-    private val lockDotPx = RecentsIconStripPolicy.lockDotPx(density)
 
     private val systemInsets = Rect()
     private var contentRotation = RecentsContentRotation.NATURAL
@@ -249,7 +249,7 @@ class RecentsIconStripView @JvmOverloads constructor(
 
     private inner class StripHolder(val rowView: FrameLayout) : ViewHolder(rowView) {
         val icon: ImageView
-        private val lockDot: View
+        private val lockMark: ImageView
         private val focusedBackground: GradientDrawable
         private val idleBackground: GradientDrawable
         var request: CancellableTask<*>? = null
@@ -279,20 +279,42 @@ class RecentsIconStripView @JvmOverloads constructor(
                 icon,
                 FrameLayout.LayoutParams(iconSizePx, iconSizePx, Gravity.CENTER),
             )
-            lockDot = View(rowView.context).apply {
+            rowView.layoutDirection = if (
+                rowView.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            ) {
+                View.LAYOUT_DIRECTION_RTL
+            } else {
+                View.LAYOUT_DIRECTION_LTR
+            }
+            val lockRect = RecentsIconStripBadgePolicy.lockRectPx(
+                itemSizePx = itemSize.toFloat(),
+                iconSizePx = iconSizePx.toFloat(),
+                density = density,
+                rtl = rowView.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+            )
+            val lockSize = dp(RecentsIconStripBadgePolicy.LOCK_MARK_DP)
+            lockMark = ImageView(rowView.context).apply {
+                setImageResource(R.drawable.pixelart_lock)
+                imageTintList = ColorStateList.valueOf(Color.WHITE)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(1.5f), dp(1.5f), dp(1.5f), dp(1.5f))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.rgb(255, 193, 7))
-                    setStroke(dp(1f).coerceAtLeast(1), Color.argb(190, 12, 12, 12))
+                    setColor(Color.argb(240, 24, 24, 28))
+                    setStroke(dp(1f).coerceAtLeast(1), Color.argb(90, 255, 255, 255))
                 }
                 visibility = View.GONE
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             rowView.addView(
-                lockDot,
-                FrameLayout.LayoutParams(lockDotPx, lockDotPx, Gravity.TOP or Gravity.END).apply {
-                    topMargin = dp(2f)
-                    marginEnd = dp(2f)
+                lockMark,
+                FrameLayout.LayoutParams(lockSize, lockSize, Gravity.BOTTOM or Gravity.END).apply {
+                    bottomMargin = (itemSize - lockRect.bottom.toInt()).coerceAtLeast(0)
+                    marginEnd = if (rowView.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                        lockRect.left.toInt()
+                    } else {
+                        (itemSize - lockRect.right.toInt()).coerceAtLeast(0)
+                    }
                 },
             )
         }
@@ -303,7 +325,7 @@ class RecentsIconStripView @JvmOverloads constructor(
             rowView.contentDescription = entry.item.contentDescription
             rowView.isSelected = entry.item.isFocused
             rowView.background = if (entry.item.isFocused) focusedBackground else idleBackground
-            lockDot.visibility = if (entry.item.isLocked) View.VISIBLE else View.GONE
+            lockMark.visibility = if (entry.item.isLocked) View.VISIBLE else View.GONE
             rowView.setOnClickListener { onEntryClick(entry) }
             rowView.setOnLongClickListener { view ->
                 onEntryLongClick(entry, view)
