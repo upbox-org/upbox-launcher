@@ -21,6 +21,8 @@ import app.upbox.style.model.BadgeBackgroundSource
 import app.upbox.style.model.BadgeShape
 import app.upbox.style.model.BadgeStyleConfig
 import app.upbox.style.model.StyleConfig
+import com.android.launcher3.icons.BitmapInfo
+import com.android.launcher3.icons.FastBitmapDrawable
 import com.android.quickstep.views.TaskContainer
 import com.android.systemui.shared.recents.model.Task
 import java.util.Locale
@@ -68,6 +70,81 @@ class RecentsIconStripScreenshotTest {
         RecentsStripBadgeMode.NUMBER,
         RecentsStripBadgeSize.LARGE,
     )
+
+    @Test
+    fun lockedWorkAppWithNumberTwelve() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = RecentsPowerPrefs.get(app)
+        val oldStyle = StyleRepository.config(app)
+        try {
+            StyleRepository.write(app, StyleConfig(badge = badgeStyle))
+            prefs.setIconStripBadgeMode(RecentsStripBadgeMode.NUMBER)
+            prefs.setIconStripBadgeSize(RecentsStripBadgeSize.SMALL)
+            val oldLocale = Locale.getDefault()
+            Locale.setDefault(Locale.US)
+            try {
+                val context = localizedContext(app, "en-US", false)
+                val strip = RecentsIconStripView(context)
+                strip.setBadgeOptions(RecentsStripBadgeMode.NUMBER, RecentsStripBadgeSize.SMALL)
+                val colors = listOf(
+                    Color.rgb(59, 130, 246),
+                    Color.rgb(16, 185, 129),
+                    Color.rgb(245, 158, 11),
+                    Color.rgb(239, 68, 68),
+                )
+                val entries = colors.mapIndexed { index, color ->
+                    val work = index == 1 || index == 3
+                    val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { setColor(color) }
+                    Canvas(bitmap).drawRoundRect(RectF(4f, 4f, 92f, 92f), 20f, 20f, paint)
+                    val info = BitmapInfo.of(bitmap, color).apply {
+                        if (work) flags = BitmapInfo.FLAG_WORK
+                    }
+                    val icon: FastBitmapDrawable = info.newIcon(context)
+                    val task = Task().apply {
+                        this.icon = icon
+                        colorPrimary = color
+                    }
+                    val container = Mockito.mock(TaskContainer::class.java)
+                    Mockito.`when`(container.task).thenReturn(task)
+                    RecentsIconStripView.Entry(
+                        item = RecentsIconStripItem(
+                            taskId = index + 1,
+                            packageName = "org.upbox.dummy.p00${index + 1}",
+                            contentDescription = "App ${index + 1}",
+                            isFocused = index == 1,
+                            isLocked = index == 1 || index == 2,
+                            notificationCount = listOf(1, 12, 120, 0)[index],
+                        ),
+                        container = container,
+                    )
+                }
+                strip.visibility = View.VISIBLE
+                strip.alpha = 1f
+                strip.setInsets(android.graphics.Rect())
+                strip.submit(entries, {}, { _, _ -> })
+                val root = FrameLayout(context).apply {
+                    setBackgroundColor(Color.rgb(246, 247, 251))
+                    setPadding(0, 24, 0, 24)
+                }
+                root.addView(
+                    strip,
+                    FrameLayout.LayoutParams(
+                        411,
+                        48,
+                        Gravity.CENTER_HORIZONTAL or Gravity.CENTER_VERTICAL,
+                    ),
+                )
+                captureBitmap("recents_icon_strip_badge_work_lock", renderView(root, 411, 96))
+            } finally {
+                Locale.setDefault(oldLocale)
+            }
+        } finally {
+            prefs.setIconStripBadgeMode(RecentsStripBadgeMode.OFF)
+            prefs.setIconStripBadgeSize(RecentsStripBadgeSize.SMALL)
+            StyleRepository.write(app, oldStyle)
+        }
+    }
 
     @Test
     fun legacyLockDotIsClipped() {

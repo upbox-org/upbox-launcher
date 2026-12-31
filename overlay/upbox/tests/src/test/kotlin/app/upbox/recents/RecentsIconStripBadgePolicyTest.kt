@@ -38,23 +38,21 @@ class RecentsIconStripBadgePolicyTest {
     }
 
     @Test
-    fun `padlock is fully visible in both directions and inside the pill`() {
+    fun `padlock stays at the bottom left in LTR and RTL and inside the pill`() {
         for (density in densities) {
             val item = RecentsIconStripPolicy.itemSizePx(density).toFloat()
             val icon = RecentsIconStripPolicy.itemIconPx(density).toFloat()
             val radius = RecentsIconStripBadgePolicy.safeRadiusPx(item, density)
             val pill = RecentsStripPillGeometry.pillFor(3, density)
-            for (rtl in listOf(false, true)) {
-                val lock = RecentsIconStripBadgePolicy.lockRectPx(item, icon, density, rtl)
-                assertTrue(lock.left >= 0f && lock.top >= 0f, "padlock inside item at $density rtl=$rtl")
+            val ltr = RecentsIconStripBadgePolicy.lockRectPx(item, icon, density, rtl = false)
+            val rtl = RecentsIconStripBadgePolicy.lockRectPx(item, icon, density, rtl = true)
+            assertTrue(ltr == rtl, "padlock does not mirror in RTL at $density")
+            for (lock in listOf(ltr, rtl)) {
+                assertTrue(lock.left >= 0f && lock.top >= 0f, "padlock inside item at $density")
                 assertTrue(lock.right <= item && lock.bottom <= item, "padlock inside item bounds")
                 assertTrue(lock.insideCircle(item / 2f, item / 2f, radius), "padlock inside circle")
-                if (!rtl) {
-                    assertTrue(lock.centerX > item / 2f, "padlock at end (right) in LTR")
-                    assertTrue(lock.centerY > item / 2f, "padlock at bottom")
-                } else {
-                    assertTrue(lock.centerX < item / 2f, "padlock at end (left) in RTL")
-                }
+                assertTrue(lock.centerX < item / 2f, "padlock at bottom left")
+                assertTrue(lock.centerY > item / 2f, "padlock at bottom")
                 val centerX = RecentsStripPillGeometry.itemCenterX(0, density)
                 val centerY = RecentsStripPillGeometry.itemCenterY(density)
                 val shifted = lock.copy(
@@ -101,15 +99,12 @@ class RecentsIconStripBadgePolicyTest {
                                 )
                                 assertTrue(badge.left >= 0f && badge.right <= item)
                                 assertTrue(badge.top >= 0f && badge.bottom <= item)
-                                if (!rtl) {
-                                    assertTrue(badge.centerX > item / 2f, "badge at end (right)")
-                                } else {
-                                    assertTrue(badge.centerX < item / 2f, "badge at end (left)")
-                                }
+                                assertTrue(badge.centerX > item / 2f, "notification badge at top right")
                                 assertTrue(badge.centerY < item / 2f, "badge at top")
                                 val lock = layout.lock
                                 assertNotNull(lock)
                                 assertTrue(lock.insideCircle(item / 2f, item / 2f, radius))
+                                assertTrue(lock.centerX < item / 2f, "padlock at bottom left")
                                 assertFalse(
                                     badge.intersects(lock),
                                     "badge must not overlap padlock: $size $shape $count $mode $rtl",
@@ -118,6 +113,62 @@ class RecentsIconStripBadgePolicyTest {
                                     assertTrue(
                                         lock.top > badge.bottom,
                                         "badge must leave a gap above padlock: $size $shape $count $rtl",
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `padlock clears the real profile badge and notification badge for all sizes and texts`() {
+        for (density in densities) {
+            val item = RecentsIconStripPolicy.itemSizePx(density).toFloat()
+            val iconPx = RecentsIconStripPolicy.itemIconPx(density)
+            val icon = iconPx.toFloat()
+            val profile = RecentsIconStripBadgePolicy.profileBadgeRectPx(item, icon)
+            val expectedProfileSize = (RecentsIconStripBadgePolicy.PROFILE_BADGE_SCALE * iconPx).toInt()
+            assertTrue(profile.width == expectedProfileSize.toFloat(), "real launcher badge size")
+            assertTrue(profile.height == expectedProfileSize.toFloat())
+            assertTrue(profile.left >= 0f && profile.right <= item)
+            assertTrue(profile.top >= 0f && profile.bottom <= item)
+            assertTrue(profile.centerX > item / 2f && profile.centerY > item / 2f, "profile at bottom right")
+            for (size in RecentsStripBadgeSize.entries) {
+                for (count in listOf(1, 12, 120)) {
+                    for (shape in BadgeShape.entries) {
+                        for (mode in listOf(RecentsStripBadgeMode.DOT, RecentsStripBadgeMode.NUMBER)) {
+                            for (rtl in listOf(false, true)) {
+                                for (focused in listOf(false, true)) {
+                                    val layout = RecentsIconStripBadgePolicy.layout(
+                                        itemSizePx = item,
+                                        iconSizePx = icon,
+                                        density = density,
+                                        rtl = rtl,
+                                        mode = mode,
+                                        size = size,
+                                        count = count,
+                                        shape = shape,
+                                    )
+                                    val lock = layout.lock
+                                    val badge = layout.badge
+                                    assertNotNull(lock)
+                                    assertNotNull(badge)
+                                    assertFalse(
+                                        lock.intersects(profile),
+                                        "padlock touches profile badge: d=$density $size $count $mode $rtl $focused",
+                                    )
+                                    assertTrue(lock.right < profile.left, "padlock left of profile badge")
+                                    assertFalse(
+                                        badge.intersects(profile),
+                                        "notification badge touches profile badge: d=$density $size $count $shape $mode $rtl $focused",
+                                    )
+                                    assertTrue(badge.bottom < profile.top, "notification above profile badge")
+                                    assertFalse(
+                                        lock.intersects(badge),
+                                        "padlock touches notification badge: d=$density $size $count $shape $mode $rtl $focused",
                                     )
                                 }
                             }

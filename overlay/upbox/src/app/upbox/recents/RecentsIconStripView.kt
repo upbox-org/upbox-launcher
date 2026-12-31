@@ -362,13 +362,9 @@ class RecentsIconStripView @JvmOverloads constructor(
             }
             rowView.addView(
                 lockMark,
-                FrameLayout.LayoutParams(lockSize, lockSize, Gravity.BOTTOM or Gravity.END).apply {
+                FrameLayout.LayoutParams(lockSize, lockSize, Gravity.BOTTOM or Gravity.LEFT).apply {
                     bottomMargin = (itemSize - lockRect.bottom.toInt()).coerceAtLeast(0)
-                    marginEnd = if (rowView.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
-                        lockRect.left.toInt()
-                    } else {
-                        (itemSize - lockRect.right.toInt()).coerceAtLeast(0)
-                    }
+                    leftMargin = lockRect.left.toInt()
                 },
             )
         }

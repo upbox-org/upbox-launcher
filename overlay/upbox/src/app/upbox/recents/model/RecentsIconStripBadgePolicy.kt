@@ -86,17 +86,32 @@ data class StripBadgeMetrics(
  *
  * The item is a circle clipped by the strip pill. Every mark sits completely inside the safe
  * circle just inside the focus ring, so the item clip, strip pill and neighbour spacing never cut
- * it. Badges follow the home style geometry and the end edge mirrors in RTL.
+ * it. The padlock is always at the bottom left and the notification badge at the top right,
+ * also in RTL, because the launcher work-profile badge stays at the bottom right in RTL too.
  */
 object RecentsIconStripBadgePolicy {
     const val LOCK_MARK_DP = 12f
     const val LOCK_INSIDE_ICON_DP = 3f
     const val SAFE_INSET_DP = 1.5f
     const val LOCK_CLEARANCE_DP = 0.25f
+    /** Matches BaseIconFactory.getBadgeSizeForIconSize: ICON_BADGE_SCALE * icon size. */
+    const val PROFILE_BADGE_SCALE = 0.444f
 
     @JvmStatic
     fun safeRadiusPx(itemSizePx: Float, density: Float): Float =
         (itemSizePx / 2f - SAFE_INSET_DP * density).coerceAtLeast(0f)
+
+    /** Real launcher work-profile badge bounds at the bottom right of the strip icon. */
+    @JvmStatic
+    fun profileBadgeRectPx(itemSizePx: Float, iconSizePx: Float): StripRect {
+        val icon = iconSizePx.toInt().toFloat()
+        val badge = (PROFILE_BADGE_SCALE * iconSizePx.toInt()).toInt().toFloat()
+        val left = (itemSizePx - icon) / 2f
+        val top = left
+        val right = left + icon
+        val bottom = top + icon
+        return StripRect(right - badge, bottom - badge, right, bottom)
+    }
 
     @JvmStatic
     fun badgeHeightPx(
@@ -121,7 +136,9 @@ object RecentsIconStripBadgePolicy {
     ): StripRect {
         val size = LOCK_MARK_DP * density
         val margin = (itemSizePx - iconSizePx) / 2f + LOCK_INSIDE_ICON_DP * density
-        val left = if (rtl) margin else itemSizePx - margin - size
+        // Android draws the profile badge at the bottom right even in RTL, so the padlock
+        // always takes the free bottom left corner.
+        val left = margin
         val top = itemSizePx - margin - size
         return StripRect(left, top, left + size, top + size)
     }
@@ -193,7 +210,9 @@ object RecentsIconStripBadgePolicy {
         }
         val yLimit = minOf(limit(endDistance), limit(widthPx - endDistance)).coerceAtLeast(0f)
         val top = center - yLimit
-        val left = if (rtl) center - endDistance else center + endDistance - widthPx
+        // The profile badge sits at bottom right even in RTL; the notification badge stays
+        // at top right in both directions.
+        val left = center + endDistance - widthPx
         return StripRect(left, top, left + widthPx, top + heightPx)
     }
 
