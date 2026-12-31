@@ -231,19 +231,31 @@ class RecentsIconStripView @JvmOverloads constructor(
     private fun performPendingCenter() {
         val index = pendingCenterIndex
         if (index < 0 || width <= 0 || entries.isEmpty()) return
-        pendingCenterIndex = -1
-        val target = RecentsIconStripPolicy.centerScrollX(
-            index = index,
-            itemCount = entries.size,
-            stripWidthPx = width,
-            density = density,
-        )
-        val delta = target - computeHorizontalScrollOffset()
-        if (delta == 0) return
+        val manager = layoutManager as? LinearLayoutManager ?: return
         if (pendingCenterSmooth) {
+            // Wait for a pending adapter/layout pass so the offset is the current one.
+            if (isLayoutRequested) return
+            pendingCenterIndex = -1
+            val target = RecentsIconStripPolicy.centerScrollX(
+                index = index,
+                itemCount = entries.size,
+                stripWidthPx = width,
+                density = density,
+            )
+            val delta = target - computeHorizontalScrollOffset()
+            if (delta == 0) return
             smoothScrollBy(delta, 0)
         } else {
-            scrollTo(target, 0)
+            pendingCenterIndex = -1
+            val safeIndex = index.coerceIn(0, entries.size - 1)
+            val offset = RecentsIconStripPolicy.centerItemOffset(
+                index = safeIndex,
+                itemCount = entries.size,
+                stripWidthPx = width,
+                density = density,
+            )
+            stopScroll()
+            manager.scrollToPositionWithOffset(safeIndex, offset)
         }
     }
 

@@ -359,4 +359,17 @@ class RecentsIconStripPolicyTest {
         assertEquals(stripWidth / 2, itemCenter - center)
     }
 
+    @Test
+    fun `center item offset matches clamped scroll position for first middle and last item`() {
+        val density = 2.625f
+        val stripWidth = RecentsIconStripPolicy.stripWidthPx(20, density, 900)
+        for (index in listOf(0, 10, 19)) {
+            val target = RecentsIconStripPolicy.centerScrollX(index, 20, stripWidth, density)
+            val offset = RecentsIconStripPolicy.centerItemOffset(index, 20, stripWidth, density)
+            val itemStart = index *
+                (RecentsIconStripPolicy.itemSizePx(density) + RecentsIconStripPolicy.itemGapPx(density))
+            assertEquals(target, itemStart - offset)
+        }
+    }
+
 }

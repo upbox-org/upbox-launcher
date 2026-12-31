@@ -233,6 +233,23 @@ object RecentsIconStripPolicy {
         return (itemCenter - stripWidthPx / 2).coerceIn(0, maxScroll)
     }
 
+    /**
+     * Item start offset from the strip start for [LinearLayoutManager.scrollToPositionWithOffset]
+     * so the item lands at the same clamped scroll position as [centerScrollX].
+     */
+    @JvmStatic
+    fun centerItemOffset(
+        index: Int,
+        itemCount: Int,
+        stripWidthPx: Int,
+        density: Float,
+    ): Int {
+        if (index < 0 || itemCount <= 0 || stripWidthPx <= 0) return 0
+        val safeIndex = index.coerceAtMost(itemCount - 1)
+        val itemStart = safeIndex * (itemSizePx(density) + itemGapPx(density))
+        return itemStart - centerScrollX(safeIndex, itemCount, stripWidthPx, density)
+    }
+
     @JvmStatic
     fun fadeAlpha(
         enabled: Boolean,
