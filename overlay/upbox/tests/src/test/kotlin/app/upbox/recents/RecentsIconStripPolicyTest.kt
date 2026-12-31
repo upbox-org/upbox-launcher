@@ -271,4 +271,92 @@ class RecentsIconStripPolicyTest {
         assertEquals(0f, RecentsIconStripPolicy.fadeAlpha(true, true, true, 0f))
         assertFalse(RecentsIconStripPolicy.fadeAlpha(true, true, true, 0f) > 0f)
     }
+    @Test
+    fun `strip order follows the cards from screen left to right`() {
+        val cards = listOf(
+            RecentsIconStripPolicy.Card(listOf(10)),
+            RecentsIconStripPolicy.Card(listOf(20)),
+            RecentsIconStripPolicy.Card(listOf(30)),
+        )
+        // LTR system: page 0 (newest) is the rightmost card, older cards sit to its left.
+        assertEquals(
+            listOf(30, 20, 10),
+            RecentsIconStripPolicy.orderForStrip(cards, cardsRightToLeft = true, readingOrder = false),
+        )
+        // RTL system: page 0 is the leftmost card.
+        assertEquals(
+            listOf(10, 20, 30),
+            RecentsIconStripPolicy.orderForStrip(cards, cardsRightToLeft = false, readingOrder = false),
+        )
+        // Vertical stack and miniature grid keep their first-to-last reading order.
+        assertEquals(
+            listOf(10, 20, 30),
+            RecentsIconStripPolicy.orderForStrip(cards, cardsRightToLeft = true, readingOrder = true),
+        )
+    }
+
+    @Test
+    fun `neighbours of the focused item match the neighbour cards in both directions`() {
+        val cards = listOf(
+            RecentsIconStripPolicy.Card(listOf(1)),
+            RecentsIconStripPolicy.Card(listOf(2)),
+            RecentsIconStripPolicy.Card(listOf(3)),
+        )
+        val ltr = RecentsIconStripPolicy.orderForStrip(cards, true, false)
+        assertEquals(listOf(3, 2, 1), ltr)
+        // Card 2 is focused: card 3 is to its left, card 1 to its right on screen.
+        val ltrFocus = ltr.indexOf(2)
+        assertEquals(3, ltr[ltrFocus - 1])
+        assertEquals(1, ltr[ltrFocus + 1])
+
+        val rtl = RecentsIconStripPolicy.orderForStrip(cards, false, false)
+        assertEquals(listOf(1, 2, 3), rtl)
+        val rtlFocus = rtl.indexOf(2)
+        assertEquals(1, rtl[rtlFocus - 1])
+        assertEquals(3, rtl[rtlFocus + 1])
+    }
+
+    @Test
+    fun `split-screen pair keeps its apps next to each other in screen order`() {
+        val card = RecentsIconStripPolicy.Card(
+            RecentsIconStripPolicy.withinCard(listOf("topLeft", "bottomRight"), cardLayoutRtl = false),
+        )
+        val other = RecentsIconStripPolicy.Card(
+            RecentsIconStripPolicy.withinCard(listOf("pairA", "pairB"), cardLayoutRtl = true),
+        )
+        assertEquals(
+            listOf("topLeft", "bottomRight", "pairB", "pairA"),
+            RecentsIconStripPolicy.orderForStrip(listOf(card, other), false, readingOrder = false),
+        )
+        // Cards reversed on screen also reverse the outer pair order, never the pair itself.
+        assertEquals(
+            listOf("pairB", "pairA", "topLeft", "bottomRight"),
+            RecentsIconStripPolicy.orderForStrip(listOf(card, other), true, readingOrder = false),
+        )
+    }
+
+    @Test
+    fun `centering stays inside the scroll range for the first and last of many items`() {
+        val density = 3f
+        val stripWidth = RecentsIconStripPolicy.stripWidthPx(20, density, 900)
+        val contentWidth = RecentsIconStripPolicy.stripContentWidthPx(20, density)
+        val maxScroll = contentWidth - stripWidth
+        assertEquals(
+            0,
+            RecentsIconStripPolicy.centerScrollX(0, 20, stripWidth, density),
+        )
+        assertEquals(
+            maxScroll,
+            RecentsIconStripPolicy.centerScrollX(19, 20, stripWidth, density),
+        )
+        val focused = 10
+        val center = RecentsIconStripPolicy.centerScrollX(focused, 20, stripWidth, density)
+        assertTrue(center in 1 until maxScroll)
+        // Item center lies inside the centered viewport after scrolling.
+        val itemCenter = RecentsIconStripPolicy.horizontalPaddingPx(density) +
+            focused * (RecentsIconStripPolicy.itemSizePx(density) + RecentsIconStripPolicy.itemGapPx(density)) +
+            RecentsIconStripPolicy.itemSizePx(density) / 2
+        assertEquals(stripWidth / 2, itemCenter - center)
+    }
+
 }

@@ -61,6 +61,9 @@ class RecentsIconStripView @JvmOverloads constructor(
     private val stripAdapter = IconStripAdapter()
 
     init {
+        // Items are ordered from screen left to right by the policy; an LTR list keeps the
+        // adapter index, the visible order and the TalkBack order identical in RTL languages.
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
         layoutManager = LinearLayoutManager(context, HORIZONTAL, false)
         adapter = stripAdapter
         overScrollMode = OVER_SCROLL_NEVER

@@ -41,6 +41,32 @@ object RecentsIconStripPolicy {
     const val CARD_CLEARANCE_SCALE_REDUCTION = 0.03f
     const val CARD_CLEARANCE_EXTRA_DP = 4
 
+    /** Cards are one screen column each; each card holds one app or a split-screen pair. */
+    data class Card<T>(val tasks: List<T>)
+
+    /**
+     * Visible order of the strip items from screen left to right.
+     *
+     * The stock horizontal cards put page 0 at the right in LTR and at the left in RTL
+     * ([cardsRightToLeft] is RecentsView.isRtl()). Reading-order layouts (vertical stack and
+     * miniature grid) keep the card order itself. Each card already carries its tasks in the
+     * order they appear on that card.
+     */
+    @JvmStatic
+    fun <T> orderForStrip(
+        cards: List<Card<T>>,
+        cardsRightToLeft: Boolean,
+        readingOrder: Boolean,
+    ): List<T> {
+        val ordered = if (readingOrder || !cardsRightToLeft) cards else cards.asReversed()
+        return ordered.flatMap { it.tasks }
+    }
+
+    /** Split-screen pair order inside one card: RTL card children mirror the two apps. */
+    @JvmStatic
+    fun <T> withinCard(tasks: List<T>, cardLayoutRtl: Boolean): List<T> =
+        if (cardLayoutRtl) tasks.asReversed() else tasks
+
     @JvmStatic
     fun mapTasks(
         tasks: List<RecentsIconStripTask>,

@@ -96,6 +96,7 @@ internal class RecentsCardOrder(context: Context) {
             row[firstCard] as TaskView,
             focus == Focus.CURRENT_MID_SWIPE,
         )
+        RecentsIconStrip.refreshAll()
         return moved.isNotEmpty()
     }
 

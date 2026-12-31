@@ -13,6 +13,7 @@ import app.upbox.recents.model.RecentsContentRotation
 import app.upbox.recents.model.RecentsIconStripItem
 import app.upbox.recents.model.RecentsIconStripPolicy
 import app.upbox.recents.model.RecentsIconStripTask
+import app.upbox.recents.model.RecentsViewMode
 import com.android.launcher3.InsettableFrameLayout
 import com.android.launcher3.R
 import com.android.quickstep.views.OverviewActionsView
@@ -127,7 +128,9 @@ object RecentsIconStrip {
         private val appContext = view.context.applicationContext
         private val density = view.resources.displayMetrics.density
         private val prefs = RecentsPowerPrefs.get(appContext)
+        private val viewPrefs = RecentsViewPrefs.get(appContext)
         private val stripView = RecentsIconStripView(view.context)
+        private val viewMode: RecentsViewMode get() = viewPrefs.snapshot().viewMode
         private val labels = HashMap<String, String>()
 
         private var bound = false
@@ -149,6 +152,10 @@ object RecentsIconStrip {
                 actionsRef.get()?.let { updateActionBarTranslation(it) }
                 scheduleRefresh(center = false)
             }
+        }
+
+        private val viewPrefsListener = RecentsViewListener {
+            scheduleRefresh(center = false)
         }
 
         private val attachListener = object : View.OnAttachStateChangeListener {
@@ -185,6 +192,7 @@ object RecentsIconStrip {
             val actions = actionsRef.get() ?: return
             bound = true
             prefs.addListener(prefsListener)
+            viewPrefs.addListener(viewPrefsListener)
             showIconStrip = prefs.snapshot().showIconStrip
             windowVisible = view.windowVisibility == View.VISIBLE
             progress = view.contentAlpha.coerceIn(0f, 1f)
@@ -201,6 +209,7 @@ object RecentsIconStrip {
             if (!bound) return
             bound = false
             prefs.removeListener(prefsListener)
+            viewPrefs.removeListener(viewPrefsListener)
             mainHandler.removeCallbacks(refreshRunnable)
             refreshPosted = false
             pendingCenter = false
@@ -393,10 +402,12 @@ object RecentsIconStrip {
         private fun buildEntries(view: RecentsView<*, *>): List<RecentsIconStripView.Entry> {
             val focusedView = view.currentPageTaskView ?: view.focusedTaskView
             val focusedTaskId = focusedView?.firstTaskContainer?.task?.key?.id
-            val sources = ArrayList<Source>()
+            val readingOrder = viewMode.isOverlayMode
+            val cards = ArrayList<RecentsIconStripPolicy.Card<Source>>()
             val taskViews = runCatching { view.taskViews.toList() }.getOrDefault(emptyList())
             for (taskView in taskViews) {
                 val containers = runCatching { taskView.taskContainers }.getOrNull() ?: continue
+                val cardSources = ArrayList<Source>()
                 for (container in containers) {
                     val task = container.task
                     val packageName = packageNameOf(task) ?: continue
@@ -409,7 +420,7 @@ object RecentsIconStrip {
                     } else {
                         label
                     }
-                    sources += Source(
+                    val source = Source(
                         container = container,
                         stripTask = RecentsIconStripTask(
                             taskId = task.key.id,
@@ -418,14 +429,32 @@ object RecentsIconStrip {
                             isLocked = locked,
                         ),
                     )
+                    cardSources += source
                 }
+                if (cardSources.isEmpty()) continue
+                // The stock horizontal cards mirror their split-screen pair with their layout
+                // direction; the vertical stack and miniature grid keep the container order.
+                val orderedCard = if (readingOrder) {
+                    cardSources
+                } else {
+                    RecentsIconStripPolicy.withinCard(
+                        cardSources,
+                        cardLayoutRtl = taskView.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+                    )
+                }
+                cards += RecentsIconStripPolicy.Card(orderedCard)
             }
+            val orderedSources = RecentsIconStripPolicy.orderForStrip(
+                cards = cards,
+                cardsRightToLeft = view.isRtl,
+                readingOrder = readingOrder,
+            )
             val items = RecentsIconStripPolicy.mapTasks(
-                tasks = sources.map { it.stripTask },
+                tasks = orderedSources.map { it.stripTask },
                 focusedTaskId = focusedTaskId,
             )
             return items.mapIndexed { index, item ->
-                RecentsIconStripView.Entry(item, sources[index].container)
+                RecentsIconStripView.Entry(item, orderedSources[index].container)
             }
         }
 
