@@ -238,8 +238,20 @@ without a launcher restart:
   switching to Square, Oval or Circle and back to Rounded square never leaves sharp corners.
   Square, Rounded square, Oval and Circle opened folders morph their reveal clip path from the
   closed folder icon shape into the target shape for the whole open and close animation with no
-  snap at the end. Oval and Circle add shape-aware padding and sizing from `FolderOpenGeometry`
-  so the icon grid, child app labels and folder title stay inside the inscribed ellipse or circle.
+  snap at the end. Square and Rounded square keep their stock size and spacing. Oval and Circle fit
+  to the real content through `FolderOpenFitGeometry`: the occupied grid rows with their icons and
+  labels are enclosed together with the folder name and the page indicator, keeping a small even
+  margin instead of the empty footer band corners. The centre of the shape follows the content.
+  The shape is limited to the usable screen area including insets and the stock edge margin, so it
+  stays completely visible at the left and right screen edge. If the content does not fit, empty
+  margin and footer spacing are reduced first; only then the app grid is scaled evenly around its
+  bottom centre. A long folder name is shortened with an ellipsis, while the page indicator keeps
+  its size and stays usable. The folder name is centred in the shape for every page count,
+  including the first opening of a multi-page folder. Shape margins live in the content padding
+  while the folder left, top and right padding stay stock, so opened and closed icons share the
+  same animation coordinates; the content clip follows the animated outline and hides other
+  pages, and renaming a longer name keeps it readable and refits the shape without closing the
+  folder. Opening and closing animation, clip, taps and badges keep their behaviour.
   The opened folder title and child app labels share one text color: **Auto contrast** by default
   (black or white from the luminance of the resolved opened background, composited over the theme
   when translucent) or a manual color under **Opened folder text color**. Closed-folder labels on
@@ -323,8 +335,8 @@ background (with the folder background opacity); existing Wobblechair colors alw
 marker prevents a reset from migrating old values again. The pure-Kotlin model, migration, closed
 vs opened shape resolution, preview geometry, opened-shape radius/padding/reveal math, opened
 folder text contrast and badge shape math are tested by `StyleStoreTest` (27 JVM tests),
-`FolderOpenGeometryTest` (4 JVM tests), `FolderOpenTextTest` (5 JVM tests) and
-`BadgeGeometryTest` (6 JVM tests). The preview tests cover hidden items beyond the active
+`FolderOpenGeometryTest` (3 JVM tests), `FolderOpenFitTest` (5 JVM tests),
+`FolderOpenTextTest` (5 JVM tests) and `BadgeGeometryTest` (6 JVM tests). The preview tests cover hidden items beyond the active
 stack/first-app count and the enlarged stack scales. `FolderMotionTest` checks the open and close
 motion of Stack and First app only for 1 to 40 icons, and `FolderBadgeAnimationTest` checks the
 shared badge reveal/fade curve for Grid, Stack and First app only.

@@ -33,7 +33,7 @@ import app.upbox.style.model.FolderStyleConfig;
 import app.upbox.style.model.PreviewPlacement;
 
 /** upbox: folder preview layout, animation and badge bridge for upstream hooks. */
-final class UpboxFolder {
+public final class UpboxFolder {
     // Kept separate from PreviewItemDrawingParams.hidden so folder drag/drop transitions can
     // keep using the upstream flag while previews beyond the active count stay skipped.
     private static final WeakHashMap<PreviewItemDrawingParams, Boolean> HIDDEN_PARAMS =
@@ -199,6 +199,16 @@ final class UpboxFolder {
 
     static boolean consumeBadgeReveal(Folder folder) {
         return UpboxFolderBadge.consumeCloseReveal(folder);
+    }
+
+    /** upbox: device profile of a folder for opened-shape geometry. */
+    public static com.android.launcher3.DeviceProfile deviceProfile(Folder folder) {
+        return folder.mActivityContext.getDeviceProfile();
+    }
+
+    /** upbox: usable bounds for an opened folder, including stock screen edge margins. */
+    public static Rect openFolderBounds(Folder folder) {
+        return folder.mActivityContext.getDeviceProfile().getAbsoluteOpenFolderBounds(false);
     }
 
     static void drawDot(FolderIcon icon, Canvas canvas, float alpha) {

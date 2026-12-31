@@ -285,11 +285,33 @@ Together 133 changed lines (styling range budget 165): `0700-style-hooks.patch` 
 `0720-folder-shape-text.patch` 32.
 
 Patch `0720-folder-shape-text.patch` is the opened-folder shape/text fix: it leads the reveal clip
-path to every opened shape, keeps the rounded-square radius resolved from the theme, adds
-oval/circle inset padding and applies opened-folder contrast text and item hooks. The overlay
-contains the Android-free `FolderOpenGeometry` and `FolderOpenTextColor` models, the
-`OpenFolderReveal` clip and the settings UI (`Opened folder text color`, Auto contrast
-default or manual picker).
+path to every opened shape, keeps the rounded-square radius resolved from the theme, refreshes the
+opened-folder style and applies opened-folder contrast text and item hooks. The overlay contains
+the Android-free `FolderOpenGeometry` and `FolderOpenFitGeometry` plus `FolderOpenTextColor`
+models, the `OpenFolderReveal` clip and the settings UI (`Opened folder text color`, Auto contrast
+default or manual picker). `FolderOpenFitGeometry` computes the smallest enclosing circle or
+minimum-area axis-aligned oval for the real `FolderOpenRect` content: occupied cells from every
+page with their measured icon and label bounds, the folder name by its painted text width and the
+page indicator by its measured bounds. It keeps an 8 to 12 dp target margin (10 dp nominal, 4 dp
+minimum after spacing reduction), can move the shape centre off the content block centre, and
+limits the shape to the absolute open-folder bounds from `DeviceProfile` (insets and stock edge
+margin). It first reduces margin and footer gaps, then scales the app grid pages uniformly around
+their bottom centre; the footer title and indicator stay unscaled so the title can be ellipsized
+and the indicator remains usable. The title is laid out in a vertical footer centred horizontally
+for elliptical shapes; for single-page folders it stays centred as in stock. `StyleHooks` applies
+the computed paddings, page scale and footer layout and restores the captured stock paddings,
+footer layout and unscaled pages for Square and Rounded square. The shape margins and horizontal
+grid centring live in the folder content padding, while the folder left, top and right padding
+keep their stock values (only the folder bottom extends the bounds). That way the stock
+`FolderAnimationManager` and `FolderAnimationData` coordinates, the content scale pivot and the
+closed preview icon offsets line up without extra hooks. For circle and oval folders the content
+reveal clip follows the current background outline in content coordinates, including content
+scale and scroll, with a small outward margin, so first-page icons and labels are not cut inside
+the shape and other pages stay invisible while the folder animates. The first opening of a
+multi-page ellipse keeps its already centred title at zero translation, and renaming updates the
+fit, shape and footer from the text watcher while the folder stays open. The stored shape
+dimensions are used by the clip path, border, background and `OpenFolderReveal`, while
+`FolderVisibleOutlineTest` keeps testing the unchanged animation shapes.
 
 **Open and close motion:** Grid keeps the stock icon animation. For Stack and First app only the
 hooks `UpboxFolder.stockIcons` (spring animation) and `UpboxFolder.animateLegacy` (animation
@@ -348,10 +370,20 @@ the stock post-handoff dot scale reveal is skipped, so the last animated badge f
 static FolderIcon badge.
 
 The JVM tests `FolderMotionTest`, `FolderBadgeAnimationTest`, `FolderOpenGeometryTest`,
-`FolderOpenTextTest` and `StyleStoreTest` cover the motion for 1 to 40 icons (covered hidden icons,
-exact preview and cell positions, stagger limit, drawing order, closing as the mirror of opening),
-the touch rules of a closing folder (`ClosingFolderTouchTest`), the badge reveal/fade curves, rounded-square radius stability across shape switches, oval/circle
-inscribed padding and reveal target geometry, and opened-folder auto contrast plus manual override.
+`FolderOpenFitTest`, `FolderOpenTextTest` and `StyleStoreTest` cover the motion for 1 to 40 icons
+(covered hidden icons, exact preview and cell positions, stagger limit, drawing order, closing as
+the mirror of opening), the touch rules of a closing folder (`ClosingFolderTouchTest`), the badge
+reveal/fade curves, rounded-square radius stability across shape switches, reveal target geometry,
+and opened-folder auto contrast plus manual override. `FolderOpenFitTest` covers circle and oval
+fits for 1, 3, 5, 9, 12 and 16 apps, 3 and 4 columns, short and long folder names, narrow and wide
+screens, font scale 1.0 and 1.5 and the spacing-before-scaling rule. The real-view
+`FolderOpenFitViewTest` opens real folders with 3, 9 and 12 apps for circle and oval and checks
+the fitted shape, icon and label bounds, the centred complete folder name and the page indicator.
+`FolderOpenFitAnimationTest` drives real folders with 9 and 12 apps at the exact animation
+progress values 0, 0.25, 0.5, 0.75 and 1: it checks stock folder padding, the closed preview icon
+positions inside the revealed background, that the content reveal clips no first-page icon inside
+the background, that another page is not visible, that the first multi-page opening keeps the
+name centred and that an open folder accepts and fits a longer name while renaming.
 
 ### Automatic backups, settings file and privacy hooks
 
@@ -804,7 +836,7 @@ Covered Compose settings screens in light and dark, English and German:
 - Font selection with a seeded Fontsource cache, so preview rows render real cached typefaces without network access
 - About with a deterministic mocked view model (header, fork note, links, credits and legal entries; no GitHub contributor request)
 
-Isolated views hosted by Robolectric: real `FolderIcon` previews for Grid, Stack and First app only; the notification badge renderer (`StyleHooks.drawNotificationBadge`); work profile badges (`UserBadgeDrawable` with `UpboxBadgeController`); `RecentsInfoBarView` in all four styles; and `RecentsIconStripView` with stubbed `TaskContainer` tasks. `FolderClosingTest` has no goldens: it opens and closes a real `Folder` in a bare drag layer and checks (with the launcher flags of the app, because the Android jar of Robolectric brings an old copy) for every preview style and opened shape that the painted area never grows while closing, that touches on the closing folder start and press nothing, and that the folder icon opens it again. `FolderOutlineTest` has none either: it compares the outline of a moving folder with the stock reveal animation for nine closed shapes, and checks its first and last frame and the other opened shapes. Launcher views that require a live workspace or Quickstep host are not faked: the full workspace folder open and close flow and the live Recents overview with the icon strip are compared against the existing Maestro flows `folder_open_close` and `recents_icon_strip` using `scripts/screenshots_diff.py`, a standard-library-only perceptual diff over a 64 by 142 RGB grid. The Maestro comparison runs when `out/maestro/screens` exists (for example after `scripts/ui-test.sh`); a clean clone without emulator output reports those checks as skipped and still passes verify.
+Isolated views hosted by Robolectric: real `FolderIcon` previews for Grid, Stack and First app only; the notification badge renderer (`StyleHooks.drawNotificationBadge`); work profile badges (`UserBadgeDrawable` with `UpboxBadgeController`); `RecentsInfoBarView` in all four styles; and `RecentsIconStripView` with stubbed `TaskContainer` tasks. `FolderClosingTest` has no goldens: it opens and closes a real `Folder` in a bare drag layer and checks (with the launcher flags of the app, because the Android jar of Robolectric brings an old copy) for every preview style and opened shape that the painted area never grows while closing, that touches on the closing folder start and press nothing, and that the folder icon opens it again. `FolderOutlineTest` has none either: it compares the outline of a moving folder with the stock reveal animation for nine closed shapes, and checks its first and last frame and the other opened shapes. `FolderOpenFitViewTest` checks real opened folders with circle and oval for 3, 9 and 12 apps: the shape stays in the usable bounds and folder bounds, every visible icon and label as well as the complete centred name and visible page indicator lie inside the outline. `FolderOpenFitAnimationTest` steps real folder animations with 9 and 12 apps at exact progress values, covering the animation coordinates, content reveal clip, hidden later pages, first multi-page title centring and renaming while open. Launcher views that require a live workspace or Quickstep host are not faked: the full workspace folder open and close flow and the live Recents overview with the icon strip are compared against the existing Maestro flows `folder_open_close` and `recents_icon_strip` using `scripts/screenshots_diff.py`, a standard-library-only perceptual diff over a 64 by 142 RGB grid. The Maestro comparison runs when `out/maestro/screens` exists (for example after `scripts/ui-test.sh`); a clean clone without emulator output reports those checks as skipped and still passes verify.
 
 Goldens are committed as small PNGs in `screenshots/roborazzi/` and `screenshots/maestro/`. Record and verify with:
 
