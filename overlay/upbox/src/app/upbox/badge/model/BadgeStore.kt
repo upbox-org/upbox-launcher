@@ -8,6 +8,7 @@ package app.upbox.badge.model
  * round-trip and default behaviour testable without Android.
  */
 interface BadgeKeyValue {
+    fun contains(key: String): Boolean
     fun getString(key: String): String?
     fun getInt(key: String, defaultValue: Int): Int
     fun getBoolean(key: String, defaultValue: Boolean): Boolean
@@ -32,6 +33,7 @@ interface BadgeKeyValue {
 class BadgeStore(private val store: BadgeKeyValue) {
 
     fun read(): BadgeConfig {
+        migrateBackgroundColor()
         val rawStyle = store.getString(KEY_STYLE)
         val storedIcon = store.getString(KEY_ICON)?.takeIf { it.isNotBlank() }
         val legacy = rawStyle?.let { LEGACY_STYLES[it] }
@@ -82,9 +84,27 @@ class BadgeStore(private val store: BadgeKeyValue) {
         }
     }
 
+    /**
+     * Carries the old shared colour over to the work badge once. The old key belongs to the
+     * notification badge styling now and is never changed here. A marker keeps a later reset or
+     * a fresh notification badge colour from leaking into the work badge again.
+     */
+    fun migrateBackgroundColor(): Boolean {
+        if (store.getBoolean(KEY_BG_COLOR_MIGRATED, false)) return false
+        if (!store.contains(KEY_BG_COLOR) && store.contains(LEGACY_KEY_BG_COLOR)) {
+            store.putInt(
+                KEY_BG_COLOR,
+                store.getInt(LEGACY_KEY_BG_COLOR, BadgeConfig.DEFAULT_BACKGROUND_COLOR),
+            )
+        }
+        store.putBoolean(KEY_BG_COLOR_MIGRATED, true)
+        return true
+    }
+
     /** Restores every field to its stock default, including the recent icon list. */
     fun reset() {
         KEYS.forEach(store::remove)
+        store.putBoolean(KEY_BG_COLOR_MIGRATED, true)
     }
 
     /**
@@ -117,7 +137,10 @@ class BadgeStore(private val store: BadgeKeyValue) {
     companion object {
         const val KEY_STYLE = "upbox_badge_style"
         const val KEY_FG_COLOR = "upbox_badge_fg_color"
-        const val KEY_BG_COLOR = "upbox_badge_bg_color"
+        const val KEY_BG_COLOR = "upbox_work_badge_bg_color"
+        /** Old shared key: notification badge background now, read once for the work badge. */
+        const val LEGACY_KEY_BG_COLOR = "upbox_badge_bg_color"
+        const val KEY_BG_COLOR_MIGRATED = "upbox_work_badge_bg_migrated"
         const val KEY_BG_ENABLED = "upbox_badge_bg_enabled"
         const val KEY_TINT_CUSTOM = "upbox_badge_tint_custom"
         const val KEY_CUSTOM_PATH = "upbox_badge_custom_path"

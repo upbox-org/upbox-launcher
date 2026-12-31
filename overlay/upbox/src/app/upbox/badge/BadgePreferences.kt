@@ -13,6 +13,8 @@ private class SharedPreferencesBadgeKeyValue(context: Context) : BadgeKeyValue {
         Context.MODE_PRIVATE,
     )
 
+    override fun contains(key: String): Boolean = prefs.contains(key)
+
     override fun getString(key: String): String? = prefs.getString(key, null)
 
     override fun getInt(key: String, defaultValue: Int): Int = prefs.getInt(key, defaultValue)

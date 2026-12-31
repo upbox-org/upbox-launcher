@@ -10,6 +10,8 @@ class BadgeStoreTest {
     private class FakeKeyValue : BadgeKeyValue {
         private val values = mutableMapOf<String, Any>()
 
+        override fun contains(key: String): Boolean = values.containsKey(key)
+
         override fun getString(key: String): String? = values[key] as? String
 
         override fun getInt(key: String, defaultValue: Int): Int =
@@ -189,4 +191,33 @@ class BadgeStoreTest {
         assertTrue(store.readRecentIcons().isEmpty())
         assertEquals(BadgeConfig.DEFAULT, store.read())
     }
+    @Test
+    fun `work badge owns its background colour key and leaves the notification colour alone`() {
+        val backing = FakeKeyValue()
+        backing.putInt("upbox_badge_bg_color", 0xFF123456.toInt())
+        val store = BadgeStore(backing)
+
+        store.write(BadgeConfig(backgroundColor = 0xFFABCDEF.toInt()))
+
+        assertEquals(0xFF123456.toInt(), backing.getInt("upbox_badge_bg_color", 0))
+        assertEquals(0xFFABCDEF.toInt(), backing.getInt("upbox_work_badge_bg_color", 0))
+        assertEquals(0xFFABCDEF.toInt(), store.read().backgroundColor)
+    }
+
+    @Test
+    fun `legacy shared colour is carried over once and survives reset`() {
+        val backing = FakeKeyValue()
+        backing.putInt("upbox_badge_bg_color", 0xFFAA5500.toInt())
+
+        assertEquals(0xFFAA5500.toInt(), BadgeStore(backing).read().backgroundColor)
+        assertEquals(0xFFAA5500.toInt(), backing.getInt("upbox_work_badge_bg_color", 0))
+
+        backing.putInt("upbox_badge_bg_color", 0xFF00AA55.toInt())
+        assertEquals(0xFFAA5500.toInt(), BadgeStore(backing).read().backgroundColor)
+
+        BadgeStore(backing).reset()
+        backing.putInt("upbox_badge_bg_color", 0xFF00AA55.toInt())
+        assertEquals(BadgeConfig.DEFAULT.backgroundColor, BadgeStore(backing).read().backgroundColor)
+    }
+
 }

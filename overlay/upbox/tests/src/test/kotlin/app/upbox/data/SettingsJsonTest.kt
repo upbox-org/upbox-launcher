@@ -16,6 +16,9 @@ class SettingsJsonTest {
         preferences = mapOf(
             "upbox_badge_style" to SettingValue.StringValue("ring"),
             "upbox_badge_fg_color" to SettingValue.IntValue(0xFF112233.toInt()),
+            "upbox_work_badge_bg_color" to SettingValue.IntValue(0xFF445566.toInt()),
+            "upbox_recents_icon_strip_badges" to SettingValue.StringValue("number"),
+            "upbox_recents_icon_strip_badge_size" to SettingValue.StringValue("large"),
             "upbox_drawer_mixed_list" to SettingValue.BooleanValue(true),
             "upbox_drawer_search_bar_at_bottom" to SettingValue.BooleanValue(true),
             "pref_drawerOpacity" to SettingValue.FloatValue(0.75f),
@@ -145,6 +148,10 @@ class SettingsJsonTest {
     @Test
     fun `known key catalog accepts lawnchair and upbox settings but rejects unknown ones`() {
         assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_badge_style"))
+        assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_work_badge_bg_color"))
+        assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_badge_bg_color"))
+        assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_recents_icon_strip_badges"))
+        assertTrue(SettingsKeys.isKnownPreferenceKey("upbox_recents_icon_strip_badge_size"))
         assertTrue(SettingsKeys.isKnownPreferenceKey("pref_iconPackPackage"))
         assertTrue(SettingsKeys.isKnownPreferenceKey("launcher.apps_view_shown"))
         assertFalse(SettingsKeys.isKnownPreferenceKey("mystery_setting"))
@@ -155,4 +162,21 @@ class SettingsJsonTest {
         assertTrue(SettingsKeys.isCredentialKey("some_token_key"))
         assertFalse(SettingsKeys.isCredentialKey("upbox_privacy_keyword"))
     }
+    @Test
+    fun `old shared work badge colour key still imports and round trips`() {
+        val old = SettingsSnapshot(
+            preferences = mapOf(
+                "upbox_badge_bg_color" to SettingValue.IntValue(0xFF112233.toInt()),
+                "upbox_recents_icon_strip_badges" to SettingValue.StringValue("dot"),
+                "upbox_recents_icon_strip_badge_size" to SettingValue.StringValue("medium"),
+            ),
+        )
+        val decoded = SettingsJson.decodeAndValidate(SettingsJson.encode(old))
+        assertTrue(decoded.unknownKeys.isEmpty())
+        assertEquals(old, decoded.snapshot)
+        assertEquals(0xFF112233.toInt(), (old.preferences["upbox_badge_bg_color"] as SettingValue.IntValue).value)
+        assertEquals("dot", (old.preferences["upbox_recents_icon_strip_badges"] as SettingValue.StringValue).value)
+        assertEquals("medium", (old.preferences["upbox_recents_icon_strip_badge_size"] as SettingValue.StringValue).value)
+    }
+
 }

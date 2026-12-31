@@ -3,6 +3,7 @@ package app.upbox.badge
 import android.content.Context
 import android.graphics.drawable.Drawable
 import com.android.launcher3.icons.UpboxBadgeOverride
+import com.android.launcher3.util.LockedUserState
 
 /**
  * upbox: implementation of the iconloaderlib bridge. It is registered once in
@@ -16,6 +17,10 @@ object UpboxBadgeController : UpboxBadgeOverride.Badge {
 
     fun install(context: Context) {
         UpboxBadgeOverride.setBadge(this)
+        val application = context.applicationContext
+        LockedUserState.get(application).runOnUserUnlocked(Runnable {
+            runCatching { badgeStore(application).migrateBackgroundColor() }
+        })
     }
 
     override fun appliesTo(context: Context, badgeRes: Int): Boolean =

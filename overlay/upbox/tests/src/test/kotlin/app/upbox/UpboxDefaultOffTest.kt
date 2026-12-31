@@ -73,6 +73,7 @@ class UpboxDefaultOffTest {
     fun `compiled stores resolve empty preferences to off or stock`() {
         val badge = BadgeStore(object : BadgeKeyValue {
             private val values = mutableMapOf<String, Any>()
+            override fun contains(key: String): Boolean = values.containsKey(key)
             override fun getString(key: String): String? = values[key] as? String
             override fun getInt(key: String, defaultValue: Int): Int =
                 values[key] as? Int ?: defaultValue
@@ -401,6 +402,7 @@ class UpboxDefaultOffTest {
         "upbox_recents_tip_lock" to false,
         "upbox_recents_tip_screenshot" to false,
         "upbox_recents_tip_share" to false,
+        "upbox_work_badge_bg_migrated" to false,
         "upbox_recents_blur_previews_enabled" to false,
         "upbox_recents_show_search_and_sort" to false,
         "upbox_search_app_tags" to false,
@@ -412,6 +414,7 @@ class UpboxDefaultOffTest {
     private val expectedNumericDefaults = mapOf(
         "upbox_badge_fg_color" to "BadgeConfig.DEFAULT_FOREGROUND_COLOR",
         "upbox_badge_bg_color" to "BadgeConfig.DEFAULT_BACKGROUND_COLOR",
+        "upbox_work_badge_bg_color" to "BadgeConfig.DEFAULT_BACKGROUND_COLOR",
         "upbox_auto_backup_keep" to "AutoBackupPolicy.DEFAULT_KEEP",
         "upbox_auto_backup_delay_minutes" to "AutoBackupPolicy.DEFAULT_DELAY_MINUTES",
         "upbox_folder_icon_border_color" to "FolderStyleConfig.DEFAULT_BORDER_COLOR",

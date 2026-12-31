@@ -185,7 +185,7 @@ The work badge is configurable under **Settings > General > Icons > Advanced ico
 - **Background circle:** can be toggled.
 - **Reset to stock:** resets all fields (including icon and history list) and deletes the own image.
 
-Settings live in normal launcher SharedPreferences (`com.android.launcher3.prefs`) under keys `upbox_badge_style`, `upbox_badge_fg_color`, `upbox_badge_bg_color`, `upbox_badge_bg_enabled`, `upbox_badge_tint_custom`, `upbox_badge_custom_path`, `upbox_badge_icon` and `upbox_badge_icon_recent`, so they are included in Lawnchair app backup. The image file in `filesDir` is **not** part of backup; it must be selected again after restore.
+Settings live in normal launcher SharedPreferences (`com.android.launcher3.prefs`) under keys `upbox_badge_style`, `upbox_badge_fg_color`, `upbox_work_badge_bg_color`, `upbox_badge_bg_enabled`, `upbox_badge_tint_custom`, `upbox_badge_custom_path`, `upbox_badge_icon` and `upbox_badge_icon_recent`, so they are included in Lawnchair app backup. The work badge background lives in its own `upbox_work_badge_bg_color` key; old installations carry the former shared `upbox_badge_bg_color` value over once with the internal `upbox_work_badge_bg_migrated` marker, so nothing looks different after the update, old backups and JSON settings import the old key and a reset does not resurrect it. The notification badge background keeps `upbox_badge_bg_color`. The image file in `filesDir` is **not** part of backup; it must be selected again after restore.
 
 Old values are migrated once on read and written back: `case_pixel` becomes style icon with `briefcase`, `letter_w` becomes style icon with `letter-w` (the closest Pixelarticons letter; if missing, stock remains).
 
