@@ -1,16 +1,26 @@
 # Wobblechair
 
-An independent, de-Googled fork and overlay of [Lawnchair](https://github.com/LawnchairLauncher/lawnchair) 16-dev for Android. Not affiliated with or endorsed by the Lawnchair or Android projects.
+An independent, de-Googled fork of [Lawnchair](https://github.com/LawnchairLauncher/lawnchair) 16-dev for Android.
 
-Most of the code is AI-generated; changes are reviewed and tested on a real device (Android 16, iodeOS with microG) before release.
+Not affiliated with or endorsed by the Lawnchair or Android projects. Most of the code is AI-generated; changes are reviewed and tested on a real device (Android 16, iodeOS with microG) before release.
 
 Deutsche Version: [README.de.md](README.de.md)
 
+| Home | Folder | Recents | App drawer |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/en/home-dark.webp" alt="Wobblechair home screen in dark theme with three folders, four apps and a four-icon dock on a pixel-art night street" width="220"> | <img src="docs/screenshots/en/folder-open-dark.webp" alt="Open folder in dark theme with nine apps in a rounded rectangle with a thin cyan border over the home screen wallpaper" width="220"> | <img src="docs/screenshots/en/recents-standard-dark.webp" alt="Standard Recents screen with the map card centred, memory info pill, four quick actions and a quick strip with number badges and a padlock" width="220"> | <img src="docs/screenshots/en/drawer-dark.webp" alt="App drawer in dark theme with bottom search bar, All, Personal, Work and Media tabs, and a four-column app grid" width="220"> |
+
 ## Contents
 
-- [Overview](#overview)
-- [Features](#features)
-- [Screenshots](#screenshots)
+- [What Wobblechair adds to Lawnchair](#what-wobblechair-adds-to-lawnchair)
+  - [Recents](#recents)
+  - [Folders and badges](#folders-and-badges)
+  - [App drawer and search](#app-drawer-and-search)
+  - [Gestures and swipe-up actions](#gestures-and-swipe-up-actions)
+  - [Icons and fonts](#icons-and-fonts)
+  - [Backups and privacy](#backups-and-privacy)
+  - [No Google by default](#no-google-by-default)
+- [Compared with Lawnchair](#compared-with-lawnchair)
 - [Installation](#installation)
 - [Recents Provider (Root Required)](#recents-provider-root-required)
 - [Device check and upgrade](#device-check-and-upgrade)
@@ -18,35 +28,123 @@ Deutsche Version: [README.de.md](README.de.md)
 - [Documentation](#documentation)
 - [Credits & License](#credits--license)
 
-## Overview
+## What Wobblechair adds to Lawnchair
 
-Wobblechair extends Lawnchair without modifying the upstream repository directly: `upstream.lock` pins the base commit, new functionality lives in `overlay/`, and `patches/` holds small `upbox:` hooks so upstream updates stay manageable.
+**Release status:** [v0.2.0](https://github.com/upbox-org/upbox-launcher/releases/tag/v0.2.0) is the latest published release. Features marked **(0.3.0)** are only in the current development version `0.3.0-dev`. No release date is announced.
 
-The launcher is designed to work without Google Play Services and behave identically on de-Googled ROMs and microG setups.
+### Recents
 
-## Features
+Root access is required to replace the Android Recents screen.
 
-- **Recents customization (root required):** Live provider status and diagnostics in Settings, customizable quick actions (Screenshot, Share, App locking, Clear all), live card corner radius (`0` to `150` px), background opacity, background blur (`0%` to `100%` in Recents only), and optional custom background image.
-- **Folder & badge styling:** Independent shapes, colors, borders and previews for closed and opened folders (Square, Rounded square, Oval, Circle) with auto-contrast or manual text color, per-folder label and preview overrides, hidden dock labels, and customizable notification badges (dot or count).
-- **Gestures & actions:** 13 home-screen gestures ported from Fugueti Launcher, per-icon swipe-up actions, folder cover mode, action templates, work-profile pause/resume, and app shortcuts, activities, intents or HTTP webhooks as targets.
-- **App drawer:** Optional bottom search bar with pinned Personal/Work tabs, mixed Personal/Work list, app tags, custom tabs and a recent-apps row above the grid.
-- **Extended search (opt-in):** App tags, Nextcloud file search, offline unit conversion, ECB currency conversion and calendar results (all disabled by default).
-- **Fallback icons & fonts:** Generated fallback icons (Tinted, Tinted + pixelated, Monogram) for apps missing from the active icon pack, plus Google-free font downloads via Fontsource with local caching.
-- **Privacy & backups:** Hidden-apps screen with keyword or gesture entry and device authentication, automatic backups on change with retention, and JSON settings export/import with diff preview and credential filtering.
+| Custom background | Miniature grid |
+| :---: | :---: |
+| <img src="docs/screenshots/en/recents-background-dark.webp" alt="Recents screen with a blurred pink valley wallpaper and six loaded app cards" width="220"> | <img src="docs/screenshots/en/recents-grid-dark.webp" alt="Miniature grid filling the screen with eight loaded app cards and readable titles" width="220"> |
 
-### De-Googling Changes
+- **Layouts (0.3.0):** Standard plus several experimental views, for example the miniature grid.
+- **Own background:** use your own picture with optional blur. **Info bar (0.3.0):** free memory and open apps.
+- **Quick strip:** off by default; notification dots or numbers optional in three sizes; padlock on locked apps. **(0.3.0)**
+- **Search, sort and reach (0.3.0):** search and sort cards, use one-handed reach and swipe down for card actions.
 
-- **Fonts:** Google Play Services font provider replaced by Fontsource.
-- **Search & feed:** Default search changed to Brave Search; the minus-one feed slot remains open for external feed bridges.
-- **At a Glance & store links:** Google-only At a Glance modes are hidden when their companion apps are absent; hardcoded Play Store web links are replaced by `market://` intents (works with Aurora Store, F-Droid, etc.).
+More: [Recents screen and provider status](docs/features.md#recents-screen-and-provider-status)
 
-The existing minus-one feed bridge (`G1`) is intentionally kept so third-party feed apps continue to work; full status is tracked in [docs/google-dependency-audit.md](docs/google-dependency-audit.md).
+### Folders and badges
 
-## Screenshots
+Folders, badges and labels can all be styled to match your home screen.
 
-| Home screen (dark) | App drawer (dark) | Folder style (light) | Badge style (light) |
-| :---: | :---: | :---: | :---: |
-| ![Wobblechair home screen in dark theme](docs/screenshots/home-dark.png) | ![Wobblechair app drawer in dark theme](docs/screenshots/drawer-dark.png) | ![Wobblechair folder style settings in light theme](docs/screenshots/folder-style-light.png) | ![Wobblechair work-profile badge settings in light theme](docs/screenshots/badge-style-light.png) |
+| Folder style (light) | Notification badges (light) |
+| :---: | :---: |
+| <img src="docs/screenshots/en/folder-style-light.webp" alt="Folder style settings in light theme with live preview of a closed squircle folder and an open rounded rectangle folder" width="300"> | <img src="docs/screenshots/en/badges-light.webp" alt="Notification badges settings in light theme with live preview of pill badges showing 12 on light and dark backgrounds" width="300"> |
+
+- **Folder style:** closed and opened folders get their own shape, colour, border and preview.
+- **Preview and labels:** grid, stack or first app only; folder and dock labels can be hidden.
+- **Notification badges:** show a dot or a number in different shapes and colours.
+- **Work profile badge:** stock, icon, dot, ring or your own tinted picture.
+
+More: [Folder and badge styling](docs/features.md#folder-and-notification-badge-styling)
+
+### App drawer and search
+
+Find apps your way with a bottom search bar, custom tabs and extra search results; the button to pause work apps is optional and off by default **(0.3.0)**.
+
+| Unit conversion | Nextcloud files |
+| :---: | :---: |
+| <img src="docs/screenshots/en/search-conversion-dark.webp" alt="Drawer search for 5 mi in km showing the conversion 8.04672 km along with Brave web suggestions" width="220"> | <img src="docs/screenshots/en/search-nextcloud-dark.webp" alt="Drawer search for trip showing three own files from Nextcloud: Trip plan 2027.ods, Packing list trip.md and Trip costs.pdf" width="220"> |
+
+- **Bottom search bar:** pill or transparent background (0.3.0); the Personal and Work tabs stay at the top while scrolling.
+- **Tags and tabs:** group apps with tags, add your own tabs and mix Personal and Work.
+- **Extra search (off by default):** app tags, unit and currency conversion, calendar events and your own Nextcloud files.
+- **Cleaner menus:** popup menus stay inside the screen and sheets stay above the keyboard.
+
+More: [App drawer and search](docs/features.md#app-drawer-search-bar)
+
+### Gestures and swipe-up actions
+
+Set what your home screen and icons do when you swipe, tap, pinch or rotate.
+
+| Gestures | Per-icon webhook editor |
+| :---: | :---: |
+| <img src="docs/screenshots/en/gestures-dark.webp" alt="Gestures settings page with swipe up, swipe down, swipe left, swipe right and double tap actions assigned" width="220"> | <img src="docs/screenshots/en/swipe-webhook-dark.webp" alt="Webhook editor for a per-icon swipe-up action with name Good night, example.org URL, POST method and timeout" width="220"> |
+
+- **13 gestures:** five from Lawnchair plus eight new swipes, double-tap swipes, pinch and rotate gestures.
+- **Any action:** open an app, shortcut or web request, use a template or switch the work profile.
+- **Per-icon swipe-up:** give each home or dock icon its own swipe-up action and optional arrow hint.
+- **Tune it:** vibration, sensitivity, the arrow hint switch and a test area for gestures.
+
+More: [Gestures](docs/features.md#gestures)
+
+### Icons and fonts
+
+Complete your icon pack and choose fonts without Google services.
+
+| Fallback icons |
+| :---: |
+| <img src="docs/screenshots/en/fallback-icons-dark.webp" alt="Preview uncovered apps screen showing original and generated pixelated icons side by side" width="300"> |
+
+- **Fallback icons:** off by default; Tinted, Tinted + pixelated or Monogram fill apps your icon pack misses.
+- **Your choice wins:** a custom icon for one app still overrides the generated icon.
+- **Pixelarticons:** 1,036 free icons included for badges, fallbacks and the icon picker.
+- **Fonts:** the experimental font picker loads fonts from Fontsource without Google services.
+
+More: [Fallback icons](docs/features.md#fallback-icons)
+
+### Backups and privacy
+
+Back up your setup and keep selected apps out of sight.
+
+| Privacy screen settings |
+| :---: |
+| <img src="docs/screenshots/en/privacy-dark.webp" alt="Privacy screen for hidden apps settings with enabled toggle, search keyword field and gesture selector" width="300"> |
+
+- **Manual backups:** save and restore fonts, wallpapers and custom icons; older Lawnchair backups still import.
+- **Automatic backups:** off by default; choose a folder, delay and how many backups to keep.
+- **Settings file:** export and import your settings with a preview before anything changes.
+- **Privacy screen:** hide apps behind a keyword or gesture and your screen lock.
+
+More: [Backups and privacy](docs/features.md#automatic-backups-settings-file-and-privacy-screen)
+
+### No Google by default
+
+Wobblechair works without Google apps or services.
+
+- **Search:** Brave Search is the default for the search bar and drawer web results; Google remains selectable.
+- **Any app store:** store links open your installed store, and download buttons disappear when no store exists.
+- **Hidden Google modes:** At a Glance Google modes, the Google search bar and Lens disappear when Google apps are missing.
+- **Fresh start:** new installs have no Google folder or Play Store shortcuts.
+
+More: [No Google by default](docs/features.md#no-google-by-default)
+
+## Compared with Lawnchair
+
+| Area | Lawnchair | Wobblechair |
+| --- | --- | --- |
+| Recents | Stock cards, background opacity, quick actions, corner radius | Own layouts, info bar, quick strip and search (0.3.0); background (with root) |
+| Gestures and swipe actions | Five home gestures, built-in actions, work-profile button | Eight more gestures, webhooks, templates, per-icon swipe-up actions |
+| App drawer and search | Personal/Work tabs, hidden apps, app folders, on-device search | Bottom search bar, custom tabs and tags, extra search results |
+| Folders and badges | Folder shape, colour and opacity, notification dots | Borders, preview styles, custom badge styles |
+| Icons and fonts | Icon packs, themed icons, Google font provider | Fallback icons, 1,036 bundled icons, Fontsource without Google |
+| Backups | Manual backup, Nova import | New backup format, automatic backups, JSON export and import |
+| Privacy | Hidden apps list, hidden apps in search | Privacy screen with keyword or gesture and device authentication |
+| Google by default | Google search, Play Store links, Google-only modes | Brave default, any app store, Google-only modes hidden |
 
 ## Installation
 
@@ -109,6 +207,8 @@ Full troubleshooting, update steps and rescue paths (kill switch, KernelSU Safe 
 
 ## Device check and upgrade
 
+The device check and install scripts come with 0.3.0 (currently `0.3.0-dev`); they are not in v0.2.0.
+
 Two host scripts cover the rooted Fairphone 6 workflow. Both respect `ANDROID_SERIAL` and only touch the selected device.
 
 ```bash
@@ -127,6 +227,8 @@ Two host scripts cover the rooted Fairphone 6 workflow. Both respect `ANDROID_SE
 Details and the emulator test path are in [tools/kernelsu/upbox_recents/README.md](tools/kernelsu/upbox_recents/README.md).
 
 ## Building Locally
+
+Wobblechair extends Lawnchair without changing the upstream repository: `upstream.lock` pins the base commit, new code lives in `overlay/` and `patches/` holds small `upbox:` hooks.
 
 Requires JDK 21, Android SDK 37.2 and a signing keystore. See [docs/development.md](docs/development.md) for setup, patch budgets, emulator workflow and keystore backup notes.
 
@@ -170,4 +272,5 @@ adb install -r out/upbox-<shortsha>.apk
 - **Fugueti Launcher:** [fugueti/launcher](https://github.com/fugueti/launcher) (GPL-3.0-or-later; source of home-screen gestures and backup/restore).
 - **Pixelarticons:** [halfmage/pixelarticons](https://github.com/halfmage/pixelarticons) 2.4.2 (MIT; see `overlay/upbox/third_party/pixelarticons/README.md`).
 - **Fontsource:** [fontsource.org](https://fontsource.org) (downloaded fonts remain under their respective upstream licenses, mostly SIL OFL 1.1).
+- **Screenshots:** Icons and wallpaper in the screenshots: Retro Mode - Icon Pack (Neon) by Moertel Pixel Art (Stefanie Grunwald), a paid app from [Google Play](https://play.google.com/store/apps/details?id=app.moertel.retro.iconpack.neon). It is not part of Wobblechair.
 - **Repository license:** Overlay and patches follow Lawnchair's license terms unless a file states otherwise.

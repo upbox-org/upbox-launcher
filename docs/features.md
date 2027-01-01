@@ -102,9 +102,9 @@ When the state is not **ACTIVE**, the customization controls remain visible but 
 
 ## Gestures
 
-All home-screen gestures were ported from [Fugueti Launcher](https://github.com/fugueti/launcher) (`upstream-fugueti.lock` pins `c08f34d` "Fugueti 16.0.8", GPL-3.0-or-later). The code lives in the overlay under `upbox/src/app/upbox/gestures`; only the unavoidable call sites are patches. The gestures themselves contain no drawer/search ordering, no pull-to-search, no feed bridge, no Nova import and no backup changes. The optional search bar position is its own topic, see [App drawer search bar](#app-drawer-search-bar).
+The eight new home-screen gestures were ported from [Fugueti Launcher](https://github.com/fugueti/launcher) (`upstream-fugueti.lock` pins `c08f34d` "Fugueti 16.0.8", GPL-3.0-or-later). The other five home-screen gestures and the Home and Back button gestures already exist in Lawnchair. The code lives in the overlay under `upbox/src/app/upbox/gestures`; only the unavoidable call sites are patches. The gestures themselves contain no drawer/search ordering, no pull-to-search, no feed bridge, no Nova import and no backup changes. The optional search bar position is its own topic, see [App drawer search bar](#app-drawer-search-bar).
 
-**13 gestures:** swipe up/down/left/right, double tap, double tap + swipe up/down, two-finger swipe up/down, pinch in, pinch out, rotate clockwise and counterclockwise.
+**13 gestures:** swipe up/down/left/right, double tap, double tap + swipe up/down, two-finger swipe up/down, pinch in, pinch out, rotate clockwise and counterclockwise. Swipe up/down, double tap and two-finger swipe up/down already exist in Lawnchair; the other eight are new.
 
 Each gesture can: do nothing, open the app drawer, app search, search, assistant, notifications, quick settings, lock the screen, recents, an app, an **app shortcut**, an **activity** or an **intent** (URI, e.g. `https://example.com` or `intent:#Intent;action=android.settings.WIFI_SETTINGS;end`). The last three actions are new; Lawnchair left the shortcut target empty before.
 
@@ -274,8 +274,13 @@ without a launcher restart:
   folder speed setting. The folder notification badge, including its custom background,
   border and number, fades and scales with the folder open/close animation for Grid, Stack and
   First app only instead of popping in after the handoff.
-  README screenshots are in `docs/screenshots/` (`home-dark.png`, `drawer-dark.png`,
-  `folder-style-light.png` and `badge-style-light.png`).
+  README screenshots are in `docs/screenshots/en/` and `docs/screenshots/de/`
+  (`home-dark.webp`, `folder-open-dark.webp`, `folder-style-light.webp`,
+  `recents-standard-dark.webp`, `recents-background-dark.webp`,
+  `recents-grid-dark.webp`, `drawer-dark.webp`,
+  `search-conversion-dark.webp`, `search-nextcloud-dark.webp`, `gestures-dark.webp`,
+  `swipe-webhook-dark.webp`, `fallback-icons-dark.webp`, `badges-light.webp` and
+  `privacy-dark.webp`).
 - **Labels and per-folder customize:** long-pressing a folder (home screen, dock or app drawer) >
   **Customize folder** offers **Hide folder label** (home screen, dock and app drawer), cover mode
   with on/off summary, a per-folder **Folder icon preview** (Use global preview, Grid, Stack, First
