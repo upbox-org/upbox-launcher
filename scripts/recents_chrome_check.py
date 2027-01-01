@@ -19,11 +19,13 @@ Commands:
   order UI_XML VIEW CHIP CENTRE QUERY APP...
                                 in a dump of all windows Recents draws its apps as VIEW
                                 (cards, stack or grid) and in no other way, the sort chip
-                                names CHIP, the icon strip lists the APPs in this order,
-                                the cards do so for all apps that contain QUERY (- for no
-                                search), one card stands exactly in the middle of the row and
-                                its icon is marked, which is the app CENTRE (- for any app,
-                                covered while the keyboard hides the icon strip)
+                                names CHIP, the icon strip lists the APPs in this order
+                                from its right end to the left, the cards show all apps that
+                                contain QUERY (- for no search) in this order, lists from
+                                their start, with "Oldest first" up to their end, one card
+                                stands exactly in the middle of the row and its icon is
+                                marked, which is the app CENTRE (- for any app, covered
+                                while the keyboard hides the icon strip)
   find UI_XML ATTRIBUTE REGEX   print the middle of the first node with this attribute
   find-last UI_XML ATTRIBUTE REGEX
                                 the same for the last one, which is the icon of an app
@@ -40,6 +42,8 @@ EDGE = 5
 TOLERANCE = 24
 CENTRE_TOLERANCE = 8
 CHIP_TEXT = "Change sort order. Current order: "
+# The one order whose lists open at their end, where the newest app is.
+OLDEST_FIRST = "Oldest first"
 
 
 def png_write(path, width, height, rows):
@@ -293,8 +297,36 @@ def apps_in(node):
             for item in node.iter("node") if item.get("content-desc") and node_box(item)]
 
 
+def strip_findings(strip, box, apps):
+    """Findings and a summary for the icon strip, which lists the first of the apps at its right
+    end in every layout. Apps may only be missing where the strip ends at its edge, and the
+    visible ones have to be exactly one section of the order."""
+    labels = [app for app, _, _ in strip]
+    wanted = list(reversed(apps))
+    if len(set(wanted)) != len(wanted):
+        return ["an app is expected twice: %s" % wanted], ""
+    if not labels or labels[0] not in wanted:
+        return ["icon strip %s, expected %s" % (labels, wanted)], ""
+    left = wanted.index(labels[0])
+    section = wanted[left:left + len(labels)]
+    if labels != section:
+        return ["icon strip %s, expected %s from left to right" % (labels, wanted)], ""
+    right = len(wanted) - left - len(labels)
+    gap = strip[1][1][0] - strip[0][1][2] if len(strip) > 1 else 0
+    findings = []
+    if left and strip[0][1][0] - box[0] > gap:
+        findings.append("icon strip has room at its left end, but %s missing" % wanted[:left])
+    if right and box[2] - strip[-1][1][2] > gap:
+        findings.append("icon strip has room at its right end, but %s missing" % wanted[-right:])
+    if not left and not right:
+        return findings, "strip compared whole, %d apps" % len(labels)
+    part = "section" if left and right else "left end" if right else "right end"
+    return findings, "strip compared at its %s, %d of %d apps visible (%s to %s)" % (
+        part, len(labels), len(wanted), labels[0], labels[-1])
+
+
 def cmd_order(xml_path, view, chip, centre, query, *apps):
-    views, strip, chips, middle = {}, [], [], 0
+    views, strip, strip_box, chips, middle = {}, [], None, [], 0
     for node in ET.parse(xml_path).getroot().iter("node"):
         name = (node.get("resource-id") or "").rsplit("/", 1)[-1]
         text = node.get("content-desc") or ""
@@ -307,7 +339,7 @@ def cmd_order(xml_path, view, chip, centre, query, *apps):
         for child in node:
             kind = (child.get("class") or "").rsplit(".", 1)[-1]
             if kind == "RecyclerView" and name == "drag_layer":
-                strip = apps_in(child)
+                strip, strip_box = apps_in(child), node_box(child)
             elif kind in ("RecyclerView", "GridView"):
                 views["stack" if kind == "RecyclerView" else "grid"] = apps_in(child)
     # The first card of the row is on the right, the lists start at the top left.
@@ -322,11 +354,15 @@ def cmd_order(xml_path, view, chip, centre, query, *apps):
     wanted = [app for app in apps if query == "-" or query.lower() in app.lower()]
     cards = seen.get(view, [])
     start = wanted.index(cards[0]) if cards and cards[0] in wanted else 0
-    if not cards or cards != wanted[start:start + len(cards)] or (view != "cards" and start):
+    opens_at = len(wanted) - len(cards) if chip == OLDEST_FIRST else 0
+    if (not cards or cards != wanted[start:start + len(cards)]
+            or (view != "cards" and start != opens_at)):
         findings.append("cards %s, expected %s" % (cards, wanted))
     covered = centre == "covered"
-    if not covered and [app for app, _, _ in strip] != list(apps):
-        findings.append("icon strip %s, expected %s" % ([app for app, _, _ in strip], list(apps)))
+    compared = "strip covered"
+    if not covered:
+        wrong, compared = strip_findings(strip, strip_box, apps)
+        findings += wrong
     marked = [app for app, _, mark in strip if mark]
     front = [app for app, box, _ in views.get("cards", [])
              if abs(box[0] + box[2] - 2 * middle) <= CENTRE_TOLERANCE]
@@ -334,7 +370,7 @@ def cmd_order(xml_path, view, chip, centre, query, *apps):
         findings.append("marked icon %s, expected %s" % (marked, centre))
     if view == "cards" and (len(front) != 1 if covered else front != marked):
         findings.append("card in the middle %s, marked icon %s" % (front or "none", marked))
-    summary = "%s %s, chip %s, marked %s" % (view, cards, chips, marked)
+    summary = "%s %s, chip %s, marked %s, %s" % (view, cards, chips, marked, compared)
     return not findings, "; ".join(findings + [summary])
 
 

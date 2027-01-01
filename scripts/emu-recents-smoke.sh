@@ -1025,12 +1025,32 @@ sort_start() {
 sort_apps() {
     # The open apps in the order named in the sort menu.
     case $1 in
-    Recent) printf '%s\n' "${SORT_RECENT[@]}" ;;
+    "Newest first") printf '%s\n' "${SORT_RECENT[@]}" ;;
+    "Oldest first") printf '%s\n' "${SORT_RECENT[@]}" | tac ;;
     "A to Z") printf '%s\n' "${SORT_RECENT[@]}" | sort ;;
+    "Z to A") printf '%s\n' "${SORT_RECENT[@]}" | sort -r ;;
     "Locked first")
         printf '%s\n' "${SORT_RECENT[@]}" | grep -x "$SORT_LOCKED" || true
         printf '%s\n' "${SORT_RECENT[@]}" | grep -vx "$SORT_LOCKED" || true
         ;;
+    "Locked last")
+        printf '%s\n' "${SORT_RECENT[@]}" | grep -vx "$SORT_LOCKED" || true
+        printf '%s\n' "${SORT_RECENT[@]}" | grep -x "$SORT_LOCKED" || true
+        ;;
+    *) fail "unknown sort order: $1" ;;
+    esac
+}
+
+sort_other_way() {
+    # The same row of the sort menu in its other direction.
+    case $1 in
+    "Newest first") echo "Oldest first" ;;
+    "Oldest first") echo "Newest first" ;;
+    "A to Z") echo "Z to A" ;;
+    "Z to A") echo "A to Z" ;;
+    "Locked first") echo "Locked last" ;;
+    "Locked last") echo "Locked first" ;;
+    *) fail "unknown sort order: $1" ;;
     esac
 }
 
@@ -1082,11 +1102,48 @@ sort_open() {
     report_overview_failure "$1"
 }
 
-sort_choose() {
+sort_open_menu() {
     tap_node find content-desc 'Change sort order.*'
     sleep 1
-    tap_node find text "$1"
-    sleep 2
+    dump_windows "$SHOT_DIR/sort-menu.xml"
+}
+
+sort_current_row() {
+    # The marked row of the open sort menu in the last dump, empty while it is closed.
+    grep -oE 'text="(Newest first|Oldest first|A to Z|Z to A|Locked first|Locked last)"[^>]* selected="true"' \
+        "$SHOT_DIR/sort-menu.xml" | sed 's/^text="\([^"]*\)".*/\1/' || true
+}
+
+sort_choose() {
+    # sort_choose <order>: pick another row, which closes the menu, and reverse the current one
+    # in the open menu, which has to stay open until Back.
+    local order=$1 other current
+    other=$(sort_other_way "$order")
+    sort_open_menu
+    current=$(sort_current_row)
+    [[ -n $current ]] || fail "sort menu: no marked row"
+    if [[ $current != "$order" && $current != "$other" ]]; then
+        # Another row always starts in its first direction.
+        if grep -q "text=\"$order\"" "$SHOT_DIR/sort-menu.xml"; then
+            tap_node find text "$order"
+        else
+            tap_node find text "$other"
+        fi
+        sleep 2
+        dump_windows "$SHOT_DIR/sort-menu.xml"
+        [[ -z $(sort_current_row) ]] || fail "sort menu: still open after picking another row"
+        grep -q "Current order: $order\"" "$SHOT_DIR/sort-menu.xml" && return 0
+        sort_open_menu
+        current=$(sort_current_row)
+    fi
+    if [[ $current == "$other" ]]; then
+        tap_node find text "$other"
+        sleep 2
+        dump_windows "$SHOT_DIR/sort-menu.xml"
+        sort_check_equal "sort menu stays open, marked row" "$(sort_current_row)" "$order"
+    fi
+    adb_timeout 20 shell input keyevent KEYCODE_BACK >/dev/null
+    sleep 1
 }
 
 sort_check() {
@@ -1198,6 +1255,18 @@ sort_swipe_away() {
     sleep 3
 }
 
+sort_drag_list() {
+    # sort_drag_list <order> <on or back>: the stack and the grid away from their start or back
+    # to it. Oldest first starts at the end of the list, where the newest app is.
+    local on=up
+    [[ $1 == "Oldest first" ]] && on=down
+    if [[ $2 == on && $on == up || $2 == back && $on == down ]]; then
+        sort_drag 540 1700 540 400
+    else
+        sort_drag 540 500 540 1800
+    fi
+}
+
 sort_reveal() {
     # The stack shows three cards at a time and does not follow the icon strip.
     local attempt
@@ -1207,7 +1276,11 @@ sort_reveal() {
             wc -l) > 1)); then
             return 0
         fi
-        sort_drag 540 1700 540 1000
+        if [[ $2 == "Oldest first" ]]; then
+            sort_drag 540 700 540 1400
+        else
+            sort_drag 540 1700 540 1000
+        fi
         sleep 2
     done
     fail "$1: no card of $PICKED"
@@ -1218,7 +1291,7 @@ sort_pick() {
     # cards scroll to it through its icon.
     PICKED=$(sort_apps "$2" | grep -vx -e "$SORT_LOCKED" -e "${SORT_RECENT[0]}" | sed -n 2p)
     if [[ $3 != cards ]]; then
-        sort_reveal "$1"
+        sort_reveal "$1" "$2"
         return 0
     fi
     tap_node find-last content-desc "Upbox Dummy $PICKED"
@@ -1334,18 +1407,18 @@ run_sort_layout() {
     local mode=$1 view order label point
     view=$(sort_view "$mode")
     sort_prepare "$mode"
-    for order in Recent "A to Z" "Locked first"; do
+    for order in "Newest first" "A to Z" "Locked first"; do
         label="$mode, $order"
         sort_open "$label"
-        sort_check "$label, just opened" "$view" Recent "${SORT_RECENT[0]}"
-        if [[ $order == Recent && $view != cards ]]; then
+        sort_check "$label, just opened" "$view" "Newest first" "${SORT_RECENT[0]}"
+        if [[ $order == "Newest first" && $view != cards ]]; then
             # The stock cards hidden below the list must not take these drags.
             sort_drag 540 1700 540 400
             sleep 2
             sort_check_tasks "$label, list dragged up"
             sort_drag 540 500 540 1800
             sleep 2
-            sort_check "$label, list dragged down" "$view" Recent "${SORT_RECENT[0]}"
+            sort_check "$label, list dragged down" "$view" "$order" "${SORT_RECENT[0]}"
         fi
         sort_choose "$order"
         sort_check "$label, chosen" "$view" "$order" "${SORT_RECENT[0]}"
@@ -1353,7 +1426,7 @@ run_sort_layout() {
 
         sort_open "$label"
         # A touched card must not keep the cards from being sorted.
-        [[ $order == Recent ]] && sort_choose "A to Z"
+        [[ $order == "Newest first" ]] && sort_choose "A to Z"
         [[ $view == cards ]] && sort_scroll
         sort_choose "$order"
         sort_check "$label, chosen after scrolling" "$view" "$order" "${SORT_RECENT[0]}"
@@ -1376,6 +1449,25 @@ run_sort_layout() {
         sort_check_tasks "$label, $PICKED swiped away"
         sort_check "$label, without $PICKED" "$view" "$order" -
         sort_start "$PICKED"
+    done
+    for order in "Oldest first" "Z to A" "Locked last"; do
+        label="$mode, $order"
+        sort_open "$label"
+        sort_choose "$order"
+        sort_check "$label, chosen" "$view" "$order" "${SORT_RECENT[0]}"
+        if [[ $view != cards ]]; then
+            sort_drag_list "$order" on
+            sleep 2
+            sort_drag_list "$order" back
+            sleep 2
+            sort_check "$label, scrolled there and back" "$view" "$order" "${SORT_RECENT[0]}"
+        fi
+        # Both directions in one visit, the second time from a menu that shows this one.
+        sort_choose "$(sort_other_way "$order")"
+        sort_check "$label, reversed" "$view" "$(sort_other_way "$order")" "${SORT_RECENT[0]}"
+        sort_choose "$order"
+        sort_check "$label, reversed again" "$view" "$order" "${SORT_RECENT[0]}"
+        sort_tap "$label" "$order" "$view"
     done
     run_sort_search "$mode" "$view"
     run_sort_return "$mode" "$view"
@@ -1400,20 +1492,35 @@ run_sort_layout() {
     sleep 4
     sort_check "$label after a new app" "$view" "A to Z" "$PICKED"
     check_launcher_alive
+
+    # Oldest first opens at the newest app, from an app and from Home.
+    label="$mode, Oldest first by default"
+    RECENTS_SORT=oldest_first configure_launcher "$mode" - true true
+    sort_start "${SORT_RECENT[2]}"
+    sort_open "$label"
+    sort_check "$label" "$view" "Oldest first" "${SORT_RECENT[0]}"
+    adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null
+    sort_check_left "$label"
+    adb_timeout 20 shell input keyevent KEYCODE_APP_SWITCH >/dev/null
+    sleep 4
+    sort_check "$label, from Home" "$view" "Oldest first" "${SORT_RECENT[0]}"
+    adb_timeout 20 shell input keyevent KEYCODE_HOME >/dev/null
+    sort_check_left "$label, from Home"
+    check_launcher_alive
 }
 
 run_sort_visits() {
     # run_sort_visits <layout>: ten visits in a row, each one starts with the default order.
     # The finger rests in every second swipe.
     local mode=$1 view visit order label
-    local orders=("A to Z" "Locked first" Recent) swipes=(slow rest)
+    local orders=("Z to A" "Locked last" "Oldest first") swipes=(slow rest)
     view=$(sort_view "$mode")
     sort_prepare "$mode"
     for visit in $(seq 1 10); do
         label="$mode, visit $visit"
         sort_start "${SORT_RECENT[2]}"
         sort_open "$label" "${swipes[visit % 2]}"
-        sort_check "$label opened" "$view" Recent "${SORT_RECENT[0]}"
+        sort_check "$label opened" "$view" "Newest first" "${SORT_RECENT[0]}"
         sort_check_live "$label" "$mode" "$SHOT_DIR/sort-open.xml"
         order=${orders[visit % 3]}
         sort_choose "$order"
@@ -1442,7 +1549,7 @@ run_sort_checks() {
     if ((CHECK_FAILURES > 0)); then
         fail "sort checks failed: $CHECK_FAILURES check(s)"
     fi
-    pass "sort checks passed: 3 orders, a default order and 10 visits each in $layouts"
+    pass "sort checks passed: 6 orders, 2 default orders and 10 visits each in $layouts"
 }
 
 LOCKS_DEVICE="/data/data/$PACKAGE/shared_prefs/tasklockstate.xml"
