@@ -151,6 +151,8 @@
     <string name="upbox_folder_open_shape_rounded_square">Rounded square</string>
     <string name="upbox_folder_open_shape_oval">Oval</string>
     <string name="upbox_folder_open_shape_circle">Circle</string>
+    <string name="upbox_folder_open_shape_experimental">%1$s (experimental)</string>
+    <string name="upbox_folder_open_shape_experimental_description">The app arrangement in oval and circle folders is still experimental and will change.</string>
     <string name="upbox_folder_open_background">Opened folder background</string>
     <string name="upbox_folder_open_text_color">Opened folder text color</string>
     <string name="upbox_folder_open_text_color_auto">Auto contrast</string>

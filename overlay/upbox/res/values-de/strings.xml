@@ -148,6 +148,8 @@
     <string name="upbox_folder_open_shape_rounded_square">Abgerundetes Quadrat</string>
     <string name="upbox_folder_open_shape_oval">Oval</string>
     <string name="upbox_folder_open_shape_circle">Kreis</string>
+    <string name="upbox_folder_open_shape_experimental">%1$s (experimentell)</string>
+    <string name="upbox_folder_open_shape_experimental_description">Die Anordnung der Apps in den Formen Oval und Kreis ist noch experimentell und ändert sich noch.</string>
     <string name="upbox_folder_open_background">Hintergrund des geöffneten Ordners</string>
     <string name="upbox_folder_open_text_color">Textfarbe im geöffneten Ordner</string>
     <string name="upbox_folder_open_text_color_auto">Automatischer Kontrast</string>

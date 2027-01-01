@@ -69,6 +69,30 @@ private val FOLDER_PREVIEW_ICON_COLORS = listOf(
 )
 
 @Composable
+private fun folderOpenShapeLabel(shape: FolderOpenShape): String {
+    val name = stringResource(
+        when (shape) {
+            FolderOpenShape.SQUARE -> R.string.upbox_folder_open_shape_square
+            FolderOpenShape.ROUNDED_SQUARE -> R.string.upbox_folder_open_shape_rounded_square
+            FolderOpenShape.OVAL -> R.string.upbox_folder_open_shape_oval
+            FolderOpenShape.CIRCLE -> R.string.upbox_folder_open_shape_circle
+        },
+    )
+    return if (shape == FolderOpenShape.OVAL || shape == FolderOpenShape.CIRCLE) {
+        stringResource(R.string.upbox_folder_open_shape_experimental, name)
+    } else {
+        name
+    }
+}
+
+@Composable
+private fun folderOpenShapeDescription(shape: FolderOpenShape): String {
+    val value = folderOpenShapeLabel(shape)
+    val note = stringResource(R.string.upbox_folder_open_shape_experimental_description)
+    return "$value\n$note"
+}
+
+@Composable
 fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var config by remember { mutableStateOf(StyleRepository.config(context)) }
@@ -196,23 +220,13 @@ fun UpboxFolderStylePreferences(modifier: Modifier = Modifier) {
             description = stringResource(R.string.upbox_folder_open_section_description),
         ) {
             ListPreference(
-                entries = listOf(
-                    ListPreferenceEntry(FolderOpenShape.SQUARE) {
-                        stringResource(R.string.upbox_folder_open_shape_square)
-                    },
-                    ListPreferenceEntry(FolderOpenShape.ROUNDED_SQUARE) {
-                        stringResource(R.string.upbox_folder_open_shape_rounded_square)
-                    },
-                    ListPreferenceEntry(FolderOpenShape.OVAL) {
-                        stringResource(R.string.upbox_folder_open_shape_oval)
-                    },
-                    ListPreferenceEntry(FolderOpenShape.CIRCLE) {
-                        stringResource(R.string.upbox_folder_open_shape_circle)
-                    },
-                ),
+                entries = FolderOpenShape.entries.map { shape ->
+                    ListPreferenceEntry(shape) { folderOpenShapeLabel(shape) }
+                },
                 value = config.folder.openShape,
                 onValueChange = { shape -> updateFolder { it.copy(openShape = shape) } },
                 label = stringResource(R.string.upbox_folder_open_shape),
+                description = folderOpenShapeDescription(config.folder.openShape),
             )
             UpboxColorPreference(
                 label = stringResource(R.string.upbox_folder_open_background),

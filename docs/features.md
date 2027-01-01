@@ -253,6 +253,7 @@ without a launcher restart:
   same animation coordinates; the content clip follows the animated outline and hides other
   pages, and renaming a longer name keeps it readable and refits the shape without closing the
   folder. Opening and closing animation, clip, taps and badges keep their behaviour.
+  The **Oval** and **Circle** shapes are marked experimental in the settings; saved values stay valid and the arrangement of apps in these two shapes will still change.
   The opened folder title and child app labels share one text color: **Auto contrast** by default
   (black or white from the luminance of the resolved opened background, composited over the theme
   when translucent) or a manual color under **Opened folder text color**. Closed-folder labels on
