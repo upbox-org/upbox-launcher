@@ -13,10 +13,6 @@ enum class RecentsViewMode(val storageKey: String) {
     val isHorizontalStyle: Boolean
         get() = this == STANDARD || this == CAROUSEL || this == CARD_FAN || this == COMPACT_STACK
 
-    /** Styles rendered by the switchable Recents overlay layer. */
-    val isOverlayMode: Boolean
-        get() = this == VERTICAL_STACK || this == MINI_GRID
-
     /** Every selectable style except Standard is still experimental. */
     val isExperimental: Boolean
         get() = this != STANDARD

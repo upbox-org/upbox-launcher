@@ -49,17 +49,13 @@ object RecentsIconStripPolicy {
      * Visible order of the strip items from screen left to right.
      *
      * The stock horizontal cards put page 0 at the right in LTR and at the left in RTL
-     * ([cardsRightToLeft] is RecentsView.isRtl()). Reading-order layouts (vertical stack and
-     * miniature grid) keep the card order itself. Each card already carries its tasks in the
-     * order they appear on that card.
+     * ([cardsRightToLeft] is RecentsView.isRtl()). The strip keeps that direction in every
+     * layout, so no icon changes its place when the user picks another one. Each card already
+     * carries its tasks in the order they appear on that card.
      */
     @JvmStatic
-    fun <T> orderForStrip(
-        cards: List<Card<T>>,
-        cardsRightToLeft: Boolean,
-        readingOrder: Boolean,
-    ): List<T> {
-        val ordered = if (readingOrder || !cardsRightToLeft) cards else cards.asReversed()
+    fun <T> orderForStrip(cards: List<Card<T>>, cardsRightToLeft: Boolean): List<T> {
+        val ordered = if (cardsRightToLeft) cards.asReversed() else cards
         return ordered.flatMap { it.tasks }
     }
 

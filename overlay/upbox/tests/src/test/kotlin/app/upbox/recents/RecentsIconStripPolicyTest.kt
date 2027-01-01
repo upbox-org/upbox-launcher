@@ -281,17 +281,12 @@ class RecentsIconStripPolicyTest {
         // LTR system: page 0 (newest) is the rightmost card, older cards sit to its left.
         assertEquals(
             listOf(30, 20, 10),
-            RecentsIconStripPolicy.orderForStrip(cards, cardsRightToLeft = true, readingOrder = false),
+            RecentsIconStripPolicy.orderForStrip(cards, cardsRightToLeft = true),
         )
         // RTL system: page 0 is the leftmost card.
         assertEquals(
             listOf(10, 20, 30),
-            RecentsIconStripPolicy.orderForStrip(cards, cardsRightToLeft = false, readingOrder = false),
-        )
-        // Vertical stack and miniature grid keep their first-to-last reading order.
-        assertEquals(
-            listOf(10, 20, 30),
-            RecentsIconStripPolicy.orderForStrip(cards, cardsRightToLeft = true, readingOrder = true),
+            RecentsIconStripPolicy.orderForStrip(cards, cardsRightToLeft = false),
         )
     }
 
@@ -302,14 +297,14 @@ class RecentsIconStripPolicyTest {
             RecentsIconStripPolicy.Card(listOf(2)),
             RecentsIconStripPolicy.Card(listOf(3)),
         )
-        val ltr = RecentsIconStripPolicy.orderForStrip(cards, true, false)
+        val ltr = RecentsIconStripPolicy.orderForStrip(cards, true)
         assertEquals(listOf(3, 2, 1), ltr)
         // Card 2 is focused: card 3 is to its left, card 1 to its right on screen.
         val ltrFocus = ltr.indexOf(2)
         assertEquals(3, ltr[ltrFocus - 1])
         assertEquals(1, ltr[ltrFocus + 1])
 
-        val rtl = RecentsIconStripPolicy.orderForStrip(cards, false, false)
+        val rtl = RecentsIconStripPolicy.orderForStrip(cards, false)
         assertEquals(listOf(1, 2, 3), rtl)
         val rtlFocus = rtl.indexOf(2)
         assertEquals(1, rtl[rtlFocus - 1])
@@ -326,12 +321,12 @@ class RecentsIconStripPolicyTest {
         )
         assertEquals(
             listOf("topLeft", "bottomRight", "pairB", "pairA"),
-            RecentsIconStripPolicy.orderForStrip(listOf(card, other), false, readingOrder = false),
+            RecentsIconStripPolicy.orderForStrip(listOf(card, other), false),
         )
         // Cards reversed on screen also reverse the outer pair order, never the pair itself.
         assertEquals(
             listOf("pairB", "pairA", "topLeft", "bottomRight"),
-            RecentsIconStripPolicy.orderForStrip(listOf(card, other), true, readingOrder = false),
+            RecentsIconStripPolicy.orderForStrip(listOf(card, other), true),
         )
     }
 

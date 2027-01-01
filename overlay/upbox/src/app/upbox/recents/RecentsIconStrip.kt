@@ -17,7 +17,6 @@ import app.upbox.recents.model.RecentsStripBadgeMode
 import app.upbox.recents.model.RecentsStripBadgeSize
 import app.upbox.recents.model.RecentsStripNotification
 import app.upbox.recents.model.RecentsStripNotifications
-import app.upbox.recents.model.RecentsViewMode
 import com.android.launcher3.notification.NotificationKeyData
 import com.android.launcher3.notification.NotificationListener
 import com.android.launcher3.util.PackageUserKey
@@ -136,9 +135,7 @@ object RecentsIconStrip {
         private val appContext = view.context.applicationContext
         private val density = view.resources.displayMetrics.density
         private val prefs = RecentsPowerPrefs.get(appContext)
-        private val viewPrefs = RecentsViewPrefs.get(appContext)
         private val stripView = RecentsIconStripView(view.context)
-        private val viewMode: RecentsViewMode get() = viewPrefs.snapshot().viewMode
         private val labels = HashMap<String, String>()
 
         private val notifications = RecentsStripNotifications()
@@ -223,10 +220,6 @@ object RecentsIconStrip {
             )
         }
 
-        private val viewPrefsListener = RecentsViewListener {
-            scheduleRefresh(center = false)
-        }
-
         private val attachListener = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 // Defer parent insertion until the attached dispatch finishes so
@@ -261,7 +254,6 @@ object RecentsIconStrip {
             val actions = actionsRef.get() ?: return
             bound = true
             prefs.addListener(prefsListener)
-            viewPrefs.addListener(viewPrefsListener)
             showIconStrip = prefs.snapshot().showIconStrip
             badgeMode = prefs.snapshot().iconStripBadgeMode
             badgeSize = prefs.snapshot().iconStripBadgeSize
@@ -282,7 +274,6 @@ object RecentsIconStrip {
             if (!bound) return
             bound = false
             prefs.removeListener(prefsListener)
-            viewPrefs.removeListener(viewPrefsListener)
             NotificationListener.removeNotificationsChangedListener(notificationListener)
             notifications.clear()
             mainHandler.removeCallbacks(refreshRunnable)
@@ -481,7 +472,6 @@ object RecentsIconStrip {
         private fun buildEntries(view: RecentsView<*, *>): List<RecentsIconStripView.Entry> {
             val focusedView = view.currentPageTaskView ?: view.focusedTaskView
             val focusedTaskId = focusedView?.firstTaskContainer?.task?.key?.id
-            val readingOrder = viewMode.isOverlayMode
             val cards = ArrayList<RecentsIconStripPolicy.Card<Source>>()
             val taskViews = runCatching { view.taskViews.toList() }.getOrDefault(emptyList())
             for (taskView in taskViews) {
@@ -529,22 +519,17 @@ object RecentsIconStrip {
                     cardSources += source
                 }
                 if (cardSources.isEmpty()) continue
-                // The stock horizontal cards mirror their split-screen pair with their layout
-                // direction; the vertical stack and miniature grid keep the container order.
-                val orderedCard = if (readingOrder) {
-                    cardSources
-                } else {
+                // The stock cards mirror their split-screen pair with their layout direction.
+                cards += RecentsIconStripPolicy.Card(
                     RecentsIconStripPolicy.withinCard(
                         cardSources,
                         cardLayoutRtl = taskView.layoutDirection == View.LAYOUT_DIRECTION_RTL,
-                    )
-                }
-                cards += RecentsIconStripPolicy.Card(orderedCard)
+                    ),
+                )
             }
             val orderedSources = RecentsIconStripPolicy.orderForStrip(
                 cards = cards,
                 cardsRightToLeft = view.isRtl,
-                readingOrder = readingOrder,
             )
             val items = RecentsIconStripPolicy.mapTasks(
                 tasks = orderedSources.map { it.stripTask },
