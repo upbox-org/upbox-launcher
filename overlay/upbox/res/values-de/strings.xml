@@ -254,7 +254,7 @@
     <string name="upbox_drawer_all_tab">Alle</string>
     <string name="upbox_drawer_mixed_section">Privat und Arbeit</string>
     <string name="upbox_drawer_mixed_list">Gemischte Privat- und Arbeitsliste</string>
-    <string name="upbox_drawer_mixed_list_description">Eine Liste mit privaten und Arbeits-Apps statt getrennter Tabs „Privat“ und „Arbeit“ anzeigen. Arbeits-Apps behalten ihr Arbeits-Badge und die Schaltfläche „Arbeits-Apps pausieren“ bleibt erreichbar.</string>
+    <string name="upbox_drawer_mixed_list_description">Eine Liste mit privaten und Arbeits-Apps statt getrennter Tabs „Privat“ und „Arbeit“ anzeigen. Arbeits-Apps behalten ihr Arbeits-Badge.</string>
     <string name="upbox_drawer_pause_work_apps_button">Schaltfläche zum Pausieren der Arbeits-Apps</string>
     <string name="upbox_drawer_pause_work_apps_button_description">Die Schaltfläche „Arbeits-Apps pausieren“ im App-Drawer anzeigen, während Arbeits-Apps laufen. Bei pausierten Arbeits-Apps bleibt die Schaltfläche zum Fortsetzen immer erreichbar.</string>
     <string name="upbox_drawer_tags_section">App-Tags</string>

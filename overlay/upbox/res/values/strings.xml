@@ -257,7 +257,7 @@
     <string name="upbox_drawer_all_tab">All</string>
     <string name="upbox_drawer_mixed_section">Personal and work</string>
     <string name="upbox_drawer_mixed_list">Mixed personal and work list</string>
-    <string name="upbox_drawer_mixed_list_description">Show one list with personal and work apps instead of separate Personal and Work tabs. Work apps keep their work badge and the Pause work apps button stays available.</string>
+    <string name="upbox_drawer_mixed_list_description">Show one list with personal and work apps instead of separate Personal and Work tabs. Work apps keep their work badge.</string>
     <string name="upbox_drawer_pause_work_apps_button">Pause work apps button</string>
     <string name="upbox_drawer_pause_work_apps_button_description">Show the Pause work apps button in the app drawer while work apps are running. When work apps are paused, the button to turn them back on always stays available.</string>
     <string name="upbox_drawer_tags_section">App tags</string>
