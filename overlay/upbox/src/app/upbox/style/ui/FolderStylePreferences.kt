@@ -402,8 +402,6 @@ fun FolderStylePreview(
                     val side = size.minDimension
                     val padding = side * 0.06f
                     val boxSize = side - padding * 2f
-                    // Checkerboard hints at alpha/transparency.
-                    drawCheckerboard(side, padding)
                     translate(left = padding, top = padding) {
                         val shapePath = shape.getPath(boxSize).asComposePath()
                         drawPath(shapePath, Color(previewColor))
@@ -511,7 +509,7 @@ fun FolderStylePreview(
                     val cell = min(size.width, size.height) * 0.22f
                     val gap = cell * 0.35f
                     val startX = (size.width - (cell * 3 + gap * 2)) / 2f
-                    val startY = (size.height - cell) / 2f
+                    val startY = (size.height - (cell * 2f + gap)) / 2f
                     for (i in 0 until 6) {
                         val col = i % 3
                         val row = i / 3
@@ -525,29 +523,6 @@ fun FolderStylePreview(
                 }
             }
         }
-    }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCheckerboard(side: Float, padding: Float) {
-    val cell = side / 8f
-    var row = 0
-    var y = padding
-    while (y < side - padding) {
-        var x = padding + if (row % 2 == 0) 0f else cell
-        while (x < side - padding) {
-            drawRect(
-                color = if ((x / cell).toInt() + row % 2 == 0) {
-                    Color(0xFF1E293B)
-                } else {
-                    Color(0xFF172033)
-                },
-                topLeft = Offset(x, y),
-                size = Size(min(cell, side - padding - x), min(cell, side - padding - y)),
-            )
-            x += cell * 2f
-        }
-        y += cell
-        row++
     }
 }
 
