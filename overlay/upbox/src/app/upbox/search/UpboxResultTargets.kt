@@ -36,7 +36,7 @@ object UpboxResultTargets {
             id = "upbox_nextcloud:${entry.id}",
             title = entry.title,
             subtitle = subtitle,
-            iconRes = R.drawable.pixelart_file,
+            iconRes = R.drawable.upbox_search_file_icon,
             intent = intent,
         )
     }
@@ -54,7 +54,7 @@ object UpboxResultTargets {
             id = "upbox_calendar:${event.id}",
             title = event.title,
             subtitle = subtitle,
-            iconRes = R.drawable.pixelart_calendar,
+            iconRes = R.drawable.upbox_search_calendar_icon,
             intent = calendarOpenIntent(context, event),
         )
     }
