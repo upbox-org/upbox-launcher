@@ -8,6 +8,11 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 import android.graphics.drawable.RippleDrawable
 import android.os.Handler
 import android.os.Looper
@@ -78,6 +83,7 @@ class RecentsIconStripView @JvmOverloads constructor(
     private var badgeMode = RecentsStripBadgeMode.DEFAULT
     private var badgeSize = RecentsStripBadgeSize.DEFAULT
     private val badgeColors = RecentsStripBadgeColors()
+    private val sideFadeWidthPx = (SIDE_FADE_WIDTH_DP * density + 0.5f).toInt()
     private val mainHandler = Handler(Looper.getMainLooper())
     var onInsetsChanged: (() -> Unit)? = null
 
@@ -91,6 +97,7 @@ class RecentsIconStripView @JvmOverloads constructor(
         adapter = stripAdapter
         overScrollMode = OVER_SCROLL_NEVER
         setHasFixedSize(true)
+        clipToPadding = false
         clipToOutline = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         val horizontalPadding = RecentsIconStripPolicy.horizontalPaddingPx(density)
@@ -233,18 +240,25 @@ class RecentsIconStripView @JvmOverloads constructor(
         if (index < 0 || width <= 0 || entries.isEmpty()) return
         val manager = layoutManager as? LinearLayoutManager ?: return
         if (pendingCenterSmooth) {
-            // Wait for a pending adapter/layout pass so the offset is the current one.
+            // Wait for a pending adapter/layout pass so the child position is current.
             if (isLayoutRequested) return
             pendingCenterIndex = -1
-            val target = RecentsIconStripPolicy.centerScrollX(
-                index = index,
+            val safeIndex = index.coerceIn(0, entries.size - 1)
+            val targetOffset = RecentsIconStripPolicy.centerItemOffset(
+                index = safeIndex,
                 itemCount = entries.size,
                 stripWidthPx = width,
                 density = density,
             )
-            val delta = target - computeHorizontalScrollOffset()
-            if (delta == 0) return
-            smoothScrollBy(delta, 0)
+            val focusedChild = manager.findViewByPosition(safeIndex)
+            if (focusedChild != null) {
+                val targetLeft = paddingLeft + targetOffset
+                val delta = focusedChild.left - targetLeft
+                if (delta != 0) smoothScrollBy(delta, 0)
+            } else {
+                stopScroll()
+                manager.scrollToPositionWithOffset(safeIndex, targetOffset)
+            }
         } else {
             pendingCenterIndex = -1
             val safeIndex = index.coerceIn(0, entries.size - 1)
@@ -257,6 +271,36 @@ class RecentsIconStripView @JvmOverloads constructor(
             stopScroll()
             manager.scrollToPositionWithOffset(safeIndex, offset)
         }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        val fadeLeft = canScrollHorizontally(-1)
+        val fadeRight = canScrollHorizontally(1)
+        val fade = sideFadeWidthPx.toFloat()
+        if ((!fadeLeft && !fadeRight) || fade <= 0f) {
+            super.dispatchDraw(canvas)
+            return
+        }
+        val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+        super.dispatchDraw(canvas)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+        if (fadeLeft) {
+            paint.shader = LinearGradient(
+                0f, 0f, fade, 0f,
+                Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(0f, 0f, fade, height.toFloat(), paint)
+        }
+        if (fadeRight) {
+            paint.shader = LinearGradient(
+                width - fade, 0f, width.toFloat(), 0f,
+                Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(width - fade, 0f, width.toFloat(), height.toFloat(), paint)
+        }
+        canvas.restoreToCount(layer)
     }
 
     private inner class IconStripAdapter : Adapter<StripHolder>() {
@@ -571,5 +615,6 @@ class RecentsIconStripView @JvmOverloads constructor(
 
     companion object {
         private const val NO_TASK = Int.MIN_VALUE
+        private const val SIDE_FADE_WIDTH_DP = 18f
     }
 }

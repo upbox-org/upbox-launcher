@@ -15,6 +15,7 @@ import app.upbox.recents.model.RecentsIconStripItem
 import app.upbox.recents.model.RecentsIconStripPolicy
 import com.android.quickstep.views.TaskContainer
 import com.android.systemui.shared.recents.model.Task
+import java.time.Duration
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -66,6 +67,25 @@ class RecentsIconStripCenteringTest {
     }
 
     @Test
+    fun `animated centering reaches the exact target for 14 and 20 entries`() {
+        for (count in listOf(14, 20)) {
+            val targets = listOf(
+                Triple(0, count - 1, "first from last"),
+                Triple(1, 0, "first from second"),
+                Triple(count / 2, count - 1, "middle from last"),
+                Triple(count / 2 - 1, count / 2, "middle from neighbour"),
+                Triple(count - 1, 0, "last from first"),
+                Triple(count - 2, count - 1, "last from penultimate"),
+            )
+            for (rtl in listOf(false, true)) {
+                for ((from, target, label) in targets) {
+                    assertAnimatedCenter(count, target, from, rtl, label)
+                }
+            }
+        }
+    }
+
+    @Test
     fun `refresh without a focus change does not pull user scrolling back`() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val density = activity.resources.displayMetrics.density
@@ -109,15 +129,20 @@ class RecentsIconStripCenteringTest {
         context: Context,
         focused: Int,
         notificationCount: Int,
+        itemCount: Int = 20,
     ): RecentsIconStripView = RecentsIconStripView(context).apply {
         visibility = View.VISIBLE
         alpha = 1f
         setInsets(Rect())
-        submit(entries(focused, notificationCount), {}, { _, _ -> })
+        submit(entries(focused, notificationCount, itemCount), {}, { _, _ -> })
     }
 
-    private fun entries(focused: Int, notificationCount: Int): List<RecentsIconStripView.Entry> =
-        (0 until 20).map { index ->
+    private fun entries(
+        focused: Int,
+        notificationCount: Int,
+        itemCount: Int = 20,
+    ): List<RecentsIconStripView.Entry> =
+        (0 until itemCount).map { index ->
             val task = Task().apply {
                 icon = ColorDrawable(Color.rgb(60 + index, 120, 200))
                 colorPrimary = Color.rgb(60 + index, 120, 200)
@@ -147,14 +172,67 @@ class RecentsIconStripCenteringTest {
         return context
     }
 
-    private fun stripWidth(density: Float, availableWidthPx: Int): Int =
-        RecentsIconStripPolicy.stripWidthPx(20, density, availableWidthPx)
+    private fun stripWidth(density: Float, availableWidthPx: Int, itemCount: Int = 20): Int =
+        RecentsIconStripPolicy.stripWidthPx(itemCount, density, availableWidthPx)
 
     private fun settle(root: FrameLayout, width: Int, height: Int) {
         val widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
         val heightSpec = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
         repeat(4) {
             shadowOf(Looper.getMainLooper()).idle()
+            root.measure(widthSpec, heightSpec)
+            root.layout(0, 0, width, height)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    private fun assertAnimatedCenter(
+        itemCount: Int,
+        target: Int,
+        from: Int,
+        rtl: Boolean,
+        label: String,
+    ) {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val context = if (rtl) rtlContext(activity) else activity
+        val density = context.resources.displayMetrics.density
+        val width = stripWidth(density, 1000, itemCount)
+        val height = RecentsIconStripPolicy.heightPx(density)
+        val strip = newStrip(context, focused = from, notificationCount = 0, itemCount = itemCount)
+        strip.centerOn(from, smooth = false)
+        val root = FrameLayout(context)
+        root.addView(strip, FrameLayout.LayoutParams(width, height))
+        activity.setContentView(root)
+        settle(root, width, height)
+        strip.centerOn(target, smooth = true)
+        settleAnimated(root, width, height)
+        val manager = strip.layoutManager as LinearLayoutManager
+        val child = manager.findViewByPosition(target)
+        assertNotNull("$label item $target not laid out in $itemCount item strip (rtl=$rtl)", child)
+        child!!
+        val expectedLeft = strip.paddingLeft +
+            RecentsIconStripPolicy.centerItemOffset(target, itemCount, width, density)
+        assertEquals(
+            "$label item $target left in $itemCount item strip (rtl=$rtl)",
+            expectedLeft.toFloat(),
+            child.left.toFloat(),
+            1.0f,
+        )
+        assertTrue(
+            "$label item $target bounds [${child.left},${child.right}] outside strip $width",
+            child.left >= 0 && child.right <= width,
+        )
+        assertTrue(
+            "$label item $target lacks normal padding: [${child.left},${child.right}]/$width",
+            child.left >= strip.paddingLeft - 1 && child.right <= width - strip.paddingRight + 1,
+        )
+    }
+
+    private fun settleAnimated(root: FrameLayout, width: Int, height: Int) {
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        repeat(100) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
             root.measure(widthSpec, heightSpec)
             root.layout(0, 0, width, height)
             shadowOf(Looper.getMainLooper()).idle()

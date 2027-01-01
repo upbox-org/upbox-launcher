@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -29,6 +30,7 @@ import java.util.Locale
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -143,6 +145,71 @@ class RecentsIconStripScreenshotTest {
             prefs.setIconStripBadgeMode(RecentsStripBadgeMode.OFF)
             prefs.setIconStripBadgeSize(RecentsStripBadgeSize.SMALL)
             StyleRepository.write(app, oldStyle)
+        }
+    }
+
+    @Test
+    fun fadesWithFourteenEntriesInTheMiddle() {
+        val app = RuntimeEnvironment.getApplication()
+        val oldLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            val context = localizedContext(app, "en-US", false)
+            val strip = RecentsIconStripView(context)
+            val colors = (0 until 14).map { index ->
+                Color.HSVToColor(floatArrayOf((index * 360f / 14f) % 360f, 0.72f, 0.9f))
+            }
+            val entries = colors.mapIndexed { index, color ->
+                val task = Task()
+                task.icon = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 10f
+                    setColor(color)
+                }
+                task.colorPrimary = color
+                val container = Mockito.mock(TaskContainer::class.java)
+                Mockito.`when`(container.task).thenReturn(task)
+                RecentsIconStripView.Entry(
+                    item = RecentsIconStripItem(
+                        taskId = index + 1,
+                        packageName = "org.upbox.dummy.p0${index + 1}",
+                        contentDescription = "App ${index + 1}",
+                        isFocused = index == 6,
+                        isLocked = false,
+                    ),
+                    container = container,
+                )
+            }
+            strip.visibility = View.VISIBLE
+            strip.alpha = 1f
+            strip.setInsets(android.graphics.Rect())
+            strip.submit(entries, {}, { _, _ -> })
+            strip.centerOn(6, smooth = false)
+            val root = FrameLayout(context).apply {
+                setBackgroundColor(Color.rgb(246, 247, 251))
+                setPadding(0, 24, 0, 24)
+            }
+            root.addView(
+                strip,
+                FrameLayout.LayoutParams(
+                    411,
+                    48,
+                    Gravity.CENTER_HORIZONTAL or Gravity.CENTER_VERTICAL,
+                ),
+            )
+            val widthSpec = View.MeasureSpec.makeMeasureSpec(411, View.MeasureSpec.EXACTLY)
+            val heightSpec = View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY)
+            repeat(4) {
+                shadowOf(Looper.getMainLooper()).idle()
+                root.measure(widthSpec, heightSpec)
+                root.layout(0, 0, 411, 96)
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+            val bitmap = Bitmap.createBitmap(411, 96, Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(bitmap))
+            captureBitmap("recents_icon_strip_fades", bitmap)
+        } finally {
+            Locale.setDefault(oldLocale)
         }
     }
 
