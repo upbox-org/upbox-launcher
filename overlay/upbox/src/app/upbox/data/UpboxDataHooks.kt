@@ -10,5 +10,6 @@ object UpboxDataHooks {
         app.upbox.drawer.DrawerSearchBarPreferences.warmUp(context)
         AutoBackupManager.install(context)
         UpboxPrivacyHooks.install(context)
+        app.upbox.recents.RecentsLauncherTaskCleaner.install(context)
     }
 }

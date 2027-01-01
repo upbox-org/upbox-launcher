@@ -48,6 +48,8 @@ User-facing self-references now say **Wobblechair** instead of Lawnchair across 
 
 The **Recents screen** settings page (`QuickstepPreferences`, German **Zuletzt verwendet**) is always shown on the Settings dashboard, even when Wobblechair is not the active Android Recents provider. Its live subtitle shows **Active** plus the existing summary (`Clear all button, corner radius`) while active, or **Not active** while inactive. The dashboard status refreshes when the settings screen resumes.
 
+When Wobblechair becomes the home app, the card left over from opening it as an ordinary app is removed from Recents.
+
 At the top of the Recents screen a status card shows **Active** or **Not active** with the detected reason when inactive:
 
 - **OVERLAY_MISSING:** `android:string/config_recentsComponentName` does not point to Wobblechair, is empty or malformed, or the framework resource is missing. The configured component value is shown as a diagnostic.
