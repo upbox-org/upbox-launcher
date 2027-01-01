@@ -181,6 +181,37 @@ class RecentsSortMenuTest {
         }
     }
 
+    @Test
+    fun `all cards of a grid row stand at the same height`() {
+        for (columns in 2..3) {
+            val list = RecentsAltModeRecyclerView(activity)
+            activity.setContentView(FrameLayout(activity).apply { addView(list) })
+            list.layoutConfig = list.layoutConfig.copy(mode = RecentsViewMode.MINI_GRID, gridColumns = columns)
+            list.updateLayoutConfig()
+            // The last row is full, then one card short, and full again in the next round.
+            for (count in columns * 2 downTo 1) {
+                list.submit((1..count).map(::entry), startsAtEnd = false)
+                settle()
+                assertGridRows(list, columns, "$count cards")
+            }
+            list.submit((1..columns * 2 + 1).map(::entry), startsAtEnd = false)
+            settle()
+            list.removeEntryAt(columns + 1)
+            settle()
+            assertGridRows(list, columns, "after a card was closed")
+        }
+    }
+
+    private fun assertGridRows(list: RecentsAltModeRecyclerView, columns: Int, state: String) {
+        val tops = list.children.map { row ->
+            row.top + (row as FrameLayout).children.filterIsInstance<RecentsAltCardView>().single().top
+        }.toList()
+        assertEquals(state, list.entries().size, tops.size)
+        tops.chunked(columns).forEach { row ->
+            assertEquals("$columns columns, $state: $tops", 1, row.toSet().size)
+        }
+    }
+
     /** The settings as a new process reads them. The shared instance outlives a test. */
     private fun restarted(): RecentsViewPrefs =
         RecentsViewPrefs::class.java.getDeclaredConstructor(Context::class.java)

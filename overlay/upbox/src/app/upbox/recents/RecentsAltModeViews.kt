@@ -367,13 +367,9 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
             parent: RecyclerView,
             state: State,
         ) {
-            val position = parent.getChildAdapterPosition(view)
-            if (layoutConfig.mode == RecentsViewMode.MINI_GRID &&
-                position >= 0 &&
-                position < state.itemCount - 1
-            ) {
-                outRect.bottom = dp(6f)
-            }
+            // Above the card, because a gap below all but the last one would move that one down.
+            val columns = (parent.layoutManager as? GridLayoutManager)?.spanCount ?: return
+            if (parent.getChildAdapterPosition(view) >= columns) outRect.top = dp(6f)
         }
     }
 
