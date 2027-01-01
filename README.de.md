@@ -36,14 +36,15 @@ English version: [README.md](README.md)
 
 Mit Root-Rechten ersetzt Wobblechair den Android-Bildschirm „Zuletzt verwendet“.
 
-| Eigenes Hintergrundbild | Miniaturraster |
-| :---: | :---: |
-| <img src="docs/screenshots/de/recents-background-dark.webp" alt="Zuletzt verwendet mit weichgezeichnetem rosa Tal-Hintergrundbild und sechs geladenen App-Karten" width="220"> | <img src="docs/screenshots/de/recents-grid-dark.webp" alt="Bildschirmfüllendes Miniaturraster mit acht geladenen App-Karten und lesbaren Namen" width="220"> |
+| Eigenes Hintergrundbild | Miniaturraster | Suche | Sortierung |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/de/recents-background-dark.webp" alt="Zuletzt verwendet mit weichgezeichnetem rosa Tal-Hintergrundbild und sechs geladenen App-Karten" width="220"> | <img src="docs/screenshots/de/recents-grid-dark.webp" alt="Bildschirmfüllendes Miniaturraster mit acht geladenen App-Karten und lesbaren Namen" width="220"> | <img src="docs/screenshots/de/recents-search-dark.webp" alt="Suche nach er in Zuletzt verwendet mit den vier passenden Karten Rechner, Dateimanager, Kalender und Galerie" width="220"> | <img src="docs/screenshots/de/recents-sort-dark.webp" alt="Geöffnetes Sortiermenü mit Neueste zuerst und blauem Pfeil, A bis Z und Gesperrte zuerst über dem Miniaturraster" width="220"> |
 
 - **Layouts (0.3.0):** Standard plus mehrere experimentelle Ansichten, zum Beispiel das Miniaturraster.
 - **Eigenes Hintergrundbild:** eigenes Bild mit optionaler Unschärfe. **Infoleiste (0.3.0):** freier Speicher und offene Apps im Blick.
 - **App-Symbol-Schnellleiste:** standardmäßig aus; Punkte oder Zahlen für Benachrichtigungen optional in drei Größen; Schloss bei gesperrten Apps. **(0.3.0)**
-- **Suche, Sortierung und Einhandbedienung (0.3.0):** Karten durchsuchen und sortieren, Einhandbedienung nutzen oder nach unten wischen.
+- **Suche und Sortierung (0.3.0):** offene Apps über einen Teil ihres Namens finden und die Karten nach Nutzung, Name oder Sperre sortieren, jeweils in beide Richtungen. Standardmäßig aus; einschalten unter **Einstellungen > Zuletzt verwendet > Layout & Ansichten > Such- und Sortierleiste anzeigen**.
+- **Einhandbedienung (0.3.0):** Karten in Reichweite holen oder für Aktionen nach unten wischen.
 
 Mehr: [Zuletzt verwendet](docs/features.md#recents-screen-and-provider-status)
 

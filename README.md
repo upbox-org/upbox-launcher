@@ -36,14 +36,15 @@ Deutsche Version: [README.de.md](README.de.md)
 
 Root access is required to replace the Android Recents screen.
 
-| Custom background | Miniature grid |
-| :---: | :---: |
-| <img src="docs/screenshots/en/recents-background-dark.webp" alt="Recents screen with a blurred pink valley wallpaper and six loaded app cards" width="220"> | <img src="docs/screenshots/en/recents-grid-dark.webp" alt="Miniature grid filling the screen with eight loaded app cards and readable titles" width="220"> |
+| Custom background | Miniature grid | Search | Sort |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/en/recents-background-dark.webp" alt="Recents screen with a blurred pink valley wallpaper and six loaded app cards" width="220"> | <img src="docs/screenshots/en/recents-grid-dark.webp" alt="Miniature grid filling the screen with eight loaded app cards and readable titles" width="220"> | <img src="docs/screenshots/en/recents-search-dark.webp" alt="Recents search for cal with the three matching cards Calculator++, Calculator and Calendar" width="220"> | <img src="docs/screenshots/en/recents-sort-dark.webp" alt="Open sort menu with Newest first and its blue arrow, A to Z and Locked first above the miniature grid" width="220"> |
 
 - **Layouts (0.3.0):** Standard plus several experimental views, for example the miniature grid.
 - **Own background:** use your own picture with optional blur. **Info bar (0.3.0):** free memory and open apps.
 - **Quick strip:** off by default; notification dots or numbers optional in three sizes; padlock on locked apps. **(0.3.0)**
-- **Search, sort and reach (0.3.0):** search and sort cards, use one-handed reach and swipe down for card actions.
+- **Search and sort (0.3.0):** find an open app by part of its name, and sort the cards by last use, name or lock, each in both directions. Off by default; turn it on with **Settings > Recents screen > Layout & views > Show search & sort bar**.
+- **Reach (0.3.0):** use one-handed reach and swipe down for card actions.
 
 More: [Recents screen and provider status](docs/features.md#recents-screen-and-provider-status)
 
