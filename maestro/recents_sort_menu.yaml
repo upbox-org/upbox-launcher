@@ -31,22 +31,31 @@ appId: app.lawnchair.upbox
     end: 50%, 80%
     duration: 8000
 - waitForAnimationToEnd
-- assertVisible: "Change sort order. Current order: Recent"
+- assertVisible: "Change sort order. Current order: Newest first"
 - assertVisible:
     id: ".*:id/task_view_single"
-# The menu lists all three orders and marks the current one.
+# The menu has one row for each order and marks the current one.
 - tapOn: "Change sort order.*"
 - waitForAnimationToEnd
 - assertVisible:
-    text: "Recent"
-    checked: true
+    text: "Newest first"
+    selected: true
 - assertVisible:
     text: "A to Z"
-    checked: false
+    selected: false
 - assertVisible:
     text: "Locked first"
-    checked: false
+    selected: false
 - takeScreenshot: recents_sort_menu_open
+# The current row turns around in the open menu. The menu hides the chip from this check.
+- tapOn: "Newest first"
+- waitForAnimationToEnd
+- assertVisible:
+    text: "Oldest first"
+    selected: true
+- assertNotVisible: "Newest first"
+- assertVisible: "A to Z"
+- takeScreenshot: recents_sort_menu_reversed
 # Every order keeps the stock cards of the Standard layout.
 - tapOn: "A to Z"
 - waitForAnimationToEnd
@@ -59,7 +68,22 @@ appId: app.lawnchair.upbox
 - waitForAnimationToEnd
 - assertVisible:
     text: "A to Z"
-    checked: true
+    selected: true
+- assertVisible:
+    text: "Newest first"
+    selected: false
+- tapOn: "A to Z"
+- waitForAnimationToEnd
+- assertVisible:
+    text: "Z to A"
+    selected: true
+- back
+- waitForAnimationToEnd
+- assertVisible: "Change sort order. Current order: Z to A"
+- assertVisible:
+    id: ".*:id/task_view_single"
+- tapOn: "Change sort order.*"
+- waitForAnimationToEnd
 - tapOn: "Locked first"
 - waitForAnimationToEnd
 - assertVisible: "Change sort order. Current order: Locked first"
@@ -68,11 +92,16 @@ appId: app.lawnchair.upbox
 # Back closes only the menu.
 - tapOn: "Change sort order.*"
 - waitForAnimationToEnd
+- tapOn: "Locked first"
+- waitForAnimationToEnd
+- assertVisible:
+    text: "Locked last"
+    selected: true
 - assertVisible: "A to Z"
 - back
 - waitForAnimationToEnd
 - assertNotVisible: "A to Z"
-- assertVisible: "Change sort order. Current order: Locked first"
+- assertVisible: "Change sort order. Current order: Locked last"
 - assertVisible:
     id: ".*:id/task_view_single"
 # Home ends the session, so the next visit starts with the default order.
@@ -86,7 +115,7 @@ appId: app.lawnchair.upbox
     end: 50%, 80%
     duration: 8000
 - waitForAnimationToEnd
-- assertVisible: "Change sort order. Current order: Recent"
+- assertVisible: "Change sort order. Current order: Newest first"
 - assertVisible:
     id: ".*:id/task_view_single"
 - assertVisible: "Upbox Dummy 001"

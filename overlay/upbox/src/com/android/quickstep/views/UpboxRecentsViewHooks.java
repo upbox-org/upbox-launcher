@@ -160,7 +160,7 @@ public final class UpboxRecentsViewHooks {
      * keep their parent and their binding, so a running live tile goes on.
      */
     public static void arrangeCards(
-            RecentsView view, List<View> moved, View shown, TaskView first, boolean midSwipe) {
+            RecentsView view, List<View> moved, View shown, TaskView start, boolean midSwipe) {
         // Until its first layout a new row has no page position to compare the scroll with. The
         // offset would stay for good after the Recents key, because no finger lifts and snaps.
         int fingerOffset = midSwipe && view.isPageScrollsInitialized()
@@ -170,14 +170,24 @@ public final class UpboxRecentsViewHooks {
         for (View child : moved) {
             view.bringChildToFront(child);
         }
-        if (view.getRunningTaskView() == null && view.getFocusedTaskView() != null
-                && !view.showAsGrid()) {
-            // Without a running app RecentsView returns to the focused card, which is the first one.
-            view.setFocusedTaskViewId(first.getTaskViewId());
-        }
+        returnTo(view, start);
         view.updateTaskSize();
         view.updateScrollSynchronously();
         view.setCurrentPageScrollDiff(fingerOffset);
         view.setCurrentPage(view.indexOfChild(shown));
+    }
+
+    /** Shows {@code card} of a new row, which has no running app. */
+    public static void showCard(RecentsView view, TaskView card) {
+        returnTo(view, card);
+        view.setCurrentPage(view.indexOfChild(card));
+    }
+
+    /** Without a running app RecentsView returns to the focused card. */
+    private static void returnTo(RecentsView view, TaskView card) {
+        if (view.getRunningTaskView() == null && view.getFocusedTaskView() != null
+                && !view.showAsGrid()) {
+            view.setFocusedTaskViewId(card.getTaskViewId());
+        }
     }
 }

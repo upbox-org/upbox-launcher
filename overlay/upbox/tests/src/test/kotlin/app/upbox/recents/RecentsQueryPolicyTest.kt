@@ -54,6 +54,14 @@ class RecentsQueryPolicyTest {
             listOf(1, 2, 3, 4, 5),
             RecentsQueryPolicy.sort(items, RecentsSortOrder.RECENT).map { it.taskId },
         )
+        assertEquals(
+            listOf(5, 4, 3, 2, 1),
+            RecentsQueryPolicy.sort(items, RecentsSortOrder.OLDEST_FIRST).map { it.taskId },
+        )
+        assertEquals(
+            listOf(11, 10, 12),
+            RecentsQueryPolicy.sort(tied, RecentsSortOrder.OLDEST_FIRST).map { it.taskId },
+        )
     }
 
     @Test
@@ -71,6 +79,15 @@ class RecentsQueryPolicyTest {
             listOf(7, 8, 9),
             RecentsQueryPolicy.sort(repeated, RecentsSortOrder.ALPHA_ASC).map { it.taskId },
         )
+        // From Z to A only the names turn around, not the apps with the same name.
+        assertEquals(
+            listOf(1, 4, 3, 2, 5),
+            RecentsQueryPolicy.sort(items, RecentsSortOrder.ALPHA_DESC).map { it.taskId },
+        )
+        assertEquals(
+            listOf(7, 8, 9),
+            RecentsQueryPolicy.sort(repeated, RecentsSortOrder.ALPHA_DESC).map { it.taskId },
+        )
     }
 
     @Test
@@ -80,6 +97,10 @@ class RecentsQueryPolicyTest {
         assertEquals(
             listOf("Éditeur", "Fotos", "Notizen", "Öffi", "Übersetzer", "Uhr", "YouTube"),
             RecentsQueryPolicy.sort(german, RecentsSortOrder.ALPHA_ASC).map { it.label },
+        )
+        assertEquals(
+            listOf("YouTube", "Uhr", "Übersetzer", "Öffi", "Notizen", "Fotos", "Éditeur"),
+            RecentsQueryPolicy.sort(german, RecentsSortOrder.ALPHA_DESC).map { it.label },
         )
     }
 
@@ -98,6 +119,10 @@ class RecentsQueryPolicyTest {
         assertEquals(
             listOf(22, 20, 21, 23),
             RecentsQueryPolicy.sort(tied, RecentsSortOrder.LOCKED_FIRST).map { it.taskId },
+        )
+        assertEquals(
+            listOf(21, 23, 22, 20),
+            RecentsQueryPolicy.sort(tied, RecentsSortOrder.LOCKED_LAST).map { it.taskId },
         )
     }
 

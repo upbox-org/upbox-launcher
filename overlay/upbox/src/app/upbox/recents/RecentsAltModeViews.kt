@@ -333,6 +333,10 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
     private val density = resources.displayMetrics.density
     private val overlayAdapter = RecentsAltAdapter(this)
     private var gridDecorationAdded = false
+
+    /** The list rests at its start, which can be its end, until it is scrolled. */
+    private var atStart = true
+    private var startsAtEnd = false
     private var currentMetrics = RecentsAltItemMetrics(
         gridMode = false,
         rowHeightPx = 1,
@@ -387,6 +391,10 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 updateStackDepth()
             }
+
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState != SCROLL_STATE_IDLE) atStart = false
+            }
         })
     }
 
@@ -398,9 +406,30 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
 
     fun entries(): List<RecentsAltEntry> = overlayAdapter.entries
 
-    fun submit(newEntries: List<RecentsAltEntry>) {
+    /** With [startsAtEnd] the list opens at its last card, the newest app of oldest first. */
+    fun submit(newEntries: List<RecentsAltEntry>, startsAtEnd: Boolean) {
+        this.startsAtEnd = startsAtEnd
         overlayAdapter.entries = newEntries
+        notifyEntriesChanged()
+    }
+
+    /** Shows the start of the list again, as soon as its next entries are there. */
+    fun returnToStart() {
+        atStart = true
+    }
+
+    private fun notifyEntriesChanged() {
         overlayAdapter.notifyDataSetChanged()
+        if (!atStart || overlayAdapter.entries.isEmpty()) return
+        if (!startsAtEnd) {
+            scrollToPosition(0)
+            return
+        }
+        // scrollToPosition would place the last card with the size it had before. Asked for at the
+        // top, it is measured again, and the list then moves it down to its end.
+        stopScroll()
+        (layoutManager as? LinearLayoutManager)
+            ?.scrollToPositionWithOffset(overlayAdapter.entries.lastIndex, 0)
     }
 
     /** Brings a card back whose app must stay open. */
@@ -421,6 +450,8 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
         next.removeAt(index)
         overlayAdapter.entries = next
         overlayAdapter.notifyItemRemoved(index)
+        // The last card of the stack is the only one that is not cut off by the next one.
+        if (index == next.size && index > 0) overlayAdapter.notifyItemChanged(index - 1)
     }
 
     fun clearEntries() {
@@ -448,17 +479,18 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
                 layoutManager = GridLayoutManager(context, columns).apply {
                     recycleChildrenOnDetach = true
                 }
+                returnToStart()
             }
             if (!gridDecorationAdded) {
                 addItemDecoration(gridGapDecoration)
                 gridDecorationAdded = true
             }
-            setPadding(0, 0, 0, 0)
         } else {
             if (layoutManager !is LinearLayoutManager || layoutManager is GridLayoutManager) {
                 layoutManager = LinearLayoutManager(context, VERTICAL, false).apply {
                     recycleChildrenOnDetach = true
                 }
+                returnToStart()
             }
             if (gridDecorationAdded) {
                 removeItemDecoration(gridGapDecoration)
@@ -466,7 +498,7 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
             }
         }
         recomputeMetrics()
-        overlayAdapter.notifyDataSetChanged()
+        notifyEntriesChanged()
     }
 
     private fun effectiveGridMode(): Boolean =
@@ -476,24 +508,13 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
         val next = computeMetrics()
         if (next != currentMetrics) {
             currentMetrics = next
-            if (!effectiveGridMode()) {
-                val padBottom = (next.cardHeightPx - next.rowHeightPx).coerceAtLeast(0)
-                if (paddingBottom != padBottom) setPadding(paddingLeft, paddingTop, paddingRight, padBottom)
-            }
             // The running layout pass drops a request for the next one, which the cards need.
-            post { overlayAdapter.notifyDataSetChanged() }
+            post { notifyEntriesChanged() }
         }
     }
 
     private fun recomputeMetrics() {
-        val next = computeMetrics()
-        if (next != currentMetrics) {
-            currentMetrics = next
-            if (!effectiveGridMode()) {
-                val padBottom = (next.cardHeightPx - next.rowHeightPx).coerceAtLeast(0)
-                if (paddingBottom != padBottom) setPadding(paddingLeft, paddingTop, paddingRight, padBottom)
-            }
-        }
+        currentMetrics = computeMetrics()
     }
 
     private fun computeMetrics(): RecentsAltItemMetrics {
@@ -563,7 +584,7 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
         val halfHeight = (height / 2f).coerceAtLeast(1f)
         for (index in 0 until childCount) {
             val row = getChildAt(index) as? RowHolderView ?: continue
-            val centerY = row.top + row.height / 2f - paddingTop
+            val centerY = row.top + currentMetrics.rowHeightPx / 2f - paddingTop
             val distance = (abs(centerY - halfHeight) / halfHeight).coerceIn(0f, 1f)
             val scale = 1f - STACK_DEPTH_SCALE_RANGE * distance
             val alpha = (1f - STACK_DEPTH_ALPHA_RANGE * distance).coerceIn(0.80f, 1f)
@@ -602,7 +623,12 @@ internal class RecentsAltModeRecyclerView(context: Context) : RecyclerView(conte
             row.translationY = 0f
             row.translationZ = 0f
             lp.width = LayoutParams.MATCH_PARENT
-            lp.height = metrics.rowHeightPx
+            // No card follows the last one of the stack, so it is shown in full.
+            lp.height = if (!metrics.gridMode && position == entries.lastIndex) {
+                metrics.cardHeightPx
+            } else {
+                metrics.rowHeightPx
+            }
             row.layoutParams = lp
             val cardLp = row.card.layoutParams as? FrameLayout.LayoutParams
                 ?: FrameLayout.LayoutParams(metrics.cardWidthPx, metrics.cardHeightPx)

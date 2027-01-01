@@ -177,9 +177,10 @@ class RecentsSessionTest {
                 val expected = if (mode.isHorizontalStyle) RecentsSortOrder.RECENT else default
                 assertEquals(expected, open.shownOrder, "$mode $default")
                 assertEquals(expected, open.cardOrder, "$mode $default")
-                // The menu still sorts, and going back to Recent is the normal state again.
-                assertEquals(RecentsSortOrder.ALPHA_ASC, open.withOrder(RecentsSortOrder.ALPHA_ASC).cardOrder)
-                assertEquals(RecentsSortOrder.RECENT, open.withOrder(RecentsSortOrder.RECENT).cardOrder)
+                // The menu still sorts, and going back to newest first is the normal state again.
+                for (order in RecentsSortOrder.entries) {
+                    assertEquals(order, open.withOrder(order).cardOrder, "$mode $default $order")
+                }
             }
         }
     }

@@ -27,6 +27,23 @@ object RecentsCardOrderPolicy {
         return cards.mapIndexed { position, card -> if (card == null) position else next.next().first }
     }
 
+    /**
+     * Current position of the card Recents opens at without a running app, or null without any
+     * card: the newest app when sorted by recency, else the first card. [arranged] is the result
+     * of [arrange] for the other parameters.
+     */
+    @JvmStatic
+    fun start(
+        arranged: List<Int>,
+        cards: List<RecentsQueryItem?>,
+        order: RecentsSortOrder,
+        keepNewestFirst: Boolean = false,
+    ): Int? {
+        val shown = arranged.filter { cards[it] != null }
+        val newestIsLast = order == RecentsSortOrder.OLDEST_FIRST && !keepNewestFirst
+        return if (newestIsLast) shown.lastOrNull() else shown.firstOrNull()
+    }
+
     /** Position of the first card that has to move, or the size when all are in place. */
     @JvmStatic
     fun firstMoved(arranged: List<Int>): Int =

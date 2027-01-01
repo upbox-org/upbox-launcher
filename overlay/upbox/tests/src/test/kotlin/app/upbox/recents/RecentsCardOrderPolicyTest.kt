@@ -2,10 +2,12 @@ package app.upbox.recents
 
 import app.upbox.recents.model.RecentsCardOrderPolicy
 import app.upbox.recents.model.RecentsQueryItem
+import app.upbox.recents.model.RecentsSortKey
 import app.upbox.recents.model.RecentsSortOrder
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RecentsCardOrderPolicyTest {
@@ -41,12 +43,24 @@ class RecentsCardOrderPolicyTest {
             shown(row, RecentsSortOrder.RECENT),
         )
         assertEquals(
+            listOf("Zebra", "Clock", "browser", "Signal", "Camera", "Maps"),
+            shown(row, RecentsSortOrder.OLDEST_FIRST),
+        )
+        assertEquals(
             listOf("browser", "Camera", "Clock", "Maps", "Signal", "Zebra"),
             shown(row, RecentsSortOrder.ALPHA_ASC),
         )
         assertEquals(
+            listOf("Zebra", "Signal", "Maps", "Clock", "Camera", "browser"),
+            shown(row, RecentsSortOrder.ALPHA_DESC),
+        )
+        assertEquals(
             listOf("Signal", "Clock", "Maps", "Camera", "browser", "Zebra"),
             shown(row, RecentsSortOrder.LOCKED_FIRST),
+        )
+        assertEquals(
+            listOf("Maps", "Camera", "browser", "Zebra", "Signal", "Clock"),
+            shown(row, RecentsSortOrder.LOCKED_LAST),
         )
     }
 
@@ -83,13 +97,16 @@ class RecentsCardOrderPolicyTest {
     @Test
     fun `equal names stay in recency order`() {
         val twins = listOf(app("Chat", 2), app("Chat", 0), app("Chat", 1))
-        assertEquals(listOf(1, 2, 0), RecentsCardOrderPolicy.arrange(twins, RecentsSortOrder.ALPHA_ASC))
+        for (order in RecentsSortOrder.entries - RecentsSortOrder.OLDEST_FIRST) {
+            assertEquals(listOf(1, 2, 0), RecentsCardOrderPolicy.arrange(twins, order), "$order")
+        }
     }
 
     @Test
     fun `a card without a rank counts as the newest`() {
         val started = app("Zed", 0).copy(taskId = 7, recencyRank = RecentsCardOrderPolicy.NEWEST_RANK)
         assertEquals("Zed", shown(row + started, RecentsSortOrder.RECENT).first())
+        assertEquals("Zed", shown(row + started, RecentsSortOrder.OLDEST_FIRST).last())
     }
 
     @Test
@@ -98,6 +115,21 @@ class RecentsCardOrderPolicyTest {
             val names = shown(row.reversed(), order, keepNewestFirst = true)
             assertEquals("Maps", names.first(), "$order")
             assertEquals(shown(row, order) - "Maps", names.drop(1), "$order")
+        }
+    }
+
+    @Test
+    fun `without a running app the row opens at the newest app by recency`() {
+        val withTiles = listOf(null) + row + null
+        for (order in RecentsSortOrder.entries) {
+            for (tablet in listOf(false, true)) {
+                val arranged = RecentsCardOrderPolicy.arrange(withTiles, order, tablet)
+                val start = RecentsCardOrderPolicy.start(arranged, withTiles, order, tablet)
+                val byRecency = order.key == RecentsSortKey.RECENCY
+                val expected = if (byRecency || tablet) "Maps" else shown(row, order).first()
+                assertEquals(expected, withTiles[start!!]?.label, "$order, tablet $tablet")
+            }
+            assertNull(RecentsCardOrderPolicy.start(listOf(0), listOf(null), order))
         }
     }
 

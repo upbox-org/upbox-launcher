@@ -6,6 +6,7 @@ import android.view.View
 import app.lawnchair.util.TaskUtilLockState
 import app.upbox.recents.model.RecentsCardOrderPolicy
 import app.upbox.recents.model.RecentsQueryItem
+import app.upbox.recents.model.RecentsSortKey
 import app.upbox.recents.model.RecentsSortOrder
 import com.android.quickstep.util.GroupTask
 import com.android.quickstep.util.isExternalDisplay
@@ -33,6 +34,9 @@ internal class RecentsCardOrder(context: Context) {
     var applied = RecentsSortOrder.RECENT
         private set
 
+    /** RecentsView opens a new row at its first card, which is the oldest app right now. */
+    private var opensAtOldest = false
+
     /** Which card is on screen after the cards moved. */
     enum class Focus {
         /** The card that is there already. */
@@ -41,8 +45,8 @@ internal class RecentsCardOrder(context: Context) {
         /** Like [CURRENT], including the sideways offset of the finger. */
         CURRENT_MID_SWIPE,
 
-        /** The running app, or the first card when Recents was opened from Home. */
-        RUNNING_OR_FIRST,
+        /** The running app, or the start of the order when Recents was opened from Home. */
+        RUNNING_OR_START,
     }
 
     /** Recency of a task: 0 is the most recent one of the last task list. */
@@ -60,6 +64,7 @@ internal class RecentsCardOrder(context: Context) {
         tasks.forEachIndexed { rank, task -> ranks[task.key.id] = rank }
         RecentsAppLabels.warmUp(appContext, tasks)
         applied = order
+        opensAtOldest = order == RecentsSortOrder.OLDEST_FIRST
         if (order == RecentsSortOrder.RECENT) return groups
         val cards = row.map { group ->
             val fixed = group.taskViewType == TaskViewType.DESKTOP ||
@@ -79,25 +84,40 @@ internal class RecentsCardOrder(context: Context) {
         if (order == RecentsSortOrder.RECENT && applied == RecentsSortOrder.RECENT) return false
         val row = (0 until view.childCount).map { view.getChildAt(it) }
         val cards = row.map { tile -> cardOf(tile, order) }
-        val arranged = RecentsCardOrderPolicy.arrange(cards, order, keepNewestFirst(view))
+        val newestFirst = keepNewestFirst(view)
+        val arranged = RecentsCardOrderPolicy.arrange(cards, order, newestFirst)
         applied = order
-        val firstCard = arranged.firstOrNull { cards[it] != null } ?: return false
+        val start = RecentsCardOrderPolicy.start(arranged, cards, order, newestFirst) ?: return false
         val shown = when (focus) {
-            Focus.RUNNING_OR_FIRST -> view.runningTaskView ?: row[firstCard]
-            else -> view.getChildAt(view.nextPage) ?: row[firstCard]
+            Focus.RUNNING_OR_START -> view.runningTaskView ?: row[start]
+            else -> view.getChildAt(view.nextPage) ?: row[start]
         }
         val firstMoved = RecentsCardOrderPolicy.firstMoved(arranged)
         val moved = arranged.drop(firstMoved).map { row[it] }
-        if (moved.isEmpty() && focus != Focus.RUNNING_OR_FIRST) return false
+        if (moved.isEmpty() && focus != Focus.RUNNING_OR_START) return false
         UpboxRecentsViewHooks.arrangeCards(
             view,
             moved,
             shown,
-            row[firstCard] as TaskView,
+            row[start] as TaskView,
             focus == Focus.CURRENT_MID_SWIPE,
         )
         RecentsIconStrip.refreshAll()
         return moved.isNotEmpty()
+    }
+
+    /**
+     * Shows the newest app of a new row before its first frame. Called at the end of the layout
+     * pass, where RecentsView has just chosen the page itself.
+     */
+    fun onLayout(view: RecentsView<*, *>) {
+        if (!opensAtOldest) return
+        opensAtOldest = false
+        if (view.runningTaskView != null || view.isPageInTransition) return
+        val newest = view.taskViews
+            .filter { cardOf(it, RecentsSortOrder.RECENT) != null }
+            .minByOrNull { rankOf(it) } ?: return
+        UpboxRecentsViewHooks.showCard(view, newest)
     }
 
     /** The app used before the running one, or null while the next card is that app anyway. */
@@ -127,13 +147,13 @@ internal class RecentsCardOrder(context: Context) {
         if (tasks.any { it.key.baseIntent.hasCategory(Intent.CATEGORY_HOME) }) return null
         return RecentsQueryItem(
             taskId = first.key.id,
-            label = if (order == RecentsSortOrder.ALPHA_ASC) {
+            label = if (order.key == RecentsSortKey.NAME) {
                 RecentsAppLabels.of(appContext, first)
             } else {
                 ""
             },
             packageName = RecentsAppLabels.packageNameOf(first).orEmpty(),
-            isLocked = order == RecentsSortOrder.LOCKED_FIRST &&
+            isLocked = order.key == RecentsSortKey.LOCK &&
                 tasks.any { TaskUtilLockState.isTaskLocked(appContext, it) },
             recencyRank = tasks.minOf { rankOf(it.key.id) },
         )

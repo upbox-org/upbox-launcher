@@ -35,18 +35,25 @@ object RecentsQueryPolicy {
 
     @JvmStatic
     fun comparator(order: RecentsSortOrder): Comparator<RecentsQueryItem> = when (order) {
-        RecentsSortOrder.RECENT ->
-            compareBy<RecentsQueryItem> { it.recencyRank }.thenBy { it.taskId }
-        RecentsSortOrder.ALPHA_ASC ->
-            compareBy<RecentsQueryItem, String>(labelOrder()) { it.label }
-                .thenBy { it.recencyRank }
-                .thenBy { it.packageName.lowercase(Locale.ROOT) }
-                .thenBy { it.taskId }
+        RecentsSortOrder.RECENT -> newestFirst
+        RecentsSortOrder.OLDEST_FIRST -> newestFirst.reversed()
+        RecentsSortOrder.ALPHA_ASC -> byLabel().then(sameLabel)
+        RecentsSortOrder.ALPHA_DESC -> byLabel().reversed().then(sameLabel)
         RecentsSortOrder.LOCKED_FIRST ->
-            compareBy<RecentsQueryItem> { if (it.isLocked) 0 else 1 }
-                .thenBy { it.recencyRank }
-                .thenBy { it.taskId }
+            compareByDescending<RecentsQueryItem> { it.isLocked }.then(newestFirst)
+        RecentsSortOrder.LOCKED_LAST ->
+            compareBy<RecentsQueryItem> { it.isLocked }.then(newestFirst)
     }
+
+    private val newestFirst =
+        compareBy<RecentsQueryItem> { it.recencyRank }.thenBy { it.taskId }
+
+    /** Apps with the same name stay newest first in both directions. */
+    private val sameLabel = compareBy<RecentsQueryItem> { it.recencyRank }
+        .thenBy { it.packageName.lowercase(Locale.ROOT) }
+        .thenBy { it.taskId }
+
+    private fun byLabel(): Comparator<RecentsQueryItem> = compareBy(labelOrder()) { it.label }
 
     /** As in the app drawer an umlaut goes with its base letter. Case makes no difference. */
     private fun labelOrder(): Collator =

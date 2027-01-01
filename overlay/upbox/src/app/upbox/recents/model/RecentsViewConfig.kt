@@ -24,13 +24,35 @@ enum class RecentsViewMode(val storageKey: String) {
     }
 }
 
-/** Deterministic open-app sort orders. */
-enum class RecentsSortOrder(val storageKey: String) {
-    RECENT("recent"),
-    ALPHA_ASC("alpha_asc"),
-    LOCKED_FIRST("locked_first");
+/** What the open apps are sorted by. */
+enum class RecentsSortKey { RECENCY, NAME, LOCK }
+
+/** Deterministic open-app sort orders: both directions of every [RecentsSortKey]. */
+enum class RecentsSortOrder(
+    val storageKey: String,
+    val key: RecentsSortKey,
+    val isReversed: Boolean = false,
+) {
+    /** Newest first. */
+    RECENT("recent", RecentsSortKey.RECENCY),
+    OLDEST_FIRST("oldest_first", RecentsSortKey.RECENCY, isReversed = true),
+    ALPHA_ASC("alpha_asc", RecentsSortKey.NAME),
+    ALPHA_DESC("alpha_desc", RecentsSortKey.NAME, isReversed = true),
+    LOCKED_FIRST("locked_first", RecentsSortKey.LOCK),
+    LOCKED_LAST("locked_last", RecentsSortKey.LOCK, isReversed = true);
+
+    /** The same order in the other direction. */
+    val reversed: RecentsSortOrder
+        get() = entries.first { it.key == key && it.isReversed != isReversed }
 
     companion object {
+        /** One row per key: [current] in its direction, the others in their first one. */
+        @JvmStatic
+        fun menuRows(current: RecentsSortOrder): List<RecentsSortOrder> =
+            RecentsSortKey.entries.map { key ->
+                if (key == current.key) current else entries.first { it.key == key && !it.isReversed }
+            }
+
         @JvmStatic
         fun fromStorageKey(value: String?): RecentsSortOrder =
             entries.firstOrNull { it.storageKey == value } ?: RECENT

@@ -220,7 +220,7 @@ object RecentsAltModeOverlay {
             background = roundedDrawable(Color.argb(46, 255, 255, 255), dp(17f).toFloat(), 0)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         }
-        private val sortChip = createChip(R.drawable.pixelart_arrow_down_wide_narrow)
+        private val sortChip = createChip(RecentsSortOrder.RECENT.chipIconRes)
         private val gridChip = createChip(R.drawable.pixelart_grid_2x2_2)
         private val searchWindow = RecentsSearchWindow(
             hostContext = hostContext,
@@ -307,7 +307,7 @@ object RecentsAltModeOverlay {
                 val next = s?.toString().orEmpty()
                 if (next == session.query) return
                 session = session.withQuery(next)
-                overlayRecycler.scrollToPosition(0)
+                overlayRecycler.returnToStart()
                 scheduleRefresh(rebuildEntries = true, geometry = false)
             }
         }
@@ -386,13 +386,17 @@ object RecentsAltModeOverlay {
             ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(10f), 0, dp(10f), 0)
             compoundDrawablePadding = dp(5f)
-            val glyph = hostContext.getDrawable(icon)?.mutate()
-            glyph?.setBounds(0, 0, dp(CHIP_ICON_DP), dp(CHIP_ICON_DP))
-            setCompoundDrawablesRelative(glyph, null, null, null)
+            setChipIcon(this, icon)
             isClickable = true
             isFocusable = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             styleChip(this, active = false)
+        }
+
+        private fun setChipIcon(chip: TextView, @DrawableRes icon: Int) {
+            val glyph = hostContext.getDrawable(icon)?.mutate()
+            glyph?.setBounds(0, 0, dp(CHIP_ICON_DP), dp(CHIP_ICON_DP))
+            chip.setCompoundDrawablesRelative(glyph, null, null, null)
         }
 
         private fun styleChip(chip: TextView, active: Boolean) {
@@ -598,6 +602,7 @@ object RecentsAltModeOverlay {
         }
 
         fun onLayout() {
+            viewRef.get()?.let(cardOrder::onLayout)
             scheduleRefresh(rebuildEntries = false, geometry = true)
         }
 
@@ -635,14 +640,12 @@ object RecentsAltModeOverlay {
             scheduleRefresh(rebuildEntries = true, geometry = false)
         }
 
-        /** The user picked [order] in the sort menu. The layout stays what it is. */
+        /** The user picked or reversed [order] in the sort menu. The layout stays what it is. */
         private fun chooseOrder(order: RecentsSortOrder) {
-            // The current order again only closes the menu.
-            if (order == session.shownOrder) return
             val view = viewRef.get() ?: return
             updateSession(session.withOrder(order))
-            arrangeCards(view, RecentsCardOrder.Focus.RUNNING_OR_FIRST)
-            overlayRecycler.scrollToPosition(0)
+            arrangeCards(view, RecentsCardOrder.Focus.RUNNING_OR_START)
+            overlayRecycler.returnToStart()
             scheduleRefresh(rebuildEntries = true, geometry = true)
         }
 
@@ -653,12 +656,12 @@ object RecentsAltModeOverlay {
                 updateSession(session.visible(UpboxRecentsViewHooks.isQuickSwitching(view)))
             }
             if (!rebuild && session == before) return
-            // Opened from Home, and at rest, Recents stands on its first card.
+            // Opened from Home, and at rest, Recents stands at the start of its order.
             val resting = before.phase == RecentsCardPhase.CLOSED && view.runningTaskView == null
             arrangeCards(
                 view,
                 if (resting) {
-                    RecentsCardOrder.Focus.RUNNING_OR_FIRST
+                    RecentsCardOrder.Focus.RUNNING_OR_START
                 } else {
                     RecentsCardOrder.Focus.CURRENT
                 },
@@ -772,9 +775,12 @@ object RecentsAltModeOverlay {
                     restoreStockCards()
                 }
                 if (rebuild || wasOverlayVisible != overlayActive) {
-                    if (!wasOverlayVisible) overlayRecycler.scrollToPosition(0)
+                    if (!wasOverlayVisible) overlayRecycler.returnToStart()
                     entries = buildEntries(view)
-                    overlayRecycler.submit(entries)
+                    overlayRecycler.submit(
+                        entries,
+                        startsAtEnd = session.shownOrder == RecentsSortOrder.OLDEST_FIRST,
+                    )
                     updateEmptyState()
                 }
             } else {
@@ -924,6 +930,7 @@ object RecentsAltModeOverlay {
             if (shownChips == order to gridActive) return
             shownChips = order to gridActive
             sortChip.setText(order.shortNameRes)
+            setChipIcon(sortChip, order.chipIconRes)
             sortChip.contentDescription = hostContext.getString(
                 R.string.upbox_recents_sort_chip_description,
                 hostContext.getString(order.nameRes),

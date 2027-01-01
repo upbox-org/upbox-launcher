@@ -20,6 +20,7 @@ import app.upbox.recents.RecentsViewPrefs
 import app.upbox.recents.model.RecentsGridLayoutPolicy
 import app.upbox.recents.model.RecentsSortOrder
 import app.upbox.recents.model.RecentsViewMode
+import app.upbox.recents.nameRes
 import com.android.launcher3.R
 
 /** One layout mode name, with the shared experimental mark when it applies. */
@@ -110,17 +111,9 @@ fun UpboxRecentsLayoutControls(
             enabled = recentsActive,
         )
         ListPreference(
-            entries = listOf(
-                ListPreferenceEntry(RecentsSortOrder.RECENT) {
-                    stringResource(R.string.upbox_recents_sort_recent)
-                },
-                ListPreferenceEntry(RecentsSortOrder.ALPHA_ASC) {
-                    stringResource(R.string.upbox_recents_sort_alpha)
-                },
-                ListPreferenceEntry(RecentsSortOrder.LOCKED_FIRST) {
-                    stringResource(R.string.upbox_recents_sort_locked)
-                },
-            ),
+            entries = RecentsSortOrder.entries.map { order ->
+                ListPreferenceEntry(order) { stringResource(order.nameRes) }
+            },
             value = config.defaultSortOrder,
             onValueChange = { prefs.setDefaultSortOrder(it) },
             label = stringResource(R.string.upbox_recents_default_sort_order),
