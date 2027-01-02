@@ -31,6 +31,7 @@ DEVICE_PRIV_XML="/system_ext/etc/permissions/$PRIV_XML_NAME"
 DEVICE_HIDDEN_XML="/system_ext/etc/sysconfig/$HIDDEN_XML_NAME"
 DEVICE_OVERLAY_DIR=/product/overlay/QuickSwitchOverlay
 DEVICE_OVERLAY_APK="$DEVICE_OVERLAY_DIR/QuickSwitchOverlay.apk"
+DEVICE_MARKS=/data/local/tmp/upbox-recents-setup
 
 say() { printf '%s\n' "$*"; }
 pass() { printf 'PASS: %s\n' "$*"; }
@@ -51,7 +52,9 @@ usage: scripts/emu-recents.sh <command>
           the launcher like the module does on the phone.
   verify  Print PASS/FAIL lines for the Recents provider overlay, the
           MANAGE_ACTIVITY_TASKS grant, the /system_ext codePath, the HOME
-          launcher and an empty logcat crash buffer since boot.
+          launcher, an empty logcat crash buffer since boot and the launcher
+          crashes of every boot since the last setup began. Crashes that setup
+          itself is known to cause are a WARN.
   reset   Remove the pushed files from upbox-recents and reboot it to a
           clean state without the Wobblechair Recents provider.
 
@@ -354,12 +357,21 @@ remove_update_shadow() {
     return 1
 }
 
+# verify needs to know when setup began and when the APK was missing. The AVD keeps
+# these times, so they always belong to its own DropBox.
+mark_setup() {
+    local name=$1 seconds_ago=${2:-0}
+    adb_timeout 20 shell "echo $name \$((\$(date +%s) - $seconds_ago)) >>$DEVICE_MARKS && sync" ||
+        fail "could not write $DEVICE_MARKS on $AVD_NAME"
+}
+
 push_module_files() {
     local apk="$STAGE_DIR/system/system_ext/priv-app/Wobblechair/Wobblechair.apk"
     local priv_xml="$STAGE_DIR/system/system_ext/etc/permissions/$PRIV_XML_NAME"
     local hidden_xml="$STAGE_DIR/system/system_ext/etc/sysconfig/$HIDDEN_XML_NAME"
     local overlay="$STAGE_DIR/QuickSwitchOverlay.apk"
 
+    mark_setup push_started
     root_cmd "rm -rf $DEVICE_PRIV_DIR $DEVICE_PRIV_XML $DEVICE_HIDDEN_XML $DEVICE_OVERLAY_DIR" ||
         fail "could not clean previous pushed files"
     root_cmd "mkdir -p $DEVICE_PRIV_DIR /system_ext/etc/permissions /system_ext/etc/sysconfig $DEVICE_OVERLAY_DIR" ||
@@ -379,6 +391,7 @@ push_module_files() {
         chmod 0644 $DEVICE_PRIV_APK $DEVICE_PRIV_XML $DEVICE_HIDDEN_XML $DEVICE_OVERLAY_APK &&
         restorecon -R $DEVICE_PRIV_DIR $DEVICE_PRIV_XML $DEVICE_HIDDEN_XML $DEVICE_OVERLAY_DIR" ||
         fail "could not fix ownership, modes and SELinux contexts"
+    mark_setup push_ended
     pass "pushed Wobblechair, XML allowlists and QuickSwitchOverlay with 0:0 modes and contexts"
 }
 
@@ -412,8 +425,11 @@ reboot_and_wait() {
 }
 
 cmd_setup() {
+    local began=$SECONDS
     setup_tools
     start_emulator
+    adb_timeout 20 shell rm -f "$DEVICE_MARKS" || fail "could not remove $DEVICE_MARKS"
+    mark_setup started "$((SECONDS - began))"
     root_adb
     ensure_writable_system
     prepare_module
@@ -457,6 +473,31 @@ cmd_setup() {
         fail "could not set Wobblechair as HOME"
     adb_timeout "$ADB_TIMEOUT" shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
     pass "setup complete; run scripts/emu-recents.sh verify"
+}
+
+# logcat -b crash only knows the current boot, the DropBox also keeps older ones.
+check_launcher_crashes() {
+    local tag dump="$OUT_DIR/emu-recents-dropbox.txt" marks="$OUT_DIR/emu-recents-setup.txt"
+    local boot_start utc_offset
+    : >"$dump"
+    for tag in system_app_crash data_app_crash system_app_native_crash \
+        data_app_native_crash SYSTEM_LAST_KMSG; do
+        if ! adb_timeout "$ADB_TIMEOUT" shell dumpsys dropbox --print "$tag" 2>/dev/null |
+            tr -d '\r' >"$dump.part" || ! grep -q '^Drop box contents:' "$dump.part"; then
+            rm -f "$dump.part"
+            printf 'FAIL: could not read %s from the DropBox\n' "$tag" >&2
+            return 1
+        fi
+        cat "$dump.part" >>"$dump"
+    done
+    rm -f "$dump.part"
+    adb_timeout 20 shell "cat $DEVICE_MARKS 2>/dev/null" | tr -d '\r' >"$marks" || true
+    # shellcheck disable=SC2016
+    boot_start=$(adb_timeout 20 shell 'echo $(($(date +%s) - $(cut -d. -f1 /proc/uptime)))' |
+        tr -d '\r' || true)
+    utc_offset=$(adb_timeout 20 shell date +%z | tr -d '\r' || true)
+    python3 "$ROOT_DIR/scripts/launcher_crashes.py" "$dump" --marks "$marks" \
+        --boot-start "$boot_start" --utc-offset="$utc_offset"
 }
 
 cmd_verify() {
@@ -517,6 +558,7 @@ cmd_verify() {
         printf '%s\n' "$crash" | head -n 10 >&2
         failures=$((failures + 1))
     fi
+    check_launcher_crashes || failures=$((failures + 1))
 
     if ((failures > 0)); then
         fail "Recents provider verification failed ($failures check(s))"
