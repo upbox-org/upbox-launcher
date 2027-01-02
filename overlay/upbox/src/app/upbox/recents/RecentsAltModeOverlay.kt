@@ -74,6 +74,7 @@ object RecentsAltModeOverlay {
             mainHandler.post { attach(view, actionsView) }
             return
         }
+        RecentsActionButtons.attach(view, actionsView)
         RecentsHorizontalStyles.attach(view)
         RecentsChromeLayout.attach(view, actionsView)
         synchronized(controllers) {
@@ -105,6 +106,7 @@ object RecentsAltModeOverlay {
 
     @JvmStatic
     fun onScroll(view: RecentsView<*, *>) {
+        RecentsActionButtons.follow(view)
         RecentsHorizontalStyles.onScroll(view)
         RecentsChromeLayout.onTasksChanged(view)
     }
@@ -284,6 +286,7 @@ object RecentsAltModeOverlay {
                 val view = viewRef.get() ?: return
                 if (UpboxRecentsViewHooks.isOverview(toState)) {
                     followVisit(view, visible = windowVisible && !launching, rebuild = false)
+                    RecentsActionButtons.follow(view)
                 } else if (session.isOpen && progress <= HIDDEN_PROGRESS) {
                     resetSession()
                 }

@@ -54,7 +54,10 @@ public final class UpboxRecentsViewHooks {
                 : state != RecentsState.HOME && state != RecentsState.BG_LAUNCHER;
     }
 
-    /** The card the action buttons work with, or null while there is none. */
+    /**
+     * The card the action buttons work with, or null while there is none. During a scroll this is
+     * already the card it goes to.
+     */
     public static TaskView getActionCard(RecentsView view) {
         return RecentsActionCardPolicy.pick(
                 view.showAsGrid(), view.getFocusedTaskView(), view.getNextPageTaskView());
@@ -145,6 +148,11 @@ public final class UpboxRecentsViewHooks {
     /** Whether the launcher shows Recents itself in this state. */
     public static boolean isOverview(Object state) {
         return state == LauncherState.OVERVIEW || state == RecentsState.DEFAULT;
+    }
+
+    /** Whether the launcher shows Recents now or is on the way there. */
+    public static boolean isInOverview(RecentsView view) {
+        return isOverview(view.getStateManager().getState());
     }
 
     /** Whether the cards are visible for a swipe between apps, not because Recents is open. */

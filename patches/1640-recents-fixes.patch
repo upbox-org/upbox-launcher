@@ -30,7 +30,7 @@ index 0fe8bf5f32..6f78e90afe 100644
          ) {
              super.initOverlay(task, thumbnail, matrix, rotated)
 -            if (thumbnail != null) {
-+            if (app.upbox.recents.RecentsActionButtons.alwaysBindOverlay()) { // upbox: bind callbacks and lock without waiting for thumbnail
++            if (app.upbox.recents.RecentsActionButtons.takeButtons(getActionsView(), taskView)) { // upbox: middle card only, with or without thumbnail
                  getActionsView().apply {
                      setCallbacks(OverlayUICallbacksImpl(isRealSnapshot, task))
                      updateLockAction(TaskUtilLockState.isTaskLocked(mApplicationContext, task))
@@ -88,11 +88,11 @@ index 7ce6a9bba5..ceba4a3900 100644
      }
  
      /**
-@@ -281,8 +283,12 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
+@@ -281,8 +283,10 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
          }
-         boolean isEnabled = (mDisabledFlags & ~DISABLED_ROTATED) == 0;
-         LayoutUtils.setViewEnabled(this, isEnabled);
-+        updateActionButtonsEnabled(); // upbox: per-button gating hook
+-        boolean isEnabled = (mDisabledFlags & ~DISABLED_ROTATED) == 0;
+-        LayoutUtils.setViewEnabled(this, isEnabled);
++        updateActionButtonsEnabled(); // upbox: per-button gating, disabling all of them first drops a tap
      }
  
 +    protected void updateActionButtonsEnabled() { LayoutUtils.setViewEnabled(this, (mDisabledFlags & ~DISABLED_ROTATED) == 0); } // upbox: base gating
@@ -101,7 +101,7 @@ index 7ce6a9bba5..ceba4a3900 100644
      /**
       * Updates a batch of flags to hide and show actions buttons when a grouped task (split screen)
       * is focused.
-@@ -420,10 +426,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
+@@ -420,10 +424,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
          }
  
          // Align to bottom of task Rect.

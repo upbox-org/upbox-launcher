@@ -3,6 +3,7 @@ package app.upbox.recents
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -16,15 +17,113 @@ import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
 import app.upbox.recents.model.RecentsActionButtonLayoutPolicy
+import app.lawnchair.overview.LawnchairOverviewActionsView
 import app.upbox.recents.model.RecentsActionButtonPolicy
 import com.android.launcher3.R
 import com.android.quickstep.util.LayoutUtils
 import com.android.quickstep.views.OverviewActionsView
+import com.android.quickstep.views.RecentsView
+import com.android.quickstep.views.TaskView
+import com.android.quickstep.views.UpboxRecentsViewHooks
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 
-/** Shared Recents action-button layout and per-button enablement helpers. */
+/**
+ * Recents action buttons: which card they work with, their layout and when each one is enabled.
+ *
+ * The buttons belong to the card Recents shows or scrolls to, see
+ * [UpboxRecentsViewHooks.getActionCard]. Upstream gives them to every card that reports itself as
+ * the central one. Each card does that from its own background flow, so the card that just left
+ * could report last, and the buttons then stayed with it.
+ */
 object RecentsActionButtons {
+    private val links = WeakHashMap<OverviewActionsView<*>, Link>()
+
+    /** One Recents view with its buttons, and the card that has them. Main thread only. */
+    private class Link(view: RecentsView<*, *>) {
+        val viewRef = WeakReference(view)
+        var cardRef = WeakReference<TaskView>(null)
+        var taskId: Int? = null
+
+        fun remember(card: TaskView?) {
+            cardRef = WeakReference(card)
+            taskId = taskIdOf(card)
+        }
+
+        // Cards are recycled, so the same view can show another app later.
+        fun has(card: TaskView?) = cardRef.get() === card && taskId == taskIdOf(card)
+    }
+
     @JvmStatic
-    fun alwaysBindOverlay(): Boolean = true
+    fun attach(view: RecentsView<*, *>, actionsView: OverviewActionsView<*>) {
+        if (links[actionsView]?.viewRef?.get() !== view) links[actionsView] = Link(view)
+    }
+
+    /**
+     * Whether [taskView] may connect itself to the buttons. Any other card than the right one gives
+     * them back, because upstream has already connected it by then.
+     */
+    @JvmStatic
+    fun takeButtons(actionsView: OverviewActionsView<*>, taskView: TaskView): Boolean {
+        val link = links[actionsView] ?: return true
+        val view = link.viewRef.get() ?: return true
+        val card = UpboxRecentsViewHooks.getActionCard(view)
+        if (card === taskView) {
+            link.remember(card)
+            return true
+        }
+        connect(link, actionsView, card)
+        return false
+    }
+
+    /** Connects the buttons as soon as open Recents shows or scrolls to another card. */
+    @JvmStatic
+    fun follow(view: RecentsView<*, *>) {
+        for ((actionsView, link) in links.entries.toList()) {
+            if (link.viewRef.get() !== view || !UpboxRecentsViewHooks.isInOverview(view)) continue
+            val card = UpboxRecentsViewHooks.getActionCard(view)
+            if (!link.has(card)) connect(link, actionsView, card)
+        }
+    }
+
+    /** Connects the buttons right before one of them runs, whatever was connected until then. */
+    @JvmStatic
+    fun beforeAction(host: View) {
+        val link = links[host] ?: return
+        val view = link.viewRef.get() ?: return
+        connect(link, host as OverviewActionsView<*>, UpboxRecentsViewHooks.getActionCard(view))
+    }
+
+    /** The Lock button: locks or unlocks the card that has the buttons. */
+    @JvmStatic
+    fun toggleLock(host: LawnchairOverviewActionsView) {
+        val card = links[host]?.cardRef?.get() ?: return
+        RecentsCardLock.toggle(host.context.applicationContext, card)?.let(host::updateLockAction)
+    }
+
+    private fun connect(link: Link, actionsView: OverviewActionsView<*>, card: TaskView?) {
+        link.remember(card)
+        val container = card?.firstTaskContainer
+        if (container == null) {
+            actionsView.setCallbacks(null)
+            return
+        }
+        val overlay = container.overlay
+        // A card that was not at rest yet has dropped its picture from the overlay.
+        overlay.setThumbnailState(container.thumbnailData)
+        overlay.initOverlay(
+            container.task,
+            container.thumbnail,
+            container.thumbnailPosition?.matrix ?: Matrix(),
+            overlay.isThumbnailRotationDifferentFromTask,
+        )
+        if (card.taskContainers.size > 1 && actionsView is LawnchairOverviewActionsView) {
+            val context = actionsView.context.applicationContext
+            actionsView.updateLockAction(RecentsCardLock.isLocked(context, card))
+        }
+    }
+
+    private fun taskIdOf(card: TaskView?): Int? = card?.firstTaskContainer?.task?.key?.id
 
     private val SECONDARY_ACTION_IDS = setOf(
         R.id.action_screenshot,
@@ -37,7 +136,18 @@ object RecentsActionButtons {
     fun applyEnabled(view: OverviewActionsView<*>, hasFocusedTask: Boolean) {
         val hasTasks = (view.getHiddenFlags() and
             (OverviewActionsView.HIDDEN_NO_TASKS or OverviewActionsView.HIDDEN_NO_RECENTS)) == 0
-        applyEnabled(view, view.getDisabledFlags(), hasFocusedTask, hasTasks)
+        applyEnabled(view, disabledFlags(view), hasFocusedTask, hasTasks)
+    }
+
+    /** The picture flags of the card that has the buttons. Any card may have set those of [view]. */
+    private fun disabledFlags(view: OverviewActionsView<*>): Int {
+        val card = links[view]?.cardRef?.get() ?: return view.getDisabledFlags()
+        return RecentsActionButtonPolicy.forFocusedTask(
+            disabledFlags = view.getDisabledFlags(),
+            hasThumbnail = card.taskContainers.all { it.thumbnail != null },
+            rotated = card.firstTaskContainer?.overlay?.isThumbnailRotationDifferentFromTask == true,
+            settled = false,
+        )
     }
 
     @JvmStatic
@@ -209,5 +319,3 @@ object RecentsActionButtons {
         }
     }
 }
-
-// Upbox: upstream TaskOverlayFactoryImpl binds callbacks and lock state unconditionally.

@@ -30,7 +30,7 @@ object RecentsLongPressActions {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @JvmStatic
-    fun bind(host: View, callbacks: () -> TaskOverlayFactoryImpl.OverlayUICallbacks?) {
+    fun bind(host: LawnchairOverviewActionsView, callbacks: () -> TaskOverlayFactoryImpl.OverlayUICallbacks?) {
         val share = ViewCompat.requireViewById<View>(host, R.id.action_share)
         val locked = ViewCompat.requireViewById<View>(host, R.id.action_locked)
         val screenshot = ViewCompat.requireViewById<View>(host, R.id.action_screenshot)
@@ -40,7 +40,7 @@ object RecentsLongPressActions {
             locked,
             screenshot,
             { callbacks()?.onShare() },
-            { callbacks()?.onLocked() },
+            { RecentsActionButtons.toggleLock(host) },
             { callbacks()?.onScreenshot() },
         )
     }
@@ -112,6 +112,7 @@ object RecentsLongPressActions {
     ) {
         button.setOnClickListener {
             showTipOnce(host.context, tip, tipRes)
+            RecentsActionButtons.beforeAction(host)
             onClick()
         }
         button.setOnLongClickListener {

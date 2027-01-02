@@ -66,6 +66,7 @@ object RecentsIconStrip {
 
     @JvmStatic
     fun onPageChanged(view: RecentsView<*, *>) {
+        RecentsActionButtons.follow(view)
         controllerFor(view)?.scheduleRefresh(center = true)
     }
 
@@ -76,6 +77,7 @@ object RecentsIconStrip {
 
     @JvmStatic
     fun onTasksChanged(view: RecentsView<*, *>) {
+        RecentsActionButtons.follow(view)
         controllerFor(view)?.scheduleRefresh(center = false)
         RecentsOneHanded.onLayout(view)
         RecentsAltModeOverlay.onTasksChanged(view)

@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import app.lawnchair.overview.LawnchairOverviewActionsView
-import app.lawnchair.util.TaskUtilLockState
 import app.upbox.recents.model.RecentsPreviewBlurPolicy
 import app.upbox.recents.model.RecentsSwipeDownAction
 import com.android.launcher3.R
@@ -79,14 +78,8 @@ object RecentsSwipeDownActions {
             toast(context, R.string.upbox_recents_swipe_lock_failed)
             return
         }
-        val wasLocked = runCatching {
-            TaskUtilLockState.isTaskLocked(context, task)
-        }.getOrDefault(false)
-        val nextLocked = !wasLocked
-        val updated = runCatching {
-            TaskUtilLockState.setTaskLockState(context, component, nextLocked, task.key)
-        }.isSuccess
-        if (!updated) {
+        val nextLocked = runCatching { RecentsCardLock.toggle(context, taskView) }.getOrNull()
+        if (nextLocked == null) {
             toast(context, R.string.upbox_recents_swipe_lock_failed)
             return
         }
@@ -108,7 +101,7 @@ object RecentsSwipeDownActions {
             container.getActionsView() as? LawnchairOverviewActionsView
         }.getOrNull()
         val locked = UpboxRecentsViewHooks.getActionCard(recentsView)?.let {
-            runCatching { TaskUtilLockState.isTaskViewLocked(context, it) }.getOrDefault(false)
+            runCatching { RecentsCardLock.isLocked(context, it) }.getOrDefault(false)
         } ?: toggledLocked
         actions?.updateLockAction(locked)
         RecentsInfoBar.refreshAll()
