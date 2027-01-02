@@ -110,7 +110,9 @@ adb_timeout() {
 
 emu_pids() {
     # Only processes of this dedicated AVD; qemu carries the AVD name.
-    pgrep -f -- "qemu-system.*-avd ${AVD_NAME}( |\$)" 2>/dev/null || true
+    # The command line has to start with the program: a shell that only mentions
+    # this text is not an emulator.
+    pgrep -f -- "^([^ ]*/)?qemu-system[^ ]* (.* )?-avd ${AVD_NAME}( |\$)" 2>/dev/null || true
 }
 
 is_running() {

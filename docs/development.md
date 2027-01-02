@@ -747,7 +747,7 @@ State (installed APK, work profile, HOME role) survives `stop`/`start` in userda
 ### RAM and disk usage
 
 - Guest: 4 GB (AVD setting).
-- Host: about 5.3 GB RSS for `qemu-system-x86_64-headless`, measured with `ps -o rss= -p $(pgrep -f 'qemu-system.*upbox-test')`. `MemAvailable` dropped from 35.8 GB to 28.8 GB with the emulator running.
+- Host: about 5.3 GB RSS for `qemu-system-x86_64-headless`, measured with `ps -o rss= -p $(pgrep -f '^[^ ]*qemu-system[^ ]* .*-avd upbox-test')`. `MemAvailable` dropped from 35.8 GB to 28.8 GB with the emulator running.
 - Disk: system image 4.3 GB, emulator 0.9 GB, AVD userdata about 2 GB.
 - Measured boot times (cold boot, KVM): first start 74 s, later starts 43–50 s; home screen appearing after `boot_completed` took between 0 and about 20 s.
 

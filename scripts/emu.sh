@@ -117,7 +117,9 @@ screen_size() {
 
 emu_pids() {
     # Nur Prozesse dieses AVD (qemu trägt den AVD-Namen in der Kommandozeile).
-    pgrep -f -- "qemu-system.*-avd ${AVD_NAME}( |\$)" 2>/dev/null || true
+    # Die Kommandozeile muss mit dem Programm beginnen: Eine Shell, die diesen Text nur
+    # enthält, ist kein Emulator und darf nicht beendet werden.
+    pgrep -f -- "^([^ ]*/)?qemu-system[^ ]* (.* )?-avd ${AVD_NAME}( |\$)" 2>/dev/null || true
 }
 
 is_running() {
