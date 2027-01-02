@@ -17,6 +17,7 @@ overview and license see [README.md](../README.md).
 - [Patch stack](#patch-stack)
 - [Resolving patch conflicts](#resolving-patch-conflicts)
 - [Emulator](#emulator)
+  - [Widgets on the emulator](#widgets-on-the-emulator)
   - [Testing Recents on the emulator](#testing-recents-on-the-emulator)
   - [Maestro UI tests](#maestro-ui-tests)
   - [Screenshot regression tests](#screenshot-regression-tests)
@@ -404,6 +405,24 @@ name centred and that an open folder accepts and fits a longer name while renami
 
 Together 13 changed lines (budget 20). JVM tests (`AutoBackupPolicyTest`, `SettingsJsonTest`, `PrivacyPolicyTest`) cover change debounce/reset, content hashing, backup naming and retention (manual backups untouched), stable JSON export, round trip, diff, unknown-key warnings, validation errors and hidden-app filtering/secret entry rules.
 
+### Widget permission dialog and install queue hooks
+
+Without `BIND_APPWIDGET` (the normal APK, not the module) Android shows a dialog before it binds a widget. Upstream starts that dialog without the size options and never stores them afterwards, so the widget reports 0 x 0 until the workspace is loaded again. A widget that an app pinned while the home screen was not loaded waits in `ItemInstallQueue`, and the loader deleted its id as a ghost widget.
+
+| File | Lines | Content |
+| --- | --- | --- |
+| `LauncherWidgetHolder.java` | 355, 365 | `startBindFlow` takes the size options and sends them to the dialog |
+| `WidgetAddFlowHandler.java` | 60-61 | options for widgets from the picker, dragged from the pin sheet or restored from a backup |
+| `AddItemActivity.java` | 377, 411 | options for a pinned widget, stored again before the app is told about it |
+| `Launcher.java` | 846 | stores the size after the dialog and frees the id of a canceled pick |
+| `DatabaseHelper.java` | 334 | the ghost widget cleanup keeps the widgets in the install queue |
+
+The logic is in `UpboxWidgetHooks`. A vendor dialog may ignore `EXTRA_APPWIDGET_OPTIONS`, so the launcher compares the stored options after the dialog and writes them only when they differ, because every change wakes up the app of the widget. The spans come from the item, so a widget that was dropped smaller than its default gets the size of its cells. `QsbContainerView` starts its own dialog and already compares the options when it creates its view.
+
+`addQueuedWidgets` reads `apps_to_install.xml`, the file of the queue. The queue writes it together with its list on the model thread, where the cleanup runs too. Once the queue is flushed the widget is in the database and the file is gone, so real ghosts are still removed. `WidgetBindTest` checks the dialog options and `WidgetQueueTest` the cleanup with the real queue, and both fail without the patch. `WidgetSizeAfterDialogTest` checks a dialog that ignored the options and canceled ones. [Widgets on the emulator](#widgets-on-the-emulator) describes the check with a real app.
+
+Together 13 changed lines in `1210-widget-bind.patch`.
+
 ### Fonts hooks
 
 | File | Lines | Content |
@@ -758,6 +777,17 @@ State (installed APK, work profile, HOME role) survives `stop`/`start` in userda
 - Pinch, two-finger gestures and multi-pointer drag cannot be reproduced reliably via `adb`; check such gestures manually at the end.
 - No audio, no window, no snapshot: every `start` is a cold boot. Above the tab bar the drawer shows a row of recently used apps whose content varies with usage.
 - In `google_apis` images the Pixel Launcher reclaims the HOME role after a cold boot; `install` therefore disables it in the test AVD.
+
+### Widgets on the emulator
+
+`scripts/pin_widget_check.py` checks widgets on a running emulator with adb root, for example a started `upbox-test` with the APK installed by `scripts/emu.sh install`. It builds and installs `org.upbox.dummy.widget` (`scripts/build-widget-dummy.sh`), an app with one resizable widget that shows its id, its size and its taps, and asks the launcher to pin it with `requestPinAppWidget`.
+
+```bash
+./scripts/pin_widget_check.py                       # all scenarios
+./scripts/pin_widget_check.py dialog killed         # only these
+```
+
+The script takes the bind permission away with `appwidget revokebind --package app.lawnchair.upbox --user 0` to get the dialog and grants it to do without. It first measures the size without the dialog and then compares the ids and sizes in `/data/system/users/0/appwidgets.xml`, the launcher database and the text on the screen: pinned, from the picker and restored, after the dialog, at home and after a launcher restart, with the launcher killed once or twice, canceled, and resized. At the end it removes the test app and restores the permission. Screenshots go to `out/pin-widget/screens/`.
 
 ### Testing Recents on the emulator
 

@@ -1,0 +1,82 @@
+diff --git a/src/com/android/launcher3/Launcher.java b/src/com/android/launcher3/Launcher.java
+index a9fb4d6c48..b3408b01a2 100644
+--- a/src/com/android/launcher3/Launcher.java
++++ b/src/com/android/launcher3/Launcher.java
+@@ -843,6 +843,7 @@ public class Launcher extends StatefulActivity<LauncherState>
+             return;
+         }
+ 
++        UpboxWidgetHooks.onBindResult(this, requestCode, resultCode, requestArgs); // upbox: widget size, free a canceled id
+         final int pendingAddWidgetId = requestArgs.getWidgetId();
+ 
+         Runnable exitSpringLoaded = MULTI_SELECT_EDIT_MODE.get() ? null
+diff --git a/src/com/android/launcher3/dragndrop/AddItemActivity.java b/src/com/android/launcher3/dragndrop/AddItemActivity.java
+index 2be336a42e..6ac98f5534 100644
+--- a/src/com/android/launcher3/dragndrop/AddItemActivity.java
++++ b/src/com/android/launcher3/dragndrop/AddItemActivity.java
+@@ -374,7 +374,7 @@ public class AddItemActivity extends BaseActivity
+ 
+         // request bind widget
+         mAppWidgetHolder.startBindFlow(this, mPendingBindWidgetId,
+-                mRequest.getAppWidgetProviderInfo(this), REQUEST_BIND_APPWIDGET);
++                mRequest.getAppWidgetProviderInfo(this), REQUEST_BIND_APPWIDGET, mWidgetOptions); // upbox: size
+     }
+ 
+     private void acceptWidget(int widgetId) {
+@@ -408,6 +408,7 @@ public class AddItemActivity extends BaseActivity
+                     ? data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, mPendingBindWidgetId)
+                     : mPendingBindWidgetId;
+             if (resultCode == RESULT_OK) {
++                com.android.launcher3.UpboxWidgetHooks.applySize(this, widgetId, mWidgetOptions); // upbox: the dialog may ignore it
+                 acceptWidget(widgetId);
+             } else {
+                 // Simply wait it out.
+diff --git a/src/com/android/launcher3/model/DatabaseHelper.java b/src/com/android/launcher3/model/DatabaseHelper.java
+index 33f4aef50e..a2d745364b 100644
+--- a/src/com/android/launcher3/model/DatabaseHelper.java
++++ b/src/com/android/launcher3/model/DatabaseHelper.java
+@@ -331,6 +331,7 @@ public class DatabaseHelper extends NoLocaleSQLiteHelper implements
+             final IntSet validWidgets = IntSet.wrap(LauncherDbUtils.queryIntArray(false, db,
+                     Favorites.TABLE_NAME, Favorites.APPWIDGET_ID,
+                     "itemType=" + Favorites.ITEM_TYPE_APPWIDGET, null, null));
++            com.android.launcher3.UpboxWidgetHooks.addQueuedWidgets(mContext, validWidgets); // upbox: not in the database yet
+             boolean isAnyWidgetRemoved = false;
+             for (int widgetId : allWidgets) {
+                 if (!validWidgets.contains(widgetId)) {
+diff --git a/src/com/android/launcher3/widget/LauncherWidgetHolder.java b/src/com/android/launcher3/widget/LauncherWidgetHolder.java
+index 550d585dfc..d98d03b2cf 100644
+--- a/src/com/android/launcher3/widget/LauncherWidgetHolder.java
++++ b/src/com/android/launcher3/widget/LauncherWidgetHolder.java
+@@ -352,7 +352,7 @@ public class LauncherWidgetHolder {
+      * @param requestCode The request code
+      */
+     public void startBindFlow(@NonNull BaseActivity activity,
+-            int appWidgetId, @NonNull AppWidgetProviderInfo info, int requestCode) {
++            int appWidgetId, @NonNull AppWidgetProviderInfo info, int requestCode, @Nullable Bundle options) { // upbox: options
+         if (!WIDGETS_ENABLED) {
+             sendActionCancelled(activity, requestCode);
+             return;
+@@ -362,8 +362,7 @@ public class LauncherWidgetHolder {
+                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.getProfile());
+-        // TODO: we need to make sure that this accounts for the options bundle.
+-        // intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, options);
++        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, options); // upbox: the size, as without the dialog
+         activity.startActivityForResult(intent, requestCode);
+     }
+ 
+diff --git a/src/com/android/launcher3/widget/WidgetAddFlowHandler.java b/src/com/android/launcher3/widget/WidgetAddFlowHandler.java
+index 5b4cb164d2..d9bc8019a4 100644
+--- a/src/com/android/launcher3/widget/WidgetAddFlowHandler.java
++++ b/src/com/android/launcher3/widget/WidgetAddFlowHandler.java
+@@ -57,7 +57,8 @@ public class WidgetAddFlowHandler implements Parcelable {
+     public void startBindFlow(Launcher launcher, int appWidgetId, ItemInfo info, int requestCode) {
+         launcher.setWaitingForResult(PendingRequestArgs.forWidgetInfo(appWidgetId, this, info));
+         launcher.getAppWidgetHolder()
+-                .startBindFlow(launcher, appWidgetId, mProviderInfo, requestCode);
++                .startBindFlow(launcher, appWidgetId, mProviderInfo, requestCode, // upbox: size options
++                        com.android.launcher3.UpboxWidgetHooks.sizeOptions(launcher, mProviderInfo, info)); // upbox: size options
+     }
+ 
+     /**

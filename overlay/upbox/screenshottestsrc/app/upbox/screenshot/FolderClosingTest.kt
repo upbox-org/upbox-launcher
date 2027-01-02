@@ -53,7 +53,7 @@ import org.robolectric.shadows.ShadowChoreographer
  * The Android jar of Robolectric holds an old copy of the launcher flags and wins over the app. This
  * runner takes the flags of the app, so that folders move with springs as on a device.
  */
-class LauncherFlagsRunner(testClass: Class<*>) : RobolectricTestRunner(testClass) {
+open class LauncherFlagsRunner(testClass: Class<*>) : RobolectricTestRunner(testClass) {
     override fun createClassLoaderConfig(method: FrameworkMethod): InstrumentationConfiguration =
         InstrumentationConfiguration.Builder(super.createClassLoaderConfig(method))
             .doNotAcquireClass("com.android.launcher3.Flags")
